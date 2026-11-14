@@ -1118,4 +1118,52 @@
 ### 诊断结果与分析
 基于现代 Web 标准（HTML5 Living Standard, WCAG 2.1/2.2 AA, Modern Web Platform Standards, Core Web Vitals）对项目的模板层 (`templates/*.html`)、脚本层 (`static/js/*.js`) 与样式层 (`static/css/*`) 进行了全方位扫描，归纳出 5 大维度共 15 类不符合规范的问题，并出具了具体的修复策略。
 
+---
+
+## 2026-11-14 蜂群协作（Swarm）执行现代 Web 规范全站重构
+
+### 用户指令
+> /swarm 根据现代web规范，重构前端页面吧
+
+### 执行过程与实施成果
+启动名为 `frontend-modern-web-refactor` 的协作智能体蜂群，编排 6 个分工明确的智能体自主推进并闭环：
+
+1. **`core-theme`（主题与基础样式）**：
+   - 重构 `static/dark-unified.css`，采用现代 `:root { color-scheme: light dark; }` 与 `light-dark()` 设计令牌，彻底清除了全部 18 处 `!important` 权重大战。
+   - 在 `static/css/tailwind.input.css` 与统一样式中引入 `@media (prefers-reduced-motion: reduce)`，暂停与抑制高频无限动画。
+   - 规范全局字体预加载（Barlow, Space Mono）及 `<meta name="color-scheme">` 联动规则。
+   - 执行 `npm run build` 确保资产构建与编译正常。
+
+2. **`dash-author`（主看板与目标弹窗）**：
+   - 重构 `templates/index.html` 与 `static/js/index-dashboard.js`。
+   - 注入 `<main class="dashboard-main">` 核心语义地标，修正各章节 `<h1>` -> `<h2>` 标题递进结构。
+   - 将 `#targetModal` 彻底迁移为语义化原生 `<dialog id="targetModal">`，通过 `.showModal()` / `.close()`、`<form method="dialog">`、`autofocus` 以及 `<label for="targetInput">` 进行原生焦点与 Esc 键退出管理。
+   - 根除交易列表渲染中循环 `innerHTML +=` 的 $O(N^2)$ 性能反模式，改为批量数组赋值。
+   - 为交易表格添加 `<caption class="sr-only">`、`<th scope="col">`，并使横向溢出滚动容器具备 `tabindex="0"` 与 `role="region"` 键盘聚焦特性。
+   - 移除阻塞式 `window.alert()`，替换为无障碍非阻塞式 Toast 提示；为 KPI 卡片赋予 `role="button"`、`tabindex="0"` 和键盘交互支持。
+
+3. **`monitor-author`（实时监控看板）**：
+   - 重构 `templates/live_monitor.html` 与 `static/js/live-monitor.js`。
+   - 补齐 `<main class="live-monitor-main">` 语义地标。
+   - 修复主题切换在 `documentElement` 与 `body` 类名上的历史脱节 bug。
+   - 批量化持仓列表渲染（消除循环 `innerHTML +=`），移除 HTML 模板字面量中的内联 `onchange`，改用统一的事件委托机制。
+   - 对日志及 Toast 消息采用安全文本插值（`textContent`），彻底杜绝 XSS 风险。
+   - 接入 `document.visibilityState` 页面后台可见性生命周期调度，降低后台空耗。
+
+4. **`boards-author`（排行榜、预警、日志与指标文档）**：
+   - 覆盖 `templates/leaderboard.html`、`templates/crash_risk.html`、`templates/logs.html`、`templates/metrics.html` 及其对应脚本。
+   - 全面补齐 `<main>` 语义地标、`<meta name="color-scheme">` 与字体预加载声明。
+   - 修复各页面标题跳级（`leaderboard.html` 消除 `h1` 直跳 `h3`，`metrics.html` 规范板块与卡片层级）。
+   - 为表单控件补充关联 `<label>`（如 `snapshot-date`、`levelFilter`、`searchInput` 等）。
+   - 在 `logs.html` 中引入搜索输入防抖（Debounce），并消除 `void el.offsetWidth` 强制同步回流 Hack。
+
+5. **`verifier`（质量与标准检验员）**：
+   - 运行 `rtk npm run build`（编译无错误，282ms）。
+   - 运行 `rtk npx -y modern-web-guidance@latest legacy-scan static templates --json`（`static` 与 `templates` 均达成 **0 findings**）。
+   - 逐项核验各作者代码的语义地标、无障碍标签、表格 `scope` 与键盘可用性。
+
+6. **成果归档与提交**：
+   - 提交哈希 `404fbfe`：共修改 13 个文件，新增 944 行，删除 465 行。
+
+
 
