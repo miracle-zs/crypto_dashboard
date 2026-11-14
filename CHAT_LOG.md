@@ -1168,6 +1168,15 @@
 7. **推送远端**：
    - 本地 3 个提交（`eb2accd`, `404fbfe`, `00ea333`）已顺利推送至 GitHub 远端仓库主分支（`origin/main`）。
 
+8. **生产服务器上线部署**：
+   - 部署目标：`43.153.134.252`，部署路径：`/root/crypto_dashboard`。
+   - 生产数据库安全冷备份：`data/trades.db.bak-20261114-143348`（210MB 完整快照）。
+   - 代码同步：远端执行 `git pull origin main` 成功拉取最新代码（更新至 commit `0570906`）。
+   - 环境测试验证：生产 Python 3.12 虚拟环境下运行测试用例，282 项测试全绿通过。
+   - 服务重启与热加载：重启 `crypto_dashboard.service` 与 socket 监听，Uvicorn 启动正常，调度器、用户数据流 WebSocket 与资金流水同步全部恢复。
+   - 公网端点核验：公网 IP `http://43.153.134.252/` 及所有页面（`/`、`/live-monitor`、`/leaderboard`、`/crash-risk`、`/logs`、`/metrics`）HTTP 200 全通，验证已呈现原生 `<dialog>`、`<meta name="color-scheme">` 与 `<main>` 语义地标。
+
+
 
 
 
