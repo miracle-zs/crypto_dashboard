@@ -1108,3 +1108,14 @@
    - `/api/monthly-progress`：10 月收益由虚假暴利 +$11,501.82 真实校正为 **-15,559.12 USDT**（真实反映 10 月全部止损出场）。
    - `/api/summary`：权益曲线末端突兀的 1.2 万暴涨断层彻底消除，恢复平滑、真实的历史净值轨迹。
 
+---
+
+## 2026-11-14 前端现代 Web 规范专项扫描与诊断
+
+### 用户请求
+> 帮我扫描一下现在这个项目的前端有哪些地方不符合现代web规范
+
+### 诊断结果与分析
+基于现代 Web 标准（HTML5 Living Standard, WCAG 2.1/2.2 AA, Modern Web Platform Standards, Core Web Vitals）对项目的模板层 (`templates/*.html`)、脚本层 (`static/js/*.js`) 与样式层 (`static/css/*`) 进行了全方位扫描，归纳出 5 大维度共 15 类不符合规范的问题，并出具了具体的修复策略。
+
+
