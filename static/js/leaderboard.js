@@ -72,7 +72,12 @@
     };
 
     function setTheme(darkMode) {
+        document.documentElement.classList.toggle('dark-mode', darkMode);
         document.body.classList.toggle('dark-mode', darkMode);
+        const metaColorScheme = document.querySelector('meta[name="color-scheme"]');
+        if (metaColorScheme) {
+            metaColorScheme.content = darkMode ? 'dark' : 'light';
+        }
         localStorage.setItem(themeKey, darkMode ? 'dark' : 'light');
         if (btnTheme) {
             btnTheme.innerHTML = darkMode

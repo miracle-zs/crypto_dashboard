@@ -3,12 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
     <title>ZS's CRYPTO SHORTING COCKPIT // MONITOR</title>
+    <link rel="preload" href="/static/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/static/fonts/space-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ tailwind_css_url }}">
     <script src="{{ lucide_js_url }}" defer></script>
     <script>
         if (localStorage.getItem('theme') === 'dark') {
             document.documentElement.classList.add('dark-mode');
+            const meta = document.querySelector('meta[name="color-scheme"]');
+            if (meta) meta.setAttribute('content', 'dark');
         }
     </script>
     <style>
@@ -36,6 +41,7 @@
         }
 
         /* Dark Mode Variables */
+        html.dark-mode,
         body.dark-mode {
             --bg: #050505;
             --panel: rgba(17, 17, 17, 0.9);
@@ -47,6 +53,18 @@
             --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
         }
 
+        .sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border-width: 0;
+        }
+
         * { box-sizing: border-box; }
         body {
             font-family: 'Barlow', system-ui, sans-serif;
@@ -56,6 +74,7 @@
             background-image: linear-gradient(180deg, #f7f3ea 0%, #f1f5f9 55%, #f7f3ea 100%);
             transition: background-color 0.5s ease, color 0.5s ease;
         }
+        html.dark-mode body,
         body.dark-mode {
             background-image: radial-gradient(circle at 50% -10%, #141414 0%, #0a0a0a 58%, #050505 100%);
         }
@@ -135,6 +154,7 @@
             letter-spacing: 0.2em;
             text-transform: uppercase;
         }
+        html.dark-mode .status-pill,
         body.dark-mode .status-pill {
             background: rgba(10, 10, 10, 0.85);
             border-color: #1e1e1e;
@@ -402,10 +422,12 @@
             border: 2px solid var(--border);
             border-radius: 14px;
         }
+        html.dark-mode .metric-slab,
         body.dark-mode .metric-slab {
             background: rgba(17, 17, 17, 0.88);
             border-color: #1e1e1e;
         }
+        html.dark-mode .metric-slab .text-gray-500,
         body.dark-mode .metric-slab .text-gray-500 {
             color: #9ca3af !important;
         }
@@ -423,6 +445,7 @@
             letter-spacing: 0.2em;
             text-transform: uppercase;
         }
+        html.dark-mode .status-pill,
         body.dark-mode .status-pill {
             background: rgba(10, 10, 10, 0.85);
             border-color: #1e1e1e;
@@ -482,6 +505,7 @@
             font-size: 13px;
             font-weight: 500;
         }
+        html.dark-mode .toast,
         body.dark-mode .toast {
             background: #111111;
             border-color: #1e1e1e;
@@ -536,7 +560,8 @@
         </div>
     </header>
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1 relative z-20">
+    <main class="live-monitor-main">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1 relative z-20">
         
         <div class="lg:col-span-3 flex flex-col gap-4">
             <div class="section-label">ACCOUNT STATUS</div>
@@ -641,7 +666,7 @@
                         </div>
 
                         <div class="flex items-center gap-1 bg-slate-800 rounded p-1">
-                            <span class="text-[10px] text-black px-1">目标/日</span>
+                            <label for="equity-daily-target" class="text-[10px] text-black px-1">目标/日</label>
                             <input
                                 id="equity-daily-target"
                                 type="number"
@@ -729,7 +754,7 @@
 
             <div class="glass-panel p-4 rounded-xl flex flex-col bg-black/40 panel-reveal">
                 <div class="text-gray-500 text-[11px] uppercase border-b border-gray-800 pb-2 mb-2">System Log</div>
-                <div id="system-log" class="overflow-y-auto text-[11px] font-mono space-y-1 h-32">
+                <div id="system-log" class="overflow-y-auto text-[11px] font-mono space-y-1 h-32" tabindex="0" role="region" aria-label="System Log">
                     </div>
             </div>
         </div>
@@ -740,27 +765,28 @@
                 <div class="lg:col-span-8 flex flex-col gap-4">
                     <div class="glass-panel rounded-xl overflow-hidden panel-reveal min-h-[200px]">
                         <div class="flex justify-between items-center px-6 py-4 border-b border-gray-800">
-                            <h3 class="text-sm font-bold text-gray-300 flex items-center">
+                            <h2 class="text-sm font-bold text-gray-300 flex items-center">
                                 <i data-lucide="layers" class="mr-2 w-4 h-4 text-amber-400"></i> OPEN POSITIONS
-                            </h3>
+                            </h2>
                             <span class="text-[11px] text-gray-500">Floating PnL · Mark Price <span id="open-price-status" class="text-amber-400"></span></span>
                         </div>
 
                         <!-- Desktop Table View (Hidden on Mobile) -->
-                        <div class="hidden md:block overflow-x-auto">
+                        <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="未平仓仓位 / Open Positions">
                             <table class="w-full text-left text-sm text-gray-400 min-w-[760px] md:min-w-full">
+                                <caption class="sr-only">未平仓仓位列表 / Open Positions Summary</caption>
                                 <thead class="bg-black/40 text-[11px] uppercase text-gray-500 font-bold sticky top-0 z-10 backdrop-blur">
                                     <tr>
-                                        <th class="px-6 py-4">Symbol</th>
-                                        <th class="px-6 py-4">Side</th>
-                                        <th class="px-6 py-4">Entry Time</th>
-                                        <th class="px-6 py-4">Holding</th>
-                                        <th class="px-6 py-4 text-right">Entry</th>
-                                        <th class="px-6 py-4 text-right">Mark</th>
-                                        <th class="px-6 py-4 text-right">Notional</th>
-                                        <th class="px-6 py-4 text-right">uPnL</th>
-                                        <th class="px-6 py-4 text-right">uPnL %</th>
-                                        <th class="px-6 py-4 text-center">Long-term</th>
+                                        <th scope="col" class="px-6 py-4">Symbol</th>
+                                        <th scope="col" class="px-6 py-4">Side</th>
+                                        <th scope="col" class="px-6 py-4">Entry Time</th>
+                                        <th scope="col" class="px-6 py-4">Holding</th>
+                                        <th scope="col" class="px-6 py-4 text-right">Entry</th>
+                                        <th scope="col" class="px-6 py-4 text-right">Mark</th>
+                                        <th scope="col" class="px-6 py-4 text-right">Notional</th>
+                                        <th scope="col" class="px-6 py-4 text-right">uPnL</th>
+                                        <th scope="col" class="px-6 py-4 text-right">uPnL %</th>
+                                        <th scope="col" class="px-6 py-4 text-center">Long-term</th>
                                     </tr>
                                 </thead>
                                 <tbody id="open-positions-body" class="divide-y divide-gray-800">
@@ -817,18 +843,19 @@
                                 <span id="daily-review-delta-sum" class="text-[10px] tracking-tight text-gray-500">Σ Delta(All) --</span>
                             </div>
                         </div>
-                        <div class="overflow-x-auto border border-gray-800/70 rounded">
+                        <div class="overflow-x-auto border border-gray-800/70 rounded" tabindex="0" role="region" aria-label="复盘历史 / Daily Review History">
                             <table class="w-full text-[11px] text-gray-300 min-w-[760px]">
+                                <caption class="sr-only">最近14天复盘对比 / Daily Review History (Last 14 Days)</caption>
                                 <thead class="bg-black/30 text-gray-500 uppercase tracking-wide">
                                     <tr>
-                                        <th class="px-2 py-2 text-left">Date</th>
-                                        <th class="px-2 py-2 text-right">Noon Cnt</th>
-                                        <th class="px-2 py-2 text-right">Noon Cut PnL</th>
-                                        <th class="px-2 py-2 text-right">Hold {{ noon_review_time_label }} PnL</th>
-                                        <th class="px-2 py-2 text-right">Delta PnL</th>
-                                        <th class="px-2 py-2 text-right">Delta PnL %</th>
-                                        <th class="px-2 py-2 text-right">Not Cut</th>
-                                        <th class="px-2 py-2 text-left">Conclusion</th>
+                                        <th scope="col" class="px-2 py-2 text-left">Date</th>
+                                        <th scope="col" class="px-2 py-2 text-right">Noon Cnt</th>
+                                        <th scope="col" class="px-2 py-2 text-right">Noon Cut PnL</th>
+                                        <th scope="col" class="px-2 py-2 text-right">Hold {{ noon_review_time_label }} PnL</th>
+                                        <th scope="col" class="px-2 py-2 text-right">Delta PnL</th>
+                                        <th scope="col" class="px-2 py-2 text-right">Delta PnL %</th>
+                                        <th scope="col" class="px-2 py-2 text-right">Not Cut</th>
+                                        <th scope="col" class="px-2 py-2 text-left">Conclusion</th>
                                     </tr>
                                 </thead>
                                 <tbody id="daily-review-history-body" class="divide-y divide-gray-800"></tbody>
@@ -954,6 +981,7 @@
                                 <span id="watch-note-count" class="text-[10px] text-gray-600">0</span>
                             </div>
                             <div class="flex items-center gap-2">
+                                <label for="watch-symbol-input" class="sr-only">输入观察 Symbol</label>
                                 <input
                                     id="watch-symbol-input"
                                     type="text"
@@ -967,7 +995,7 @@
                                     记录
                                 </button>
                             </div>
-                            <div id="watch-notes-list" class="mt-3 space-y-2 max-h-56 overflow-y-auto">
+                            <div id="watch-notes-list" class="mt-3 space-y-2 max-h-56 overflow-y-auto" tabindex="0" role="region" aria-label="明日观察列表">
                                 <div class="text-[11px] text-gray-500">加载中...</div>
                             </div>
                         </div>
@@ -975,7 +1003,8 @@
                 </div>
             </div>
         </div>
-    </div>
+        </div>
+    </main>
 
     <script>
         window.MONITOR_CONFIG = {

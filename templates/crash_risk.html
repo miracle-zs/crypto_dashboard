@@ -4,24 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ZS's CRYPTO SHORTING COCKPIT // CRASH RISK</title>
+    <meta name="color-scheme" content="light dark">
+    <link rel="preload" href="/static/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/static/fonts/space-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ dark_css_url }}">
     <link rel="stylesheet" href="{{ tailwind_css_url }}">
     <script>
         if (localStorage.getItem('theme') === 'dark') {
             document.documentElement.classList.add('dark-mode');
+            const meta = document.querySelector('meta[name="color-scheme"]');
+            if (meta) meta.setAttribute('content', 'dark');
         }
-        document.addEventListener('DOMContentLoaded', () => {
-            if (document.documentElement.classList.contains('dark-mode')) {
-                document.body.classList.add('dark-mode');
-            }
-        });
     </script>
     <style>
-        html.dark-mode, html.dark-mode body {
-            background-color: #050505 !important;
-            color: #eaeaea !important;
-        }
-
         :root {
             --bg: #f7f3ea;
             --panel: #fffdf8;
@@ -621,7 +616,7 @@
             <div class="snapshot-meta flex flex-wrap items-center gap-3">
                 <span id="crash-risk-window">Window: --</span>
                 <span id="crash-risk-refresh-state" class="status-pill"><span class="status-dot"></span><span>Idle</span></span>
-                <button id="refresh-btn" class="refresh-btn">手动刷新</button>
+                <button id="refresh-btn" class="refresh-btn" type="button">手动刷新</button>
             </div>
         </section>
 
@@ -657,16 +652,17 @@
                     </div>
                 </div>
 
-                <div class="table-wrap table-shell">
+                <div class="table-wrap table-shell" tabindex="0" role="region" aria-label="Crash Risk Table">
                     <table>
+                        <caption class="sr-only">结构性崩盘预警榜单</caption>
                         <thead>
                             <tr>
-                                <th style="width:72px;">Rank</th>
-                                <th>Symbol</th>
-                                <th style="width:110px;">Score</th>
-                                <th style="width:120px;">Stage</th>
-                                <th>Drivers</th>
-                                <th style="width:220px;">Components</th>
+                                <th scope="col" style="width:72px;">Rank</th>
+                                <th scope="col">Symbol</th>
+                                <th scope="col" style="width:110px;">Score</th>
+                                <th scope="col" style="width:120px;">Stage</th>
+                                <th scope="col">Drivers</th>
+                                <th scope="col" style="width:220px;">Components</th>
                             </tr>
                         </thead>
                         <tbody id="crash-risk-body"></tbody>

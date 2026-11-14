@@ -4,10 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ZS's CRYPTO SHORTING COCKPIT // LOGS</title>
+    <meta name="color-scheme" content="light dark">
+    <link rel="preload" href="/static/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/static/fonts/space-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ tailwind_css_url }}">
     <script>
         if (localStorage.getItem('theme') === 'dark') {
             document.documentElement.classList.add('dark-mode');
+            const meta = document.querySelector('meta[name="color-scheme"]');
+            if (meta) meta.setAttribute('content', 'dark');
         }
     </script>
     <style>
@@ -402,7 +407,7 @@
             <a href="/logs" class="nav-link active">LOGS</a>
         </nav>
         <div class="text-center lg:text-right space-y-2 flex flex-col items-end">
-            <button id="btn-theme-toggle" class="theme-toggle mb-2" title="Toggle Dark Mode">
+            <button id="btn-theme-toggle" type="button" class="theme-toggle mb-2" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
                 <i data-lucide="moon" class="w-4 h-4"></i>
             </button>
             <div class="panel-meta">Trading Philosophy</div>
@@ -411,73 +416,87 @@
         </div>
     </header>
 
-    <div class="section-label mb-4 relative z-20">LOG STREAM</div>
+    <main class="logs-main space-y-4" id="main-content">
+        <div class="section-label mb-4 relative z-20">LOG STREAM</div>
 
-    <!-- 控制栏 -->
-    <div class="log-panel rounded-xl p-4 mb-4 flex flex-wrap items-center justify-between gap-4 relative z-20 panel-reveal">
-        <div class="flex items-center gap-4">
-            <div class="flex items-center gap-2">
-                <i data-lucide="terminal" class="w-5 h-5 text-cyan-400"></i>
-                <span class="text-white font-bold">System Logs</span>
+        <!-- 控制栏 -->
+        <div class="log-panel rounded-xl p-4 mb-4 flex flex-wrap items-center justify-between gap-4 relative z-20 panel-reveal">
+            <div class="flex items-center gap-4">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="terminal" class="w-5 h-5 text-cyan-400"></i>
+                    <span class="text-white font-bold">System Logs</span>
+                </div>
+                <div class="text-[11px] text-gray-500">
+                    <span id="log-count" class="text-l3 text-white">0</span> lines
+                </div>
             </div>
-            <div class="text-[11px] text-gray-500">
-                <span id="log-count" class="text-l3 text-white">0</span> lines
-            </div>
-        </div>
-        <div class="flex flex-wrap items-center gap-2 md:gap-4">
-            <!-- 筛选 -->
-            <select id="levelFilter" class="bg-gray-900 border border-gray-700 rounded px-3 py-1 text-sm text-gray-300 focus:outline-none focus:border-cyan-500">
-                <option value="all">All Levels</option>
-                <option value="ERROR">ERROR</option>
-                <option value="WARN">WARNING</option>
-                <option value="INFO">INFO</option>
-            </select>
+            <div class="flex flex-wrap items-center gap-2 md:gap-4">
+                <!-- 筛选 -->
+                <label for="levelFilter" class="sr-only">Filter by Log Level</label>
+                <select id="levelFilter" aria-label="Filter by Log Level" class="bg-gray-900 border border-gray-700 rounded px-3 py-1 text-sm text-gray-300 focus:outline-none focus:border-cyan-500">
+                    <option value="all">All Levels</option>
+                    <option value="ERROR">ERROR</option>
+                    <option value="WARN">WARNING</option>
+                    <option value="INFO">INFO</option>
+                </select>
 
-            <!-- 搜索 -->
-            <input type="text" id="searchInput" placeholder="Search..."
-                class="bg-gray-900 border border-gray-700 rounded px-3 py-1 text-sm text-gray-300 w-32 md:w-40 focus:outline-none focus:border-cyan-500">
+                <!-- 搜索 -->
+                <label for="searchInput" class="sr-only">Search Logs</label>
+                <input type="text" id="searchInput" placeholder="Search..." aria-label="Search Logs"
+                    class="bg-gray-900 border border-gray-700 rounded px-3 py-1 text-sm text-gray-300 w-32 md:w-40 focus:outline-none focus:border-cyan-500">
 
-            <!-- 自动刷新 -->
-            <label class="flex items-center gap-1 md:gap-2 text-xs md:text-sm text-gray-400 cursor-pointer">
-                <input type="checkbox" id="autoRefresh" class="accent-cyan-500" checked>
-                <span class="hidden sm:inline">Auto Refresh</span>
-                <span class="sm:hidden">Auto</span>
-                <span id="refreshIndicator" class="w-2 h-2 bg-green-500 rounded-full refresh-indicator"></span>
-            </label>
+                <!-- 自动刷新 -->
+                <label class="flex items-center gap-1 md:gap-2 text-xs md:text-sm text-gray-400 cursor-pointer">
+                    <input type="checkbox" id="autoRefresh" class="accent-cyan-500" checked>
+                    <span class="hidden sm:inline">Auto Refresh</span>
+                    <span class="sm:hidden">Auto</span>
+                    <span id="refreshIndicator" class="w-2 h-2 bg-green-500 rounded-full refresh-indicator"></span>
+                </label>
 
-            <!-- 手动刷新 -->
-            <button onclick="fetchLogs()" class="px-3 py-1 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded text-sm transition-colors">
-                <i data-lucide="refresh-cw" class="w-4 h-4 inline"></i>
-            </button>
-        </div>
-    </div>
-
-    <!-- 日志内容 -->
-    <div class="log-panel rounded-xl overflow-hidden relative z-20 panel-reveal">
-        <div id="logContainer" class="p-4 max-h-[70vh] overflow-y-auto">
-            <div class="animate-pulse space-y-2 opacity-50">
-                <div class="h-3 bg-gray-700/50 rounded w-3/4"></div>
-                <div class="h-3 bg-gray-700/50 rounded w-1/2"></div>
-                <div class="h-3 bg-gray-700/50 rounded w-full"></div>
-                <div class="h-3 bg-gray-700/50 rounded w-5/6"></div>
-                <div class="h-3 bg-gray-700/50 rounded w-2/3"></div>
-                <div class="h-3 bg-gray-700/50 rounded w-11/12"></div>
+                <!-- 手动刷新 -->
+                <button type="button" onclick="fetchLogs()" aria-label="Fetch Logs" class="px-3 py-1 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded text-sm transition-colors">
+                    <i data-lucide="refresh-cw" class="w-4 h-4 inline"></i>
+                </button>
             </div>
         </div>
-    </div>
+
+        <!-- 日志内容 -->
+        <div class="log-panel rounded-xl overflow-hidden relative z-20 panel-reveal">
+            <div id="logContainer" class="p-4 max-h-[70vh] overflow-y-auto" tabindex="0" role="region" aria-label="Log Stream Output">
+                <div class="animate-pulse space-y-2 opacity-50">
+                    <div class="h-3 bg-gray-700/50 rounded w-3/4"></div>
+                    <div class="h-3 bg-gray-700/50 rounded w-1/2"></div>
+                    <div class="h-3 bg-gray-700/50 rounded w-full"></div>
+                    <div class="h-3 bg-gray-700/50 rounded w-5/6"></div>
+                    <div class="h-3 bg-gray-700/50 rounded w-2/3"></div>
+                    <div class="h-3 bg-gray-700/50 rounded w-11/12"></div>
+                </div>
+            </div>
+        </div>
+    </main>
 
     <script src="{{ lucide_js_url }}"></script>
     <script>
         lucide.createIcons({ attrs: { 'stroke-width': 1.6 } });
+
+        function debounce(fn, wait = 250) {
+            let timeout;
+            return function(...args) {
+                clearTimeout(timeout);
+                timeout = setTimeout(() => fn.apply(this, args), wait);
+            };
+        }
 
         function updateLastUpdated() {
             const el = document.getElementById('last-updated');
             if (!el) return;
             const ts = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' });
             el.innerText = ts;
+            el.getAnimations().forEach(anim => anim.cancel());
             el.classList.remove('update-flash');
-            void el.offsetWidth;
-            el.classList.add('update-flash');
+            requestAnimationFrame(() => {
+                el.classList.add('update-flash');
+            });
         }
 
         // Theme Handling
@@ -485,13 +504,16 @@
         let isDarkMode = localStorage.getItem('theme') === 'dark';
 
         function applyTheme(dark) {
+            const metaColorScheme = document.querySelector('meta[name="color-scheme"]');
             if (dark) {
                 document.documentElement.classList.add('dark-mode');
                 document.body.classList.add('dark-mode');
+                if (metaColorScheme) metaColorScheme.content = 'dark';
                 if (btnThemeToggle) btnThemeToggle.innerHTML = '<i data-lucide="sun" class="w-4 h-4"></i>';
             } else {
                 document.documentElement.classList.remove('dark-mode');
                 document.body.classList.remove('dark-mode');
+                if (metaColorScheme) metaColorScheme.content = 'light';
                 if (btnThemeToggle) btnThemeToggle.innerHTML = '<i data-lucide="moon" class="w-4 h-4"></i>';
             }
             lucide.createIcons();
@@ -594,7 +616,7 @@
 
         // 事件绑定
         document.getElementById('levelFilter').addEventListener('change', renderLogs);
-        document.getElementById('searchInput').addEventListener('input', renderLogs);
+        document.getElementById('searchInput').addEventListener('input', debounce(renderLogs, 250));
         document.getElementById('autoRefresh').addEventListener('change', toggleAutoRefresh);
 
         // 初始化

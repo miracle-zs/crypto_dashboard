@@ -4,11 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ZS's CRYPTO SHORTING COCKPIT // LEADERBOARD</title>
+    <meta name="color-scheme" content="light dark">
+    <link rel="preload" href="/static/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/static/fonts/space-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ tailwind_css_url }}">
     <script src="{{ lucide_js_url }}" defer></script>
     <script>
         if (localStorage.getItem('theme') === 'dark') {
             document.documentElement.classList.add('dark-mode');
+            const meta = document.querySelector('meta[name="color-scheme"]');
+            if (meta) meta.setAttribute('content', 'dark');
         }
     </script>
     <style>
@@ -703,7 +708,7 @@
         <a href="/logs" class="nav-link">LOGS</a>
     </nav>
     <div class="text-center lg:text-right space-y-2 flex flex-col items-end">
-        <button id="btn-theme-toggle" class="theme-toggle mb-2" title="Toggle Dark Mode">
+        <button id="btn-theme-toggle" type="button" class="theme-toggle mb-2" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
             <i data-lucide="moon" class="w-4 h-4"></i>
         </button>
         <div class="panel-meta">Trading Philosophy</div>
@@ -712,6 +717,7 @@
     </div>
 </header>
 
+<main class="leaderboard-main space-y-6" id="main-content">
 <div class="section-label">LEADERBOARD SNAPSHOT</div>
 <div class="snapshot-context" id="snapshot-context">
     <div class="ctx-main" id="snapshot-context-main">Snapshot: --</div>
@@ -725,10 +731,11 @@
         </div>
         <div class="flex flex-col xl:flex-row gap-4 xl:items-center xl:justify-between">
             <div class="flex items-center gap-2 w-full xl:max-w-md">
-                <select id="snapshot-date" class="snap-select w-full">
+                <label for="snapshot-date" class="sr-only">选择快照日期</label>
+                <select id="snapshot-date" aria-label="选择快照日期" class="snap-select w-full">
                     <option value="">LATEST</option>
                 </select>
-                <button id="btn-refresh" class="refresh-btn whitespace-nowrap">
+                <button id="btn-refresh" type="button" aria-label="刷新快照" class="refresh-btn whitespace-nowrap">
                     <i data-lucide="refresh-cw" class="w-4 h-4 inline mr-1"></i>REFRESH
                 </button>
             </div>
@@ -753,17 +760,17 @@
     <div class="section-label">CORE LEADERBOARD</div>
     <div class="space-y-3">
         <div class="md:hidden flex items-center gap-2">
-            <button id="btn-mobile-gainers" class="board-switch-btn active">Gainers</button>
-            <button id="btn-mobile-losers" class="board-switch-btn">Losers</button>
+            <button id="btn-mobile-gainers" type="button" class="board-switch-btn active">Gainers</button>
+            <button id="btn-mobile-losers" type="button" class="board-switch-btn">Losers</button>
         </div>
         <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <div id="panel-gainers" class="panel-reveal h-full">
                 <div class="glass-panel panel-tier-main overflow-hidden core-board-panel h-full">
                     <div class="px-4 py-3 border-b border-slate-800/20 flex justify-between items-center core-board-head">
-                        <h3 class="text-sm font-bold text-slate-500 flex items-center">
+                        <h2 class="text-sm font-bold text-slate-500 flex items-center">
                             <i data-lucide="list-ordered" class="mr-2 w-4 h-4 text-cyan-500"></i>
                             <span id="gainers-title">GAINERS TOP N</span>
-                        </h3>
+                        </h2>
                         <div class="text-right">
                             <div class="text-[11px] font-mono text-slate-600">Top movers by change</div>
                             <div class="text-[11px] text-slate-500">Daily snapshot @ {{ leaderboard_snapshot_time_label }}</div>
@@ -773,17 +780,18 @@
                         当日涨幅排序（Top N）
                     </div>
 
-                    <div class="hidden md:block overflow-x-auto core-board-table-wrap">
+                    <div class="hidden md:block overflow-x-auto core-board-table-wrap" tabindex="0" role="region" aria-label="Gainers Top N Leaderboard Table">
                         <table class="leader-table w-full text-left text-sm min-w-[1100px]">
+                            <caption class="sr-only">当日涨幅排序 Top N 榜单</caption>
                             <thead>
                             <tr>
-                                <th class="px-4 py-3">Rank</th>
-                                <th class="px-4 py-3">Symbol</th>
-                                <th class="px-4 py-3 text-right">Price</th>
-                                <th class="px-4 py-3 text-right">Change</th>
-                                <th class="px-4 py-3 text-right">Drawdown 7D High</th>
-                                <th class="px-4 py-3 text-right">Drawdown Window High</th>
-                                <th class="px-4 py-3 text-right">24h Quote Volume</th>
+                                <th scope="col" class="px-4 py-3">Rank</th>
+                                <th scope="col" class="px-4 py-3">Symbol</th>
+                                <th scope="col" class="px-4 py-3 text-right">Price</th>
+                                <th scope="col" class="px-4 py-3 text-right">Change</th>
+                                <th scope="col" class="px-4 py-3 text-right">Drawdown 7D High</th>
+                                <th scope="col" class="px-4 py-3 text-right">Drawdown Window High</th>
+                                <th scope="col" class="px-4 py-3 text-right">24h Quote Volume</th>
                             </tr>
                             </thead>
                             <tbody id="leaderboard-body"></tbody>
@@ -797,10 +805,10 @@
             <div id="panel-losers" class="panel-reveal h-full">
                 <div class="glass-panel panel-tier-main overflow-hidden core-board-panel h-full">
                     <div class="px-4 py-3 border-b border-slate-800/20 flex justify-between items-center core-board-head">
-                        <h3 class="text-sm font-bold text-slate-500 flex items-center">
+                        <h2 class="text-sm font-bold text-slate-500 flex items-center">
                             <i data-lucide="trending-down" class="mr-2 w-4 h-4 text-red-500"></i>
                             <span id="losers-title">LOSERS TOP N</span>
-                        </h3>
+                        </h2>
                         <div class="text-right">
                             <div id="losers-hit-summary" class="text-[11px] font-mono text-slate-600">命中 --/-- · 概率 --</div>
                             <div class="text-[11px] text-slate-500">Daily snapshot @ {{ leaderboard_snapshot_time_label }}</div>
@@ -810,16 +818,17 @@
                         命中 symbols: --
                     </div>
 
-                    <div class="hidden md:block overflow-x-auto core-board-table-wrap">
+                    <div class="hidden md:block overflow-x-auto core-board-table-wrap" tabindex="0" role="region" aria-label="Losers Top N Leaderboard Table">
                         <table class="leader-table w-full text-left text-sm min-w-[860px]">
+                            <caption class="sr-only">当日跌幅排序 Top N 榜单</caption>
                             <thead>
                             <tr>
-                                <th class="px-4 py-3">Rank</th>
-                                <th class="px-4 py-3">Symbol</th>
-                                <th class="px-4 py-3 text-right">Price</th>
-                                <th class="px-4 py-3 text-right">Change</th>
-                                <th class="px-4 py-3 text-right">24h Quote Volume</th>
-                                <th class="px-4 py-3">Prev Gainer</th>
+                                <th scope="col" class="px-4 py-3">Rank</th>
+                                <th scope="col" class="px-4 py-3">Symbol</th>
+                                <th scope="col" class="px-4 py-3 text-right">Price</th>
+                                <th scope="col" class="px-4 py-3 text-right">Change</th>
+                                <th scope="col" class="px-4 py-3 text-right">24h Quote Volume</th>
+                                <th scope="col" class="px-4 py-3">Prev Gainer</th>
                             </tr>
                             </thead>
                             <tbody id="losers-body"></tbody>
@@ -836,9 +845,9 @@
     <div class="space-y-3">
         <div class="glass-panel panel-tier-main overflow-hidden panel-reveal rebound-panel" data-rebound-window="14">
             <div class="px-4 py-3 border-b border-slate-800/20 flex justify-between items-center">
-                <h3 class="text-sm font-bold text-slate-500 flex items-center">
+                <h2 class="text-sm font-bold text-slate-500 flex items-center">
                     <i data-lucide="rocket" class="mr-2 w-4 h-4 text-amber-500"></i> 14D REBOUND TOP 10
-                </h3>
+                </h2>
                 <div class="text-right">
                     <div id="rebound-14-summary" class="text-[11px] font-mono text-slate-600">Top -- · --</div>
                     <div class="text-[11px] text-slate-500">Daily snapshot @ {{ rebound_snapshot_time_label }}</div>
@@ -847,18 +856,19 @@
             <div id="rebound-14-window" class="px-4 py-2 text-xs text-slate-500 border-b border-slate-800/20">
                 Window -- UTC → snapshot
             </div>
-            <div class="hidden md:block overflow-x-auto">
+            <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="14D Rebound Table">
                 <table class="leader-table w-full text-left text-sm min-w-[1400px]">
+                    <caption class="sr-only">14D Rebound Top 10 Table</caption>
                     <thead>
                     <tr>
-                        <th class="px-4 py-3">Rank</th>
-                        <th class="px-4 py-3">Symbol</th>
-                        <th class="px-4 py-3 text-right">14D Low</th>
-                        <th class="px-4 py-3 text-right">Current</th>
-                        <th class="px-4 py-3 text-right">Rebound</th>
-                        <th class="px-4 py-3 text-right">Drawdown 7D High</th>
-                        <th class="px-4 py-3 text-right">Drawdown Window High</th>
-                        <th class="px-4 py-3 text-right">Low Day (UTC)</th>
+                        <th scope="col" class="px-4 py-3">Rank</th>
+                        <th scope="col" class="px-4 py-3">Symbol</th>
+                        <th scope="col" class="px-4 py-3 text-right">14D Low</th>
+                        <th scope="col" class="px-4 py-3 text-right">Current</th>
+                        <th scope="col" class="px-4 py-3 text-right">Rebound</th>
+                        <th scope="col" class="px-4 py-3 text-right">Drawdown 7D High</th>
+                        <th scope="col" class="px-4 py-3 text-right">Drawdown Window High</th>
+                        <th scope="col" class="px-4 py-3 text-right">Low Day (UTC)</th>
                     </tr>
                     </thead>
                     <tbody id="rebound-14-body"></tbody>
@@ -869,9 +879,9 @@
 
         <div class="glass-panel panel-tier-main overflow-hidden panel-reveal rebound-panel" data-rebound-window="30">
             <div class="px-4 py-3 border-b border-slate-800/20 flex justify-between items-center">
-                <h3 class="text-sm font-bold text-slate-500 flex items-center">
+                <h2 class="text-sm font-bold text-slate-500 flex items-center">
                     <i data-lucide="rocket" class="mr-2 w-4 h-4 text-amber-500"></i> 30D REBOUND TOP 10
-                </h3>
+                </h2>
                 <div class="text-right">
                     <div id="rebound-30-summary" class="text-[11px] font-mono text-slate-600">Top -- · --</div>
                     <div class="text-[11px] text-slate-500">Daily snapshot @ {{ rebound_snapshot_time_label }}</div>
@@ -880,18 +890,19 @@
             <div id="rebound-30-window" class="px-4 py-2 text-xs text-slate-500 border-b border-slate-800/20">
                 Window -- UTC → snapshot
             </div>
-            <div class="hidden md:block overflow-x-auto">
+            <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="30D Rebound Table">
                 <table class="leader-table w-full text-left text-sm min-w-[1400px]">
+                    <caption class="sr-only">30D Rebound Top 10 Table</caption>
                     <thead>
                     <tr>
-                        <th class="px-4 py-3">Rank</th>
-                        <th class="px-4 py-3">Symbol</th>
-                        <th class="px-4 py-3 text-right">30D Low</th>
-                        <th class="px-4 py-3 text-right">Current</th>
-                        <th class="px-4 py-3 text-right">Rebound</th>
-                        <th class="px-4 py-3 text-right">Drawdown 7D High</th>
-                        <th class="px-4 py-3 text-right">Drawdown Window High</th>
-                        <th class="px-4 py-3 text-right">Low Day (UTC)</th>
+                        <th scope="col" class="px-4 py-3">Rank</th>
+                        <th scope="col" class="px-4 py-3">Symbol</th>
+                        <th scope="col" class="px-4 py-3 text-right">30D Low</th>
+                        <th scope="col" class="px-4 py-3 text-right">Current</th>
+                        <th scope="col" class="px-4 py-3 text-right">Rebound</th>
+                        <th scope="col" class="px-4 py-3 text-right">Drawdown 7D High</th>
+                        <th scope="col" class="px-4 py-3 text-right">Drawdown Window High</th>
+                        <th scope="col" class="px-4 py-3 text-right">Low Day (UTC)</th>
                     </tr>
                     </thead>
                     <tbody id="rebound-30-body"></tbody>
@@ -902,9 +913,9 @@
 
         <div class="glass-panel panel-tier-main overflow-hidden panel-reveal rebound-panel" data-rebound-window="60">
             <div class="px-4 py-3 border-b border-slate-800/20 flex justify-between items-center">
-                <h3 class="text-sm font-bold text-slate-500 flex items-center">
+                <h2 class="text-sm font-bold text-slate-500 flex items-center">
                     <i data-lucide="rocket" class="mr-2 w-4 h-4 text-amber-500"></i> 60D REBOUND TOP 10
-                </h3>
+                </h2>
                 <div class="text-right">
                     <div id="rebound-60-summary" class="text-[11px] font-mono text-slate-600">Top -- · --</div>
                     <div class="text-[11px] text-slate-500">Daily snapshot @ {{ rebound_snapshot_time_label }}</div>
@@ -913,18 +924,19 @@
             <div id="rebound-60-window" class="px-4 py-2 text-xs text-slate-500 border-b border-slate-800/20">
                 Window -- UTC → snapshot
             </div>
-            <div class="hidden md:block overflow-x-auto">
+            <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="60D Rebound Table">
                 <table class="leader-table w-full text-left text-sm min-w-[1400px]">
+                    <caption class="sr-only">60D Rebound Top 10 Table</caption>
                     <thead>
                     <tr>
-                        <th class="px-4 py-3">Rank</th>
-                        <th class="px-4 py-3">Symbol</th>
-                        <th class="px-4 py-3 text-right">60D Low</th>
-                        <th class="px-4 py-3 text-right">Current</th>
-                        <th class="px-4 py-3 text-right">Rebound</th>
-                        <th class="px-4 py-3 text-right">Drawdown 7D High</th>
-                        <th class="px-4 py-3 text-right">Drawdown Window High</th>
-                        <th class="px-4 py-3 text-right">Low Day (UTC)</th>
+                        <th scope="col" class="px-4 py-3">Rank</th>
+                        <th scope="col" class="px-4 py-3">Symbol</th>
+                        <th scope="col" class="px-4 py-3 text-right">60D Low</th>
+                        <th scope="col" class="px-4 py-3 text-right">Current</th>
+                        <th scope="col" class="px-4 py-3 text-right">Rebound</th>
+                        <th scope="col" class="px-4 py-3 text-right">Drawdown 7D High</th>
+                        <th scope="col" class="px-4 py-3 text-right">Drawdown Window High</th>
+                        <th scope="col" class="px-4 py-3 text-right">Low Day (UTC)</th>
                     </tr>
                     </thead>
                     <tbody id="rebound-60-body"></tbody>
@@ -935,9 +947,9 @@
 
         <div class="glass-panel panel-tier-main overflow-hidden panel-reveal rebound-panel" data-rebound-window="365">
             <div class="px-4 py-3 border-b border-slate-800/20 flex justify-between items-center">
-                <h3 class="text-sm font-bold text-slate-500 flex items-center">
+                <h2 class="text-sm font-bold text-slate-500 flex items-center">
                     <i data-lucide="rocket" class="mr-2 w-4 h-4 text-amber-500"></i> 365D REBOUND TOP 10
-                </h3>
+                </h2>
                 <div class="text-right">
                     <div id="rebound-365-summary" class="text-[11px] font-mono text-slate-600">Top -- · --</div>
                     <div class="text-[11px] text-slate-500">Daily snapshot @ {{ rebound_snapshot_time_label }}</div>
@@ -946,18 +958,19 @@
             <div id="rebound-365-window" class="px-4 py-2 text-xs text-slate-500 border-b border-slate-800/20">
                 Window -- UTC → snapshot
             </div>
-            <div class="hidden md:block overflow-x-auto">
+            <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="365D Rebound Table">
                 <table class="leader-table w-full text-left text-sm min-w-[1400px]">
+                    <caption class="sr-only">365D Rebound Top 10 Table</caption>
                     <thead>
                     <tr>
-                        <th class="px-4 py-3">Rank</th>
-                        <th class="px-4 py-3">Symbol</th>
-                        <th class="px-4 py-3 text-right">365D Low</th>
-                        <th class="px-4 py-3 text-right">Current</th>
-                        <th class="px-4 py-3 text-right">Rebound</th>
-                        <th class="px-4 py-3 text-right">Drawdown 7D High</th>
-                        <th class="px-4 py-3 text-right">Drawdown Window High</th>
-                        <th class="px-4 py-3 text-right">Low Day (UTC)</th>
+                        <th scope="col" class="px-4 py-3">Rank</th>
+                        <th scope="col" class="px-4 py-3">Symbol</th>
+                        <th scope="col" class="px-4 py-3 text-right">365D Low</th>
+                        <th scope="col" class="px-4 py-3 text-right">Current</th>
+                        <th scope="col" class="px-4 py-3 text-right">Rebound</th>
+                        <th scope="col" class="px-4 py-3 text-right">Drawdown 7D High</th>
+                        <th scope="col" class="px-4 py-3 text-right">Drawdown Window High</th>
+                        <th scope="col" class="px-4 py-3 text-right">Low Day (UTC)</th>
                     </tr>
                     </thead>
                     <tbody id="rebound-365-body"></tbody>
@@ -971,19 +984,19 @@
     <div class="space-y-3">
         <div class="glass-panel panel-tier-subtle p-2 panel-reveal">
             <div class="metric-tabs">
-                <button class="metric-tab-btn active" data-metric-tab="m2">M2 Next-Day</button>
-                <button class="metric-tab-btn" data-metric-tab="m3">M3 48H</button>
-                <button class="metric-tab-btn" data-metric-tab="history">History</button>
-                <button class="metric-tab-btn" data-metric-tab="m1">M1 Reversal</button>
+                <button type="button" class="metric-tab-btn active" data-metric-tab="m2">M2 Next-Day</button>
+                <button type="button" class="metric-tab-btn" data-metric-tab="m3">M3 48H</button>
+                <button type="button" class="metric-tab-btn" data-metric-tab="history">History</button>
+                <button type="button" class="metric-tab-btn" data-metric-tab="m1">M1 Reversal</button>
             </div>
         </div>
 
         <div id="metric-panel-m2" class="metric-tab-panel active">
             <div class="glass-panel overflow-hidden panel-reveal">
                 <div class="px-4 py-3 border-b border-slate-800/20 flex justify-between items-center">
-                    <h3 class="text-sm font-bold text-slate-500 flex items-center">
+                    <h2 class="text-sm font-bold text-slate-500 flex items-center">
                         <i data-lucide="target" class="mr-2 w-4 h-4 text-orange-500"></i> NEXT-DAY &lt;-10% CHECK
-                    </h3>
+                    </h2>
                     <div id="metric2-summary" class="text-[11px] font-mono text-slate-600">命中 --/-- · 概率 --</div>
                 </div>
                 <div id="metric2-hit-symbols" class="px-4 py-2 text-xs text-slate-500 border-b border-slate-800/20">
@@ -996,15 +1009,16 @@
                     延续上涨池: --
                 </div>
 
-                <div class="hidden md:block overflow-x-auto">
+                <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="Next-Day Change Outcome Table">
                     <table class="leader-table w-full text-left text-sm min-w-[980px]">
+                        <caption class="sr-only">Next-Day &lt;-10% Check Table</caption>
                         <thead>
                         <tr>
-                            <th class="px-4 py-3">Prev Rank</th>
-                            <th class="px-4 py-3">Symbol</th>
-                            <th class="px-4 py-3 text-right">Prev Change</th>
-                            <th class="px-4 py-3 text-right">Next Change</th>
-                            <th class="px-4 py-3">&lt;-10%</th>
+                            <th scope="col" class="px-4 py-3">Prev Rank</th>
+                            <th scope="col" class="px-4 py-3">Symbol</th>
+                            <th scope="col" class="px-4 py-3 text-right">Prev Change</th>
+                            <th scope="col" class="px-4 py-3 text-right">Next Change</th>
+                            <th scope="col" class="px-4 py-3">&lt;-10%</th>
                         </tr>
                         </thead>
                         <tbody id="metric2-body"></tbody>
@@ -1018,9 +1032,9 @@
         <div id="metric-panel-m3" class="metric-tab-panel">
             <div class="glass-panel overflow-hidden panel-reveal">
                 <div class="px-4 py-3 border-b border-slate-800/20 flex justify-between items-center">
-                    <h3 class="text-sm font-bold text-slate-500 flex items-center">
+                    <h2 class="text-sm font-bold text-slate-500 flex items-center">
                         <i data-lucide="clock-3" class="mr-2 w-4 h-4 text-blue-500"></i> 48H CHANGE OUTCOME
-                    </h3>
+                    </h2>
                     <div id="metric3-summary" class="text-[11px] font-mono text-slate-600">下跌占比 -- · &lt;-10%占比 -- · &gt;+10%占比 --</div>
                 </div>
                 <div id="metric3-sample-note" class="px-4 py-2 text-xs text-slate-500 border-b border-slate-800/20">
@@ -1038,15 +1052,16 @@
                     </div>
                 </div>
 
-                <div class="hidden md:block overflow-x-auto">
+                <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="48H Change Outcome Table">
                     <table class="leader-table w-full text-left text-sm min-w-[980px]">
+                        <caption class="sr-only">48H Change Outcome Table</caption>
                         <thead>
                         <tr>
-                            <th class="px-4 py-3">Prev Rank</th>
-                            <th class="px-4 py-3">Symbol</th>
-                            <th class="px-4 py-3 text-right">Entry Price</th>
-                            <th class="px-4 py-3 text-right">48h Price</th>
-                            <th class="px-4 py-3 text-right">48h Change</th>
+                            <th scope="col" class="px-4 py-3">Prev Rank</th>
+                            <th scope="col" class="px-4 py-3">Symbol</th>
+                            <th scope="col" class="px-4 py-3 text-right">Entry Price</th>
+                            <th scope="col" class="px-4 py-3 text-right">48h Price</th>
+                            <th scope="col" class="px-4 py-3 text-right">48h Change</th>
                         </tr>
                         </thead>
                         <tbody id="metric3-body"></tbody>
@@ -1060,22 +1075,23 @@
         <div id="metric-panel-history" class="metric-tab-panel">
             <div class="glass-panel overflow-hidden panel-reveal">
                 <div class="px-4 py-3 border-b border-slate-800/20 flex justify-between items-center">
-                    <h3 class="text-sm font-bold text-slate-500 flex items-center">
+                    <h2 class="text-sm font-bold text-slate-500 flex items-center">
                         <i data-lucide="line-chart" class="mr-2 w-4 h-4 text-indigo-500"></i> METRICS HISTORY
-                    </h3>
+                    </h2>
                     <div class="text-[11px] text-slate-500">最近 30 天</div>
                 </div>
 
-                <div class="hidden md:block overflow-x-auto">
+                <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="Metrics History Table">
                     <table class="leader-table w-full text-left text-sm min-w-[980px]">
+                        <caption class="sr-only">Metrics History Table</caption>
                         <thead>
                         <tr>
-                            <th class="px-4 py-3">Date</th>
-                            <th class="px-4 py-3 text-right">M1 进跌幅榜</th>
-                            <th class="px-4 py-3 text-right">M2 次日&lt;-10%</th>
-                            <th class="px-4 py-3 text-right">M3 &lt;-10%</th>
-                            <th class="px-4 py-3 text-right">M3 &gt;+10%</th>
-                            <th class="px-4 py-3 text-right">样本</th>
+                            <th scope="col" class="px-4 py-3">Date</th>
+                            <th scope="col" class="px-4 py-3 text-right">M1 进跌幅榜</th>
+                            <th scope="col" class="px-4 py-3 text-right">M2 次日&lt;-10%</th>
+                            <th scope="col" class="px-4 py-3 text-right">M3 &lt;-10%</th>
+                            <th scope="col" class="px-4 py-3 text-right">M3 &gt;+10%</th>
+                            <th scope="col" class="px-4 py-3 text-right">样本</th>
                         </tr>
                         </thead>
                         <tbody id="metrics-history-body"></tbody>
@@ -1089,9 +1105,9 @@
         <div id="metric-panel-m1" class="metric-tab-panel">
             <div class="glass-panel panel-tier-subtle overflow-hidden panel-reveal">
                 <div class="px-4 py-3 border-b border-slate-800/20">
-                    <h3 class="text-sm font-bold text-slate-500 flex items-center">
+                    <h2 class="text-sm font-bold text-slate-500 flex items-center">
                         <i data-lucide="flip-horizontal" class="mr-2 w-4 h-4 text-emerald-500"></i> M1 REVERSAL CONTEXT
-                    </h3>
+                    </h2>
                     <div class="text-[11px] text-slate-500 mt-1">展示昨涨幅榜进入今跌幅榜命中率摘要（来自 Losers 区块）</div>
                 </div>
                 <div class="p-4">
@@ -1101,6 +1117,7 @@
         </div>
     </div>
 </div>
+</main>
 
 <script src="{{ leaderboard_js_url }}" defer></script>
 </body>

@@ -2,6 +2,22 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer utilities {
+    @media (prefers-reduced-motion: reduce) {
+        .animate-pulse,
+        .animate-spin,
+        .animate-ping,
+        .animate-bounce {
+            animation: none;
+        }
+        .status-dot {
+            animation: none;
+            transform: none;
+            opacity: 0.9;
+        }
+    }
+}
+
 @font-face {
     font-family: "Barlow";
     font-style: normal;

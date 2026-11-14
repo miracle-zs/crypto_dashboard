@@ -1,6 +1,44 @@
         lucide.createIcons({ attrs: { 'stroke-width': 1.6 } });
 
         // ============================================
+        // 0. Accessible Notifications (Toast)
+        // ============================================
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) {
+                console.warn(`[${type}] ${message}`);
+                return;
+            }
+
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            if (type === 'error' || type === 'warn') {
+                toast.setAttribute('role', 'alert');
+                toast.setAttribute('aria-live', 'assertive');
+            } else {
+                toast.setAttribute('role', 'status');
+                toast.setAttribute('aria-live', 'polite');
+            }
+
+            let icon = '';
+            if (type === 'success') icon = '<i data-lucide="check-circle" class="w-5 h-5 text-emerald-500"></i>';
+            else if (type === 'error') icon = '<i data-lucide="x-circle" class="w-5 h-5 text-rose-500"></i>';
+            else if (type === 'warn') icon = '<i data-lucide="alert-triangle" class="w-5 h-5 text-amber-500"></i>';
+            else icon = '<i data-lucide="info" class="w-5 h-5 text-cyan-500"></i>';
+
+            toast.innerHTML = `${icon}<span>${message}</span>`;
+            container.appendChild(toast);
+            if (window.lucide && typeof lucide.createIcons === 'function') {
+                lucide.createIcons();
+            }
+
+            setTimeout(() => {
+                toast.style.animation = 'toastFadeOut 0.3s forwards';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // ============================================
         // 1. 数据获取 (Fetch from API)
         // ============================================
 
@@ -128,7 +166,7 @@
 
                 if (!status.configured) {
                     if (!warnedConfig) {
-                        alert("System Warning: API Keys not configured in .env file");
+                        showToast("System Warning: API Keys not configured in .env file", "warn");
                         warnedConfig = true;
                     }
                     return;
@@ -147,7 +185,7 @@
                     tradePageOffset = lastValidTradePageOffset;
                     tradePageHasNext = false;
                     if (!suppressOutOfRangeAlert) {
-                        alert("页码超出范围，已返回最近可用页。");
+                        showToast("页码超出范围，已返回最近可用页。", "warn");
                     }
                     if (attemptedOffset !== tradePageOffset) {
                         return fetchDashboardData({ suppressOutOfRangeAlert: true });
@@ -679,7 +717,7 @@
                 ? reversedData.slice(0, TRADE_LOG_MOBILE_COLLAPSE_LIMIT)
                 : reversedData;
 
-            reversedData.forEach(t => {
+            const rows = reversedData.map(t => {
                 const isWin = t.pnl_net > 0;
                 // Parse date string MM-DD HH:MM
                 const dateParts = t.entry_time.split(' ');
@@ -687,7 +725,7 @@
                 const timeStr = dateParts[1].substring(0, 5); // HH:MM
 
                 // Desktop Table Row
-                const row = `
+                return `
                     <tr class="table-row hover:bg-white/5 transition-colors border-b border-gray-800">
                         <td class="px-6 py-4">
                             <div class="text-white font-bold">${timeStr}</div>
@@ -714,16 +752,16 @@
                         </td>
                     </tr>
                 `;
-                if(tbody) tbody.innerHTML += row;
             });
+            if (tbody) tbody.innerHTML = rows.join('');
 
-            mobileVisibleData.forEach(t => {
+            const cards = mobileVisibleData.map(t => {
                 const isWin = t.pnl_net > 0;
                 const dateParts = t.entry_time.split(' ');
                 const dateStr = dateParts[0].substring(5);
                 const timeStr = dateParts[1].substring(0, 5);
 
-                const card = `
+                return `
                     <div class="p-4 bg-gray-800/30 border border-gray-700/50 rounded-lg hover:border-gray-600 transition-colors">
                         <div class="flex justify-between items-start mb-3 border-b border-gray-700/50 pb-2">
                             <div class="flex flex-col">
@@ -768,8 +806,8 @@
                         </div>
                     </div>
                 `;
-                if(mobileContainer) mobileContainer.innerHTML += card;
             });
+            if (mobileContainer) mobileContainer.innerHTML = cards.join('');
 
             if (mobileToggleWrap && mobileToggleBtn) {
                 if (isMobile && hasMoreOnMobile) {
@@ -782,6 +820,7 @@
                 }
             }
         }
+        const renderTradesTable = renderTable;
 
         function renderSymbolLeaderboard(symbolRank) {
             const redEl = document.getElementById('redlist');
@@ -836,13 +875,35 @@
             const cards = document.querySelectorAll('.kpi-card');
             if (!cards.length) return;
             kpiBound = true;
+
+            function toggleCard(card) {
+                const isActive = card.classList.contains('kpi-active');
+                cards.forEach(c => {
+                    c.classList.remove('kpi-active', 'kpi-muted');
+                    c.setAttribute('aria-pressed', 'false');
+                });
+                if (!isActive) {
+                    cards.forEach(c => { if (c !== card) c.classList.add('kpi-muted'); });
+                    card.classList.add('kpi-active');
+                    card.setAttribute('aria-pressed', 'true');
+                }
+            }
+
             cards.forEach(card => {
-                card.addEventListener('click', () => {
-                    const isActive = card.classList.contains('kpi-active');
-                    cards.forEach(c => c.classList.remove('kpi-active', 'kpi-muted'));
-                    if (!isActive) {
-                        cards.forEach(c => { if (c !== card) c.classList.add('kpi-muted'); });
-                        card.classList.add('kpi-active');
+                if (!card.hasAttribute('role')) card.setAttribute('role', 'button');
+                if (!card.hasAttribute('tabindex')) card.setAttribute('tabindex', '0');
+                if (!card.hasAttribute('aria-pressed')) card.setAttribute('aria-pressed', 'false');
+
+                card.addEventListener('click', (e) => {
+                    if (e.target.closest('button, input, select, dialog, a')) return;
+                    toggleCard(card);
+                });
+
+                card.addEventListener('keydown', (e) => {
+                    if (e.target !== card) return;
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        toggleCard(card);
                     }
                 });
             });
@@ -902,28 +963,52 @@
 
         function openTargetModal() {
             const modal = document.getElementById('targetModal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            if (modal && typeof modal.showModal === 'function') {
+                if (!modal.open) {
+                    modal.showModal();
+                }
+            }
             // 获取当前目标值填入输入框
             fetch('/api/monthly-progress')
                 .then(res => res.json())
                 .then(data => {
-                    document.getElementById('targetInput').value = data.target;
-                });
+                    const input = document.getElementById('targetInput');
+                    if (input && data && data.target != null) {
+                        input.value = data.target;
+                    }
+                })
+                .catch(error => console.error("Error fetching monthly target:", error));
         }
 
         function closeTargetModal() {
             const modal = document.getElementById('targetModal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            if (modal && typeof modal.close === 'function') {
+                if (modal.open) {
+                    modal.close();
+                }
+            }
+        }
+
+        const targetModalElement = document.getElementById('targetModal');
+        if (targetModalElement) {
+            targetModalElement.addEventListener('click', (e) => {
+                const rect = targetModalElement.getBoundingClientRect();
+                const isInDialog = (
+                    rect.top <= e.clientY && e.clientY <= rect.top + rect.height &&
+                    rect.left <= e.clientX && e.clientX <= rect.left + rect.width
+                );
+                if (!isInDialog) {
+                    closeTargetModal();
+                }
+            });
         }
 
         async function saveTarget() {
             const input = document.getElementById('targetInput');
-            const target = parseFloat(input.value);
+            const target = parseFloat(input?.value);
 
             if (!target || target <= 0) {
-                alert('请输入有效的目标金额');
+                showToast('请输入有效的目标金额', 'error');
                 return;
             }
 
@@ -935,12 +1020,13 @@
                 if (res.ok) {
                     closeTargetModal();
                     fetchMonthlyProgress();
+                    showToast('月度目标已保存', 'success');
                 } else {
-                    alert('保存失败');
+                    showToast('保存失败', 'error');
                 }
             } catch (error) {
                 console.error("Error saving target:", error);
-                alert('保存失败');
+                showToast('保存失败', 'error');
             }
         }
 
@@ -949,6 +1035,10 @@
         let isDarkMode = localStorage.getItem('theme') === 'dark';
 
         function applyTheme(dark) {
+            const metaColorScheme = document.querySelector('meta[name="color-scheme"]');
+            if (metaColorScheme) {
+                metaColorScheme.setAttribute('content', dark ? 'dark' : 'light');
+            }
             if (dark) {
                 document.documentElement.classList.add('dark-mode');
                 document.body.classList.add('dark-mode');

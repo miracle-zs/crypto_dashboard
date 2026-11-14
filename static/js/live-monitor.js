@@ -72,12 +72,16 @@
         let isDarkMode = localStorage.getItem('theme') === 'dark';
 
         function applyTheme(dark) {
-            if (dark) {
-                document.body.classList.add('dark-mode');
-                if (btnThemeToggle) btnThemeToggle.innerHTML = '<i data-lucide="sun" class="w-4 h-4"></i>';
-            } else {
-                document.body.classList.remove('dark-mode');
-                if (btnThemeToggle) btnThemeToggle.innerHTML = '<i data-lucide="moon" class="w-4 h-4"></i>';
+            document.documentElement.classList.toggle('dark-mode', Boolean(dark));
+            document.body.classList.toggle('dark-mode', Boolean(dark));
+            const metaColorScheme = document.querySelector('meta[name="color-scheme"]');
+            if (metaColorScheme) {
+                metaColorScheme.setAttribute('content', dark ? 'dark' : 'light');
+            }
+            if (btnThemeToggle) {
+                btnThemeToggle.innerHTML = dark
+                    ? '<i data-lucide="sun" class="w-4 h-4"></i>'
+                    : '<i data-lucide="moon" class="w-4 h-4"></i>';
             }
             lucide.createIcons();
 
@@ -562,7 +566,7 @@
             if (!container) return;
 
             if (!volSparkChart) {
-                const isDark = document.body.classList.contains('dark-mode');
+                const isDark = document.documentElement.classList.contains('dark-mode');
                 const options = {
                     chart: {
                         type: 'line',
@@ -886,7 +890,7 @@
                 : (val => `$${parseFloat(val).toLocaleString()}`);
 
             if (!chart) {
-                const isDark = document.body.classList.contains('dark-mode');
+                const isDark = document.documentElement.classList.contains('dark-mode');
                 const themeMode = isDark ? 'dark' : 'light';
                 const gridColor = isDark ? '#334155' : '#e2e8f0';
 
@@ -998,14 +1002,19 @@
         // -------------------------------------
         function logToTerminal(message, type = "info") {
             const logEl = document.getElementById('system-log');
+            if (!logEl) return;
             const time = new Date().toLocaleTimeString();
             let color = "text-cyan-400";
             if (type === "error") color = "text-red-400";
             if (type === "warn") color = "text-yellow-400";
 
-            logEl.innerHTML += `<div class="terminal-text ${color}">${time} - ${message}</div>`;
+            const entry = document.createElement('div');
+            entry.className = `terminal-text ${color}`;
+            entry.textContent = `${time} - ${message}`;
+            logEl.appendChild(entry);
             logEl.scrollTop = logEl.scrollHeight;
         }
+        const addTerminalLog = logToTerminal;
 
         function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
@@ -1014,17 +1023,31 @@
             const toast = document.createElement('div');
             toast.className = `toast toast-${type}`;
 
-            let icon = '';
-            // Using existing lucide icons logic
-            if (type === 'success') icon = '<i data-lucide="check-circle" class="w-5 h-5 text-emerald-500"></i>';
-            else if (type === 'error') icon = '<i data-lucide="x-circle" class="w-5 h-5 text-rose-500"></i>';
-            else if (type === 'warn') icon = '<i data-lucide="alert-triangle" class="w-5 h-5 text-amber-500"></i>';
-            else icon = '<i data-lucide="info" class="w-5 h-5 text-cyan-500"></i>';
+            let iconName = 'info';
+            let iconColor = 'text-cyan-500';
+            if (type === 'success') {
+                iconName = 'check-circle';
+                iconColor = 'text-emerald-500';
+            } else if (type === 'error') {
+                iconName = 'x-circle';
+                iconColor = 'text-rose-500';
+            } else if (type === 'warn') {
+                iconName = 'alert-triangle';
+                iconColor = 'text-amber-500';
+            }
 
-            toast.innerHTML = `${icon}<span>${message}</span>`;
+            const iconEl = document.createElement('i');
+            iconEl.setAttribute('data-lucide', iconName);
+            iconEl.className = `w-5 h-5 ${iconColor}`;
+
+            const textSpan = document.createElement('span');
+            textSpan.textContent = String(message ?? '');
+
+            toast.appendChild(iconEl);
+            toast.appendChild(textSpan);
 
             container.appendChild(toast);
-            lucide.createIcons(); // Refresh icons for the new element
+            lucide.createIcons();
 
             // Auto remove
             setTimeout(() => {
@@ -1294,16 +1317,17 @@
                 const detailBody = !hasDetails
                     ? '<div class="text-[11px] text-gray-500">暂无币种明细</div>'
                     : `
-                        <div class="overflow-x-auto">
+                        <div class="overflow-x-auto" tabindex="0" role="region" aria-label="${snapshotDate} 币种复盘明细">
                             <table class="w-full text-[11px] min-w-[680px]">
+                                <caption class="sr-only">${snapshotDate} 币种复盘明细</caption>
                                 <thead class="text-gray-500 uppercase tracking-wide">
                                     <tr>
-                                        <th class="px-2 py-1 text-left">Symbol</th>
-                                        <th class="px-2 py-1 text-left">Status</th>
-                                        <th class="px-2 py-1 text-right">Noon Cut PnL</th>
-                                        <th class="px-2 py-1 text-right">Hold PnL</th>
-                                        <th class="px-2 py-1 text-right">Delta PnL</th>
-                                        <th class="px-2 py-1 text-left">Side</th>
+                                        <th scope="col" class="px-2 py-1 text-left">Symbol</th>
+                                        <th scope="col" class="px-2 py-1 text-left">Status</th>
+                                        <th scope="col" class="px-2 py-1 text-right">Noon Cut PnL</th>
+                                        <th scope="col" class="px-2 py-1 text-right">Hold PnL</th>
+                                        <th scope="col" class="px-2 py-1 text-right">Delta PnL</th>
+                                        <th scope="col" class="px-2 py-1 text-left">Side</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-gray-800/70">
@@ -1403,7 +1427,7 @@
 
         async function toggleLongTerm(symbol, orderId, isLongTerm) {
             try {
-                const response = await adminFetch(`/api/positions/set-long-term?symbol=${symbol}&order_id=${orderId}&is_long_term=${isLongTerm}`, {
+                const response = await adminFetch(`/api/positions/set-long-term?symbol=${encodeURIComponent(symbol)}&order_id=${Number(orderId) || 0}&is_long_term=${Boolean(isLongTerm)}`, {
                     method: 'POST'
                 });
                 if (response.ok) {
@@ -1420,6 +1444,25 @@
                 showToast(`设置失败: ${error.message}`, 'error');
                 await fetchOpenPositions(); // 失败则恢复状态
             }
+        }
+        window.toggleLongTerm = toggleLongTerm;
+
+        function handleLongTermChange(event) {
+            const target = event.target;
+            if (!target || target.dataset.action !== 'toggle-long-term') return;
+            const symbol = target.dataset.symbol;
+            const orderId = Number(target.dataset.orderId) || 0;
+            const isChecked = target.checked;
+            toggleLongTerm(symbol, orderId, isChecked);
+        }
+
+        const positionsTbodyEl = document.getElementById('open-positions-body');
+        const positionsMobileEl = document.getElementById('open-positions-mobile');
+        if (positionsTbodyEl) {
+            positionsTbodyEl.addEventListener('change', handleLongTermChange);
+        }
+        if (positionsMobileEl) {
+            positionsMobileEl.addEventListener('change', handleLongTermChange);
         }
 
         function renderOpenPositions(openData) {
@@ -1438,10 +1481,9 @@
                 priceStatus.title = openData?.price_as_of ? `最早行情时间：${openData.price_as_of}` : '';
             }
 
-            if (tbody) tbody.innerHTML = '';
-            if (mobileContainer) mobileContainer.innerHTML = '';
-
             if (!positions.length) {
+                if (tbody) tbody.innerHTML = '';
+                if (mobileContainer) mobileContainer.innerHTML = '';
                 if (emptyEl) emptyEl.classList.remove('hidden');
             } else {
                 if (emptyEl) emptyEl.classList.add('hidden');
@@ -1457,7 +1499,14 @@
                 ? sortedPositions.slice(0, OPEN_POSITIONS_MOBILE_COLLAPSE_LIMIT)
                 : sortedPositions;
 
+            const desktopRows = [];
+            const mobileCards = [];
+
             sortedPositions.forEach(pos => {
+                const safeSymbol = escapeHtml(pos.symbol || '--');
+                const safeSide = escapeHtml(pos.side || '--');
+                const safeEntryTime = escapeHtml(pos.entry_time || '--');
+                const safeHoldingTime = escapeHtml(pos.holding_time || '--');
                 const sideClass = pos.side === 'LONG'
                     ? 'text-emerald-400 border-emerald-500/30'
                     : 'text-rose-400 border-rose-500/30';
@@ -1487,24 +1536,25 @@
                 const rowOpacity = isLongTerm ? 'opacity-60' : '';
                 const holdingStyle = isStale && !isLongTerm ? 'text-orange-400 font-bold' : 'text-xs font-mono';
                 const holdingIcon = isLongTerm ? '<i data-lucide="timer" class="w-3 h-3 inline mr-1 text-cyan-400"></i>' : (isStale ? '<i data-lucide="alert-triangle" class="w-3 h-3 inline mr-1 text-orange-400"></i>' : '');
+                const safeOrderId = Number(pos.order_id) || 0;
 
                 // Desktop Table Row
                 if (tbody) {
                     const row = `
                         <tr class="table-row hover:bg-white/5 transition-colors border-b border-gray-800 ${rowOpacity}">
                             <td class="px-6 py-4 font-bold text-cyan-400">
-                                ${pos.symbol}
+                                ${safeSymbol}
                                 ${incompleteBadge}
                                 ${priceBadge}
                                 ${isLongTerm ? '<span class="text-[10px] bg-cyan-900/40 text-cyan-400 px-1 rounded ml-1">LT</span>' : ''}
                                 ${notifiedBadge}
                             </td>
                             <td class="px-6 py-4">
-                                <span class="${sideClass} text-xs border px-1 rounded">${pos.side}</span>
+                                <span class="${sideClass} text-xs border px-1 rounded">${safeSide}</span>
                             </td>
-                            <td class="px-6 py-4 text-xs font-mono">${pos.entry_time || '--'}</td>
+                            <td class="px-6 py-4 text-xs font-mono">${safeEntryTime}</td>
                             <td class="px-6 py-4 ${holdingStyle}">
-                                ${holdingIcon}${pos.holding_time}
+                                ${holdingIcon}${safeHoldingTime}
                             </td>
                             <td class="px-6 py-4 text-right font-mono">${formatNumber(pos.entry_price, 3)}</td>
                             <td class="px-6 py-4 text-right font-mono">${formatNumber(pos.mark_price, 3)}</td>
@@ -1516,13 +1566,16 @@
                             </td>
                             <td class="px-6 py-4 text-center">
                                 <input type="checkbox"
+                                       data-action="toggle-long-term"
+                                       data-symbol="${safeSymbol}"
+                                       data-order-id="${safeOrderId}"
+                                       aria-label="标记${safeSymbol}为长期持仓"
                                        ${isLongTerm ? 'checked' : ''}
-                                       onchange="toggleLongTerm('${pos.symbol}', ${pos.order_id || 0}, this.checked)"
                                        class="w-4 h-4 rounded border-gray-700 bg-gray-800 text-cyan-600 focus:ring-cyan-500 cursor-pointer">
                             </td>
                         </tr>
                     `;
-                    tbody.innerHTML += row;
+                    desktopRows.push(row);
                 }
 
                 // Mobile Card View
@@ -1532,16 +1585,16 @@
                             <div class="flex justify-between items-start mb-3">
                                 <div>
                                     <div class="font-bold text-cyan-400 flex items-center gap-2">
-                                        ${pos.symbol}
+                                        ${safeSymbol}
                                         ${incompleteBadge}
                                         ${priceBadge}
                                         ${isLongTerm ? '<span class="text-[10px] bg-cyan-900/40 text-cyan-400 px-1 rounded">LT</span>' : ''}
                                         ${notifiedBadge}
                                     </div>
-                                    <div class="text-[10px] text-gray-500 mt-1">${pos.entry_time || '--'}</div>
+                                    <div class="text-[10px] text-gray-500 mt-1">${safeEntryTime}</div>
                                 </div>
                                 <div class="flex flex-col items-end gap-1">
-                                    <span class="${sideClass} text-[10px] border px-1.5 py-0.5 rounded font-bold">${pos.side}</span>
+                                    <span class="${sideClass} text-[10px] border px-1.5 py-0.5 rounded font-bold">${safeSide}</span>
                                     <div class="flex items-center gap-1">
                                         <span class="${pnlClass} text-xs font-bold font-mono">${formatPct(pos.unrealized_pnl_pct, 2)}</span>
                                         ${profitAlertBadge}
@@ -1564,21 +1617,27 @@
                                 </div>
                                 <div class="flex justify-between items-center">
                                     <span class="text-gray-500">Holding</span>
-                                    <span class="${holdingStyle} font-mono">${holdingIcon}${pos.holding_time}</span>
+                                    <span class="${holdingStyle} font-mono">${holdingIcon}${safeHoldingTime}</span>
                                 </div>
                                 <div class="flex justify-between items-center pt-2 border-t border-gray-800/50">
                                     <span class="text-gray-500">Long-term</span>
                                     <input type="checkbox"
+                                           data-action="toggle-long-term"
+                                           data-symbol="${safeSymbol}"
+                                           data-order-id="${safeOrderId}"
+                                           aria-label="标记${safeSymbol}为长期持仓"
                                            ${isLongTerm ? 'checked' : ''}
-                                           onchange="toggleLongTerm('${pos.symbol}', ${pos.order_id || 0}, this.checked)"
                                            class="w-4 h-4 rounded border-gray-700 bg-gray-800 text-cyan-600 focus:ring-cyan-500 cursor-pointer">
                                 </div>
                             </div>
                         </div>
                     `;
-                    mobileContainer.innerHTML += card;
+                    mobileCards.push(card);
                 }
             });
+
+            if (tbody) tbody.innerHTML = desktopRows.join('');
+            if (mobileContainer) mobileContainer.innerHTML = mobileCards.join('');
 
             if (mobileToggleWrap && mobileToggleBtn) {
                 if (isMobile && hasMoreOnMobile && positions.length > 0) {
@@ -1825,9 +1884,51 @@
             }
         }
 
+        const HIDDEN_UPDATE_INTERVAL = 120000; // 2 minutes when tab is backgrounded
+        let updateTimer = null;
+        let lastSuccessfulFetch = Date.now();
+
+        function scheduleNextFetch(delay = UPDATE_INTERVAL) {
+            if (updateTimer) {
+                clearTimeout(updateTimer);
+                updateTimer = null;
+            }
+            updateTimer = setTimeout(async () => {
+                try {
+                    await fetchData();
+                    lastSuccessfulFetch = Date.now();
+                } finally {
+                    const nextInterval = document.visibilityState === 'hidden'
+                        ? HIDDEN_UPDATE_INTERVAL
+                        : UPDATE_INTERVAL;
+                    scheduleNextFetch(nextInterval);
+                }
+            }, delay);
+        }
+
+        function handleVisibilityChange() {
+            if (document.visibilityState === 'visible') {
+                const elapsed = Date.now() - lastSuccessfulFetch;
+                if (elapsed >= UPDATE_INTERVAL) {
+                    fetchData().then(() => {
+                        lastSuccessfulFetch = Date.now();
+                        scheduleNextFetch(UPDATE_INTERVAL);
+                    });
+                } else {
+                    scheduleNextFetch(Math.max(1000, UPDATE_INTERVAL - elapsed));
+                }
+            } else {
+                scheduleNextFetch(HIDDEN_UPDATE_INTERVAL);
+            }
+        }
+
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+
         function startUpdateCycle() {
-            fetchData(); // Initial fetch
-            setInterval(fetchData, UPDATE_INTERVAL);
+            fetchData().then(() => {
+                lastSuccessfulFetch = Date.now();
+                scheduleNextFetch(UPDATE_INTERVAL);
+            });
         }
 
         // --- Start ---
