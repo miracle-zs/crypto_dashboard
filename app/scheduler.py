@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from typing import Optional
 import os
+import threading
 from dotenv import load_dotenv
 import pandas as pd
 
@@ -98,6 +99,7 @@ class TradeDataScheduler:
             per_minute=self.background_weight_budget_per_60s,
         )
         self.runtime_controller = JobRuntimeController(lock_wait_seconds=self.api_job_lock_wait_seconds)
+        self._compensation_lock = threading.Lock()
         self._pending_compensation_since_ms: dict[str, int] = {}
         self.job_context = JobContext(
             scheduler=self.scheduler,

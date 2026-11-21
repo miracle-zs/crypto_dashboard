@@ -117,13 +117,15 @@ def run_long_held_positions_check(scheduler):
                 )
 
             content += "请关注风险，及时处理。"
-            send_server_chan_notification(title, content)
-
-            scheduler.risk_repo.set_positions_alerted_batch(
-                [(pos["symbol"], pos["order_id"]) for pos in stale_positions]
-            )
-            for pos in stale_positions:
-                logger.info(f"已发送持仓超时告警: {pos['symbol']} ({pos['hours_held']}h)")
+            notify_res = send_server_chan_notification(title, content)
+            if notify_res is not False:
+                scheduler.risk_repo.set_positions_alerted_batch(
+                    [(pos["symbol"], pos["order_id"]) for pos in stale_positions]
+                )
+                for pos in stale_positions:
+                    logger.info(f"已发送持仓超时告警: {pos['symbol']} ({pos['hours_held']}h)")
+            else:
+                logger.warning("发送持仓超时告警失败，跳过标记已提醒状态以便下次重试")
     except Exception as e:
         logger.error(f"检查持仓超时失败: {e}")
 

@@ -1,7 +1,10 @@
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from app.logger import logger
 from app.notifier import send_server_chan_notification
+
+UTC8 = ZoneInfo("Asia/Shanghai")
 
 
 def run_reentry_alert_check(scheduler):
@@ -22,7 +25,7 @@ def run_reentry_alert_check(scheduler):
 
             try:
                 entry_dt_utc8 = datetime.strptime(entry_time, "%Y-%m-%d %H:%M:%S").replace(
-                    tzinfo=scheduler.scheduler.timezone
+                    tzinfo=UTC8
                 )
             except ValueError:
                 continue

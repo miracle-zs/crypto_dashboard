@@ -329,9 +329,29 @@
         if (els.emptyStateBody) els.emptyStateBody.textContent = message.body;
     }
 
-    async function fetchCrashRisk(url, options = {}) {
-        const response = await fetch(url, {
+    async function adminFetch(url, options = {}) {
+        let token = sessionStorage.getItem('dashboardAdminToken') || '';
+        const send = (value) => fetch(url, {
             credentials: 'same-origin',
+            ...options,
+            headers: { ...(options.headers || {}), ...(value ? { 'X-Admin-Token': value } : {}) }
+        });
+        let response = await send(token);
+        if (response.status === 401) {
+            token = window.prompt('请输入管理员 Token') || '';
+            if (token) {
+                sessionStorage.setItem('dashboardAdminToken', token);
+                response = await send(token);
+            }
+        }
+        return response;
+    }
+
+    async function fetchCrashRisk(url, options = {}) {
+        const fetchFn = (options.method === 'POST' || options.admin) ? adminFetch : fetch;
+        const response = await fetchFn(url, {
+            credentials: 'same-origin',
+            ...options,
             method: options.method || 'GET',
         });
         if (!response.ok) {

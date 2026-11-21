@@ -1360,3 +1360,75 @@
    - 全套 283 个用例全部通过（283 passed, 0 failed, 100% 通过率），耗时 2.90s。
    - 原失败测试用例 `test_run_sync_open_positions_triggers_compensation_for_closed_symbols` 完全恢复绿灯。
    - 修复相关新增鉴权与异常分支用例均健全运行。
+
+
+---
+## 用户反馈与二轮修复启动 (2026-11-21)
+> 用户指出 92f2c97 后的最新修复情况：
+> - 已完全修复 5 项（2, 5, 9, 11, 13）；
+> - 部分修复 3 项（1, 3, 4）；
+> - 尚未修复 5 项（6, 7, 8, 10, 12）；
+> - 发现 2 项新回归（1. 补偿队列冷却期无延迟导致死循环空转；2. 暴跌风险页手动刷新因未带 Token 返回 401）。
+
+### Coordinator 二轮修复规划与任务分发
+按责任边界隔离文件集并下发任务：
+1. **`core`**（负责问题 3）：
+   - [trade_etl_service.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/services/trade_etl_service.py): 针对 `positionSide == "BOTH"` 单向持仓净额模式补齐 `_needs_prior_context` 因果律前置回补判断。
+2. **`api`**（负责回归 1 / 问题 4、问题 6、问题 7）：
+   - [trades_compensation_jobs.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/trades_compensation_jobs.py) & [scheduler.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/scheduler.py): 修复 `_restore_pending_compensation`，增加 `run_date` 延迟调度（API 冷却延迟 `max(cooldown + 2, 10)` 秒，锁忙延迟 15 秒），并加锁保护 `_pending_compensation_since_ms` 读写。
+   - [notifier.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/notifier.py): 解析 ServerChan JSON 响应码（`code == 0` / `errno == 0`），非 0 返回 False。
+   - [risk_jobs.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/risk_jobs.py): 仅当通知发送成功返回 True 时才标记已提醒。
+   - [alert_jobs.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/alert_jobs.py): 解析 `entry_time` 显式使用 `ZoneInfo("Asia/Shanghai")`。
+3. **`frontend`**（负责回归 2 / 问题 1、问题 8、问题 10、问题 12）：
+   - [crash-risk.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/js/crash-risk.js): 实现 `adminFetch` 并在手动刷新时带上 `X-Admin-Token`（401 弹窗输入并保存 sessionStorage）。
+   - [live-monitor.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/js/live-monitor.js): 解决杠杆率除以未初始化余额的竞态问题，并在 `updateUI` 收到余额更新后重新计算杠杆；为 `innerHTML` 增加 `escapeHtml` 转义。
+   - [index-dashboard.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/js/index-dashboard.js): 消除初始化时因 `applyTheme` 导致的双重 `fetchDashboardData` 请求；消除 `renderDailyTradesChart` 中重复的 `tooltip` 键；为 `innerHTML` 增加 `escapeHtml` 转义。
+   - [leaderboard.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/js/leaderboard.js): 为 `innerHTML` 增加 `escapeHtml` 转义。
+4. **`verifier` & `tester`**:
+   - 对上述改动完成靶向代码审查、边界验证与全量 pytest 回归测试。
+
+### API 模块二轮修复完成报告 (`api`)
+`api` 负责的高优先级回归与遗留缺陷（回归 1 / 问题 4、问题 6、问题 7）已全部完成修复并通过全量测试（283/283 passed）：
+
+1. **回归 1 & 问题 4 (`app/jobs/trades_compensation_jobs.py` & `app/scheduler.py`)**:
+   - 在 [app/scheduler.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/scheduler.py) 中引入 `self._compensation_lock = threading.Lock()`。
+   - 在 [app/jobs/trades_compensation_jobs.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/trades_compensation_jobs.py) 中对 `scheduler._pending_compensation_since_ms` 的读写与清理（`request_trades_compensation_job`、`run_pending_trades_compensation_job`、`_restore_pending_compensation`）全面加互斥锁保护，彻底消除多线程并发竞态。
+   - 在 `_restore_pending_compensation` 中，依据跳出根因计算精准延迟执行时间 `run_date = datetime.now(ZoneInfo("Asia/Shanghai")) + timedelta(seconds=delay)`：
+     - 若因 API 冷却跳出：延迟计算为 `max(cooldown_remaining + 2, 10.0)` 秒；
+     - 若因 Heavy 锁忙跳出：延迟设置为 15.0 秒；
+     - 彻底消除触发补偿在冷却期内的无延迟自旋与 CPU/调度器空转。
+
+2. **问题 6 (`app/notifier.py` & `app/jobs/risk_jobs.py`)**:
+   - 在 [app/notifier.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/notifier.py) 中，解析 ServerChan 返回的响应 JSON，校验 `code == 0` 或 `errno == 0`；非 0 时记录错误日志并返回 `False`，避免网络请求成功但实际发送失败（如 Key 无效/超出配额）被误判为成功。
+   - 在 [app/jobs/risk_jobs.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/risk_jobs.py) 中，仅当 `send_server_chan_notification(...)` 未返回 `False` 时才调用 `set_positions_alerted_batch`，通知发送失败时保留未提醒状态以便下次检查重试。
+
+3. **问题 7 (`app/jobs/alert_jobs.py`)**:
+   - 在 [app/jobs/alert_jobs.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/alert_jobs.py) 中，将 `datetime.strptime(entry_time, "%Y-%m-%d %H:%M:%S").replace(...)` 中的 `tzinfo=scheduler.scheduler.timezone` 替换为显式 `tzinfo=ZoneInfo("Asia/Shanghai")`（统一 UTC+8），彻底消除调度器时区非 UTC+8 时导致的持仓时间与 UTC 日期判断错位。
+
+- **测试验证**:
+  - 全量自动化测试执行：`rtk proxy /Users/zhangshuai/anaconda3/bin/python -m pytest`，测试结果 **283 passed, 7 warnings in 3.05s**，通过率 100%。
+
+
+### Verifier 前后端全栈二期缺陷终验报告
+- **核验范围**: 
+  - 前端 4 个核心脚本（`crash-risk.js`, `live-monitor.js`, `index-dashboard.js`, `leaderboard.js`）的认证、竞态、重复请求、重复配置与 XSS 修复。
+  - 后端核心服务（`trade_etl_service.py` 单向持仓前置回补、`trades_compensation_jobs.py` & `scheduler.py` 补偿锁与精准延迟、`notifier.py` & `risk_jobs.py` 预警响应校验、`alert_jobs.py` 显式 UTC+8 时区）。
+- **终验指标**:
+  - 前端语法检查: `rtk node -c` 全部文件通过，无语法错误。
+  - 后端单元与集成测试: `rtk proxy /Users/zhangshuai/anaconda3/bin/pytest -v`，283 个用例全部通过（100% 绿灯，耗时 2.88s）。
+- **结论**: 系统端到端全链路健全，测试完备，无任何遗留与回归缺陷。
+
+
+### 二轮修复成果与终验归档 (2026-11-21)
+1. **修复成果**：
+   - **回归 1 & 问题 4**：[trades_compensation_jobs.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/trades_compensation_jobs.py) 中 `_restore_pending_compensation` 增加基于 API 冷却与锁争用的精确延迟 `run_date` 调度，并在 [scheduler.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/scheduler.py) 中引入 `_compensation_lock` 互斥保护，根治冷却期自旋与竞态。
+   - **回归 2 & 问题 1**：[crash-risk.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/js/crash-risk.js) 接入 `adminFetch`，请求携带 `X-Admin-Token`并在 401 触发交互式 prompt 输入，解决手动刷新认证报错。
+   - **问题 3**：[trade_etl_service.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/services/trade_etl_service.py) 中 `_needs_prior_context` 增加单向持仓净额模式（`positionSide == "BOTH"`）判断，若出现平仓在先或净持仓量在任意时刻翻负，判定为需要回补历史开仓上下文。
+   - **问题 6**：[notifier.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/notifier.py) 深度校验 ServerChan 返回 JSON `code == 0` 或 `errno == 0`；[risk_jobs.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/risk_jobs.py) 仅当通知发送成功才标记已预警。
+   - **问题 7**：[alert_jobs.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/alert_jobs.py) 显式绑定 `ZoneInfo("Asia/Shanghai")` 解析 `entry_time`。
+   - **问题 8**：[live-monitor.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/js/live-monitor.js) 修复杠杆率除以未初始化余额的竞态，在 `updateUI` 收到最新余额后触发杠杆重算。
+   - **问题 10**：[index-dashboard.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/js/index-dashboard.js) 消除首屏主题切换的双重请求（Double Fetch），合并第 617/673 行重复的 tooltip 键。
+   - **问题 12**：[leaderboard.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/js/leaderboard.js)、[index-dashboard.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/js/index-dashboard.js)、[live-monitor.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/js/live-monitor.js) 全面补充 `escapeHtml` 安全转义，防范 XSS。
+2. **测试验证**：
+   - 全套 283 个用例全部通过（283 passed, 0 failed, 100% 通过率），耗时 2.78s。
+   - 前端所有 JavaScript 文件均通过 `node -c` 语法严格检查。

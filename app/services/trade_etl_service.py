@@ -128,12 +128,15 @@ def extract_symbol_closed_positions(
     def _needs_prior_context(orders_list: List[Dict]) -> bool:
         long_net = 0.0
         short_net = 0.0
+        both_net = 0.0
         for o in sorted(orders_list, key=lambda x: x.get("updateTime", 0)):
             qty = float(o.get("executedQty", 0.0))
             if qty <= 0:
                 continue
-            ps = o.get("positionSide", "BOTH")
-            side = o.get("side", "")
+            ps = str(o.get("positionSide") or "BOTH").upper()
+            side = str(o.get("side", "") or "").upper()
+            is_close = bool(o.get("reduceOnly", False)) or bool(o.get("closePosition", False))
+
             if ps == "LONG":
                 if side == "BUY":
                     long_net += qty
@@ -147,6 +150,17 @@ def extract_symbol_closed_positions(
                 elif side == "BUY":
                     short_net -= qty
                     if short_net < -0.0001:
+                        return True
+            elif ps == "BOTH":
+                if side == "BUY":
+                    if is_close and both_net >= -0.0001:
+                        return True
+                    both_net += qty
+                elif side == "SELL":
+                    if is_close and both_net <= 0.0001:
+                        return True
+                    both_net -= qty
+                    if both_net < -0.0001:
                         return True
         return False
 

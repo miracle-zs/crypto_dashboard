@@ -62,6 +62,16 @@
             return response;
         }
 
+        function escapeHtml(value) {
+            if (value === null || value === undefined) return '';
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         function getDailyTargetValue() {
             const value = Number(equityDailyTargetInput?.value);
             if (!Number.isFinite(value) || value < 0) return 1000;
@@ -401,6 +411,34 @@
         // -------------------------------------
         // 4. UI Update
         // -------------------------------------
+        function updateLeverage(openData) {
+            const data = openData || latestOpenPositionsData;
+            const levEl = document.getElementById('disp-leverage');
+            if (!levEl) return;
+
+            const summary = data && data.summary ? data.summary : {};
+            const totalNotional = summary.total_notional;
+            if (totalNotional == null) {
+                levEl.innerText = '--';
+                return;
+            }
+
+            const balanceEl = document.getElementById('disp-balance');
+            const balanceText = balanceEl ? balanceEl.innerText.replace(/[^0-9.-]+/g, "") : "";
+            const currentEquity = parseFloat(balanceText);
+
+            if (!Number.isFinite(currentEquity) || currentEquity <= 0) {
+                levEl.innerText = '--';
+                return;
+            }
+
+            const leverage = totalNotional / currentEquity;
+            levEl.innerText = `${leverage.toFixed(2)}x`;
+            if (leverage > 5) levEl.className = "text-l3 font-bold text-red-500";
+            else if (leverage > 3) levEl.className = "text-l3 font-bold text-amber-400";
+            else levEl.className = "text-l3 font-bold text-cyan-400";
+        }
+
         function updateUI(balances, dd, maxDD, ddMinutes, recoveryMinutes, vel, vol, score, sharpe, calmar, winRate) {
             // Main balance and change
             document.getElementById('disp-balance').innerText = `$${balances.currentBalance.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
@@ -409,6 +447,11 @@
             changeEl.innerText = `${totalChange >= 0 ? '+' : ''}$${totalChange.toFixed(2)}`;
             changeEl.className = `text-l3 font-bold ${totalChange >= 0 ? 'text-green-400' : 'text-red-400'}`;
             document.body.classList.toggle('mood-down', totalChange < 0);
+
+            // Re-calculate leverage once balance is valid
+            if (latestOpenPositionsData) {
+                updateLeverage(latestOpenPositionsData);
+            }
 
             // Update change label based on current time range
             const rangeLabelMap = {'1h': '1H', '1d': '1D', '1w': '1W', '1m': '1M', '1y': '1Y'};
@@ -1088,14 +1131,6 @@
             return `${Number(val).toFixed(digits)}%`;
         }
 
-        function escapeHtml(value) {
-            return String(value)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
 
         async function fetchWatchNotes() {
             try {
@@ -1362,7 +1397,7 @@
                     `;
 
                 return `
-                    <tr class="hover:bg-white/5 transition-colors ${hasDetails ? 'cursor-pointer' : ''}" ${hasDetails ? `onclick="toggleNoonReviewDetail('${rawDate}')"` : ''}>
+                    <tr class="hover:bg-white/5 transition-colors ${hasDetails ? 'cursor-pointer' : ''}" ${hasDetails ? `onclick="toggleNoonReviewDetail(decodeURIComponent('${encodeURIComponent(rawDate)}'))"` : ''}>
                         <td class="px-2 py-2 font-mono text-gray-300">${hasDetails ? `<span class="mr-1 text-gray-500">${caret}</span>` : ''}${snapshotDate}</td>
                         <td class="px-2 py-2 text-right font-mono ${noonLossCount > 0 ? 'text-amber-300' : 'text-emerald-400'}">${noonLossCount}</td>
                         <td class="px-2 py-2 text-right font-mono ${noonCut < 0 ? 'text-rose-300' : 'text-emerald-400'}">${noonCut >= 0 ? '+' : ''}${noonCut.toFixed(2)} U</td>
@@ -1658,21 +1693,7 @@
             const totalUpnl = summary.total_unrealized_pnl;
             const netExposure = summary.net_exposure;
 
-            // Use current wallet balance for leverage calc (more conservative/realistic than equity)
-            // But usually Leverage = Notional / Equity. Let's use the displayed balance (Equity)
-            // disp-balance innerText is like "$32,880.80", need to parse
-            const balanceText = document.getElementById('disp-balance').innerText.replace(/[^0-9.-]+/g,"");
-            const currentEquity = parseFloat(balanceText) || 1;
-
-            const leverage = totalNotional / currentEquity;
-            const levEl = document.getElementById('disp-leverage');
-            if (levEl) {
-                levEl.innerText = totalNotional == null ? '--' : `${leverage.toFixed(2)}x`;
-                // Color coding for leverage
-                if (leverage > 5) levEl.className = "text-l3 font-bold text-red-500";
-                else if (leverage > 3) levEl.className = "text-l3 font-bold text-amber-400";
-                else levEl.className = "text-l3 font-bold text-cyan-400";
-            }
+            updateLeverage(openData);
 
             // --- Exposure Metrics ---
             const totalNotionalEl = document.getElementById('open-total-notional');
@@ -1746,12 +1767,13 @@
                         .slice(0, 5);
 
                     listEl.innerHTML = topSymbols.map(([symbol, value]) => {
+                        const safeSymbol = escapeHtml(symbol);
                         const share = totalNotional > 0 ? (value / totalNotional) : 0;
                         const pct = (share * 100).toFixed(1);
                         return `
                             <div class="space-y-1">
                                 <div class="flex items-center justify-between text-xs">
-                                    <span class="text-white font-mono">${symbol}</span>
+                                    <span class="text-white font-mono">${safeSymbol}</span>
                                     <span class="text-gray-400 font-mono">${pct}%</span>
                                 </div>
                                 <div class="h-1.5 bg-gray-800 rounded-full overflow-hidden">

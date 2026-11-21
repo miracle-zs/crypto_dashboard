@@ -1,5 +1,15 @@
         lucide.createIcons({ attrs: { 'stroke-width': 1.6 } });
 
+        function escapeHtml(value) {
+            if (value === null || value === undefined) return '';
+            return String(value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
         // ============================================
         // 0. Accessible Notifications (Toast)
         // ============================================
@@ -26,7 +36,7 @@
             else if (type === 'warn') icon = '<i data-lucide="alert-triangle" class="w-5 h-5 text-amber-500"></i>';
             else icon = '<i data-lucide="info" class="w-5 h-5 text-cyan-500"></i>';
 
-            toast.innerHTML = `${icon}<span>${message}</span>`;
+            toast.innerHTML = `${icon}<span>${escapeHtml(message)}</span>`;
             container.appendChild(toast);
             if (window.lucide && typeof lucide.createIcons === 'function') {
                 lucide.createIcons();
@@ -618,10 +628,13 @@
                     theme: document.body.classList.contains('dark-mode') ? 'dark' : 'light',
                     shared: true,
                     intersect: false,
-                    y: [
-                        { formatter: (val) => `${val.toFixed(0)} 单` },
-                        { formatter: (val) => val >= 1000 ? `$${(val/1000).toFixed(1)}k` : `$${val.toFixed(0)}` }
-                    ]
+                    y: {
+                        formatter: function (val, { seriesIndex }) {
+                            if (val === undefined || val === null) return '';
+                            if (seriesIndex === 0) return Number(val).toFixed(0) + ' 笔';
+                            return '$' + Number(val).toLocaleString();
+                        }
+                    }
                 },
                 grid: {
                     borderColor: document.body.classList.contains('dark-mode') ? '#334155' : '#e2e8f0',
@@ -669,16 +682,6 @@
                     fontSize: '11px',
                     labels: { colors: '#94a3b8' },
                     markers: { width: 8, height: 8 }
-                },
-                tooltip: {
-                    theme: document.body.classList.contains('dark-mode') ? 'dark' : 'light',
-                    shared: true,
-                    y: {
-                        formatter: function (val, { seriesIndex }) {
-                            if (seriesIndex === 0) return val + ' 笔';
-                            return '$' + val.toLocaleString();
-                        }
-                    }
                 }
             };
 
@@ -718,32 +721,42 @@
                 : reversedData;
 
             const rows = reversedData.map(t => {
-                const isWin = t.pnl_net > 0;
+                const isWin = Number(t.pnl_net) > 0;
                 // Parse date string MM-DD HH:MM
-                const dateParts = t.entry_time.split(' ');
-                const dateStr = dateParts[0].substring(5); // Remove YYYY-
-                const timeStr = dateParts[1].substring(0, 5); // HH:MM
+                const rawTime = String(t.entry_time || '');
+                const dateParts = rawTime.split(' ');
+                const dateStr = dateParts[0] ? dateParts[0].substring(5) : ''; // Remove YYYY-
+                const timeStr = dateParts[1] ? dateParts[1].substring(0, 5) : ''; // HH:MM
+                const safeDateStr = escapeHtml(dateStr);
+                const safeTimeStr = escapeHtml(timeStr);
+                const safeSymbol = escapeHtml(t.symbol || '--');
+                const safeHoldingTime = escapeHtml(t.holding_time || '--');
+                const safeSide = escapeHtml(t.side || '--');
+                const safeEntryPrice = escapeHtml(t.entry_price ?? '--');
+                const safeExitPrice = escapeHtml(t.exit_price ?? '--');
+                const safePnlNet = escapeHtml(t.pnl_net ?? '--');
+                const safeReturnRate = escapeHtml(t.return_rate ?? '--');
 
                 // Desktop Table Row
                 return `
                     <tr class="table-row hover:bg-white/5 transition-colors border-b border-gray-800">
                         <td class="px-6 py-4">
-                            <div class="text-white font-bold">${timeStr}</div>
-                            <div class="text-[11px] text-gray-500">${dateStr}</div>
+                            <div class="text-white font-bold">${safeTimeStr}</div>
+                            <div class="text-[11px] text-gray-500">${safeDateStr}</div>
                         </td>
-                        <td class="px-6 py-4 font-bold text-cyan-400">${t.symbol}</td>
-                        <td class="px-6 py-4 text-xs font-mono">${t.holding_time}</td>
+                        <td class="px-6 py-4 font-bold text-cyan-400">${safeSymbol}</td>
+                        <td class="px-6 py-4 text-xs font-mono">${safeHoldingTime}</td>
                         <td class="px-6 py-4">
                             <span class="${t.side === 'LONG' ? 'text-green-400 border-green-500/30' : 'text-red-400 border-red-500/30'} text-xs border px-1 rounded">
-                                ${t.side}
+                                ${safeSide}
                             </span>
                         </td>
-                        <td class="px-6 py-4 text-xs font-mono">${t.entry_price} → ${t.exit_price}</td>
+                        <td class="px-6 py-4 text-xs font-mono">${safeEntryPrice} → ${safeExitPrice}</td>
                         <td class="px-6 py-4 text-right font-mono ${isWin ? 'text-green-400' : 'text-red-500'}">
-                            ${isWin ? '+' : ''}${t.pnl_net}
+                            ${isWin ? '+' : ''}${safePnlNet}
                         </td>
                         <td class="px-6 py-4 text-right font-mono ${isWin ? 'text-green-400' : 'text-red-500'}">
-                            ${t.return_rate}
+                            ${safeReturnRate}
                         </td>
                         <td class="px-6 py-4 text-center">
                             <span class="text-[11px] px-2 py-1 rounded ${isWin ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'}">
@@ -756,21 +769,31 @@
             if (tbody) tbody.innerHTML = rows.join('');
 
             const cards = mobileVisibleData.map(t => {
-                const isWin = t.pnl_net > 0;
-                const dateParts = t.entry_time.split(' ');
-                const dateStr = dateParts[0].substring(5);
-                const timeStr = dateParts[1].substring(0, 5);
+                const isWin = Number(t.pnl_net) > 0;
+                const rawTime = String(t.entry_time || '');
+                const dateParts = rawTime.split(' ');
+                const dateStr = dateParts[0] ? dateParts[0].substring(5) : '';
+                const timeStr = dateParts[1] ? dateParts[1].substring(0, 5) : '';
+                const safeDateStr = escapeHtml(dateStr);
+                const safeTimeStr = escapeHtml(timeStr);
+                const safeSymbol = escapeHtml(t.symbol || '--');
+                const safeHoldingTime = escapeHtml(t.holding_time || '--');
+                const safeSide = escapeHtml(t.side || '--');
+                const safeEntryPrice = escapeHtml(t.entry_price ?? '--');
+                const safeExitPrice = escapeHtml(t.exit_price ?? '--');
+                const safePnlNet = escapeHtml(t.pnl_net ?? '--');
+                const safeReturnRate = escapeHtml(t.return_rate ?? '--');
 
                 return `
                     <div class="p-4 bg-gray-800/30 border border-gray-700/50 rounded-lg hover:border-gray-600 transition-colors">
                         <div class="flex justify-between items-start mb-3 border-b border-gray-700/50 pb-2">
                             <div class="flex flex-col">
-                                <span class="font-bold text-white text-base">${t.symbol}</span>
-                                <span class="text-[10px] text-gray-500">${dateStr} ${timeStr}</span>
+                                <span class="font-bold text-white text-base">${safeSymbol}</span>
+                                <span class="text-[10px] text-gray-500">${safeDateStr} ${safeTimeStr}</span>
                             </div>
                             <div class="flex flex-col items-end gap-1">
                                 <span class="${t.side === 'LONG' ? 'text-green-400 border-green-500/30' : 'text-red-400 border-red-500/30'} text-[10px] border px-1.5 py-0.5 rounded font-bold">
-                                    ${t.side}
+                                    ${safeSide}
                                 </span>
                                 <span class="text-[10px] ${isWin ? 'text-green-400' : 'text-red-400'} font-bold">
                                     ${isWin ? 'WIN' : 'LOSS'}
@@ -782,25 +805,25 @@
                             <div class="flex justify-between items-center">
                                 <span class="text-gray-500 text-xs">PnL (Net)</span>
                                 <span class="font-mono font-bold ${isWin ? 'text-green-400' : 'text-red-500'}">
-                                    ${isWin ? '+' : ''}${t.pnl_net}
+                                    ${isWin ? '+' : ''}${safePnlNet}
                                 </span>
                             </div>
                             <div class="flex justify-between items-center">
                                 <span class="text-gray-500 text-xs">ROI</span>
                                 <span class="font-mono ${isWin ? 'text-green-400' : 'text-red-500'}">
-                                    ${t.return_rate}
+                                    ${safeReturnRate}
                                 </span>
                             </div>
                              <div class="flex justify-between items-center">
                                 <span class="text-gray-500 text-xs">Price</span>
                                 <span class="font-mono text-xs text-gray-300">
-                                    ${t.entry_price} → ${t.exit_price}
+                                    ${safeEntryPrice} → ${safeExitPrice}
                                 </span>
                             </div>
                             <div class="flex justify-between items-center">
                                 <span class="text-gray-500 text-xs">Duration</span>
                                 <span class="font-mono text-xs text-gray-300">
-                                    ${t.holding_time}
+                                    ${safeHoldingTime}
                                 </span>
                             </div>
                         </div>
@@ -838,6 +861,7 @@
                     return;
                 }
                 el.innerHTML = list.map(item => {
+                    const safeSymbol = escapeHtml(item.symbol || '--');
                     const winRate = Number(item.win_rate || 0).toFixed(0);
                     const contribution = Number(item.share || 0).toFixed(0);
                     const pnl = Number(item.pnl) || 0;
@@ -846,7 +870,7 @@
                     return `
                         <div class="space-y-1">
                             <div class="grid grid-cols-[1fr_auto] items-center gap-2">
-                                <div class="text-white font-mono truncate">${item.symbol}</div>
+                                <div class="text-white font-mono truncate">${safeSymbol}</div>
                                 <div class="grid grid-cols-[7ch_6ch_6ch_6ch] gap-2 text-right font-mono tabular-nums">
                                     <span class="${positive ? 'text-emerald-400' : 'text-red-400'} font-mono">${positive ? '+' : ''}${pnl.toFixed(0)}</span>
                                     <span class="text-gray-500 font-mono">${Number(item.trade_count || 0)}</span>
@@ -1034,7 +1058,7 @@
         const btnThemeToggle = document.getElementById('btn-theme-toggle');
         let isDarkMode = localStorage.getItem('theme') === 'dark';
 
-        function applyTheme(dark) {
+        function applyTheme(dark, skipFetch = false) {
             const metaColorScheme = document.querySelector('meta[name="color-scheme"]');
             if (metaColorScheme) {
                 metaColorScheme.setAttribute('content', dark ? 'dark' : 'light');
@@ -1049,8 +1073,10 @@
                 if (btnThemeToggle) btnThemeToggle.innerHTML = '<i data-lucide="moon" class="w-4 h-4"></i>';
             }
             lucide.createIcons();
-            // Refresh data to update charts theme
-            fetchDashboardData();
+            if (!skipFetch) {
+                // Refresh data to update charts theme
+                fetchDashboardData();
+            }
         }
 
         if (btnThemeToggle) {
@@ -1061,5 +1087,5 @@
             });
         }
 
-        // Initialize Theme
-        applyTheme(isDarkMode);
+        // Initialize Theme (skip redundant fetch since fetchDashboardData is called at startup)
+        applyTheme(isDarkMode, true);

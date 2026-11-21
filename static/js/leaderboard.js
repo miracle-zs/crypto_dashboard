@@ -93,6 +93,16 @@
 
     setTheme(localStorage.getItem(themeKey) === 'dark');
 
+    function escapeHtml(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
     function formatVolume(value) {
         const num = Number(value) || 0;
         if (num >= 1_000_000_000) return `${(num / 1_000_000_000).toFixed(2)}B`;
@@ -232,13 +242,17 @@
                 ? '<span class="metric-hit-badge">YES</span>'
                 : '<span class="metric-miss-badge">NO</span>';
             const nextChangeClass = Number(item.next_change_pct) <= thresholdPct ? 'rank-down' : 'rank-flat';
+            const safePrevRank = escapeHtml(item.prev_rank || '--');
+            const safeSymbol = escapeHtml(item.symbol || '--');
+            const safePrevChange = formatChangeOrDash(item.prev_change_pct);
+            const safeNextChange = formatChangeOrDash(item.next_change_pct);
 
             const tr = document.createElement('tr');
             tr.innerHTML = `
-                <td class="px-4 py-3 font-mono">${item.prev_rank || '--'}</td>
-                <td class="px-4 py-3 font-semibold">${item.symbol || '--'}</td>
-                <td class="px-4 py-3 text-right font-mono">${formatChangeOrDash(item.prev_change_pct)}</td>
-                <td class="px-4 py-3 text-right font-mono ${nextChangeClass}">${formatChangeOrDash(item.next_change_pct)}</td>
+                <td class="px-4 py-3 font-mono">${safePrevRank}</td>
+                <td class="px-4 py-3 font-semibold">${safeSymbol}</td>
+                <td class="px-4 py-3 text-right font-mono">${safePrevChange}</td>
+                <td class="px-4 py-3 text-right font-mono ${nextChangeClass}">${safeNextChange}</td>
                 <td class="px-4 py-3">${hitBadge}</td>
             `;
             metric2Body.appendChild(tr);
@@ -247,12 +261,12 @@
             card.className = 'mobile-row';
             card.innerHTML = `
                 <div class="flex justify-between items-center mb-2">
-                    <span class="font-mono text-xs">昨排 #${item.prev_rank || '--'}</span>
+                    <span class="font-mono text-xs">昨排 #${safePrevRank}</span>
                     ${hitBadge}
                 </div>
-                <div class="font-bold">${item.symbol || '--'}</div>
-                <div class="mt-1 text-xs text-slate-500">昨日涨幅: ${formatChangeOrDash(item.prev_change_pct)}</div>
-                <div class="mt-1 text-xs ${nextChangeClass}">次日涨跌: ${formatChangeOrDash(item.next_change_pct)}</div>
+                <div class="font-bold">${safeSymbol}</div>
+                <div class="mt-1 text-xs text-slate-500">昨日涨幅: ${safePrevChange}</div>
+                <div class="mt-1 text-xs ${nextChangeClass}">次日涨跌: ${safeNextChange}</div>
             `;
             metric2Cards.appendChild(card);
         });
@@ -322,14 +336,19 @@
             const retClass = !Number.isFinite(chgNum)
                 ? 'rank-flat'
                 : (chgNum < 0 ? 'rank-down' : (chgNum > 0 ? 'rank-up' : 'rank-flat'));
+            const safePrevRank = escapeHtml(item.prev_rank || '--');
+            const safeSymbol = escapeHtml(item.symbol || '--');
+            const safeEntryPrice = formatPrice(item.entry_price);
+            const safeCurrentPrice = formatPrice(item.current_price);
+            const safeChange = formatChangeOrDash(item.change_pct ?? item.return_pct);
 
             const tr = document.createElement('tr');
             tr.innerHTML = `
-                <td class="px-4 py-3 font-mono">${item.prev_rank || '--'}</td>
-                <td class="px-4 py-3 font-semibold">${item.symbol || '--'}</td>
-                <td class="px-4 py-3 text-right font-mono">${formatPrice(item.entry_price)}</td>
-                <td class="px-4 py-3 text-right font-mono">${formatPrice(item.current_price)}</td>
-                <td class="px-4 py-3 text-right font-mono ${retClass}">${formatChangeOrDash(item.change_pct ?? item.return_pct)}</td>
+                <td class="px-4 py-3 font-mono">${safePrevRank}</td>
+                <td class="px-4 py-3 font-semibold">${safeSymbol}</td>
+                <td class="px-4 py-3 text-right font-mono">${safeEntryPrice}</td>
+                <td class="px-4 py-3 text-right font-mono">${safeCurrentPrice}</td>
+                <td class="px-4 py-3 text-right font-mono ${retClass}">${safeChange}</td>
             `;
             metric3Body.appendChild(tr);
 
@@ -337,13 +356,13 @@
             card.className = 'mobile-row';
             card.innerHTML = `
                 <div class="flex justify-between items-center mb-2">
-                    <span class="font-mono text-xs">昨排 #${item.prev_rank || '--'}</span>
-                    <span class="${retClass} font-bold">${formatChangeOrDash(item.change_pct ?? item.return_pct)}</span>
+                    <span class="font-mono text-xs">昨排 #${safePrevRank}</span>
+                    <span class="${retClass} font-bold">${safeChange}</span>
                 </div>
-                <div class="font-bold">${item.symbol || '--'}</div>
-                <div class="mt-1 text-xs text-slate-500">进场价: ${formatPrice(item.entry_price)}</div>
-                <div class="mt-1 text-xs text-slate-500">48h价: ${formatPrice(item.current_price)}</div>
-                <div class="mt-1 text-xs ${retClass}">48h涨跌幅: ${formatChangeOrDash(item.change_pct ?? item.return_pct)}</div>
+                <div class="font-bold">${safeSymbol}</div>
+                <div class="mt-1 text-xs text-slate-500">进场价: ${safeEntryPrice}</div>
+                <div class="mt-1 text-xs text-slate-500">48h价: ${safeCurrentPrice}</div>
+                <div class="mt-1 text-xs ${retClass}">48h涨跌幅: ${safeChange}</div>
             `;
             metric3Cards.appendChild(card);
         });
@@ -361,6 +380,7 @@
         }
 
         rows.forEach((item) => {
+            const safeSnapshotDate = escapeHtml(item.snapshot_date || '--');
             const m1 = formatPercent(item.m1_prob_pct);
             const m2 = formatPercent(item.m2_prob_pct);
             const m3Neg = formatPercent(item.m3_lt_neg10_pct);
@@ -369,7 +389,7 @@
 
             const tr = document.createElement('tr');
             tr.innerHTML = `
-                <td class="px-4 py-3 font-mono">${item.snapshot_date || '--'}</td>
+                <td class="px-4 py-3 font-mono">${safeSnapshotDate}</td>
                 <td class="px-4 py-3 text-right font-mono">${m1}</td>
                 <td class="px-4 py-3 text-right font-mono">${m2}</td>
                 <td class="px-4 py-3 text-right font-mono">${m3Neg}</td>
@@ -382,7 +402,7 @@
             card.className = 'mobile-row';
             card.innerHTML = `
                 <div class="flex justify-between items-center mb-2">
-                    <span class="font-mono text-xs">${item.snapshot_date || '--'}</span>
+                    <span class="font-mono text-xs">${safeSnapshotDate}</span>
                     <span class="text-xs text-slate-500">样本 ${evalCount}</span>
                 </div>
                 <div class="mt-1 text-xs text-slate-500">M1 进跌幅榜: ${m1}</div>
@@ -412,11 +432,12 @@
             const held = row.is_held ? '<span class="held-badge">已持仓</span>' : '';
             const dd7Class = getDrawdownClass(row.drawdown_from_7d_high_pct);
             const ddWindowClass = getDrawdownClass(row.drawdown_from_window_high_pct);
+            const safeSymbol = escapeHtml(row.symbol || '--');
 
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td class="px-4 py-3 font-mono">${idx + 1}</td>
-                <td class="px-4 py-3 font-semibold">${row.symbol} ${held}</td>
+                <td class="px-4 py-3 font-semibold">${safeSymbol} ${held}</td>
                 <td class="px-4 py-3 text-right font-mono">${formatPrice(row.last_price ?? row.price)}</td>
                 <td class="px-4 py-3 text-right rank-up font-bold">${formatChange(row.change)}</td>
                 <td class="px-4 py-3 text-right font-mono ${dd7Class}">${formatPercent(row.drawdown_from_7d_high_pct)}</td>
@@ -432,7 +453,7 @@
                     <span class="font-mono text-xs">#${idx + 1}</span>
                     <span class="rank-up font-bold">${formatChange(row.change)}</span>
                 </div>
-                <div class="font-bold">${row.symbol} ${held}</div>
+                <div class="font-bold">${safeSymbol} ${held}</div>
                 <div class="mobile-core">
                     <div>
                         <div class="k">Price</div>
@@ -463,17 +484,19 @@
 
         rows.forEach((row, idx) => {
             const held = row.is_held ? '<span class="held-badge">已持仓</span>' : '';
+            const safeSymbol = escapeHtml(row.symbol || '--');
+            const safePrevRank = escapeHtml(row.prev_gainer_rank || '--');
             const reversal = row.was_prev_gainer_top
-                ? `<span class="reversal-badge">昨涨#${row.prev_gainer_rank}</span>`
+                ? `<span class="reversal-badge">昨涨#${safePrevRank}</span>`
                 : '<span class="text-xs text-slate-400">--</span>';
             const reversalText = row.was_prev_gainer_top
-                ? `是 (昨涨#${row.prev_gainer_rank})`
+                ? `是 (昨涨#${safePrevRank})`
                 : '否';
 
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td class="px-4 py-3 font-mono">${idx + 1}</td>
-                <td class="px-4 py-3 font-semibold">${row.symbol} ${held}</td>
+                <td class="px-4 py-3 font-semibold">${safeSymbol} ${held}</td>
                 <td class="px-4 py-3 text-right font-mono">${formatPrice(row.last_price ?? row.price)}</td>
                 <td class="px-4 py-3 text-right rank-down font-bold">${formatChange(row.change)}</td>
                 <td class="px-4 py-3 text-right font-mono">${formatVolume(row.volume)}</td>
@@ -488,7 +511,7 @@
                     <span class="font-mono text-xs">#${idx + 1}</span>
                     <span class="rank-down font-bold">${formatChange(row.change)}</span>
                 </div>
-                <div class="font-bold">${row.symbol} ${held}</div>
+                <div class="font-bold">${safeSymbol} ${held}</div>
                 <div class="mobile-core">
                     <div>
                         <div class="k">Price</div>
@@ -533,17 +556,20 @@
             const dd7Class = getDrawdownClass(row.drawdown_from_7d_high_pct);
             const ddWindowClass = getDrawdownClass(row.drawdown_from_window_high_pct);
             const held = row.is_held ? '<span class="held-badge">已持仓</span>' : '';
+            const safeRank = escapeHtml(row.rank || idx + 1);
+            const safeSymbol = escapeHtml(row.symbol || '--');
+            const safeLowAt = escapeHtml(row[lowAtField] || '--');
 
             const tr = document.createElement('tr');
             tr.innerHTML = `
-                <td class="px-4 py-3 font-mono">${row.rank || idx + 1}</td>
-                <td class="px-4 py-3 font-semibold">${row.symbol || '--'} ${held}</td>
+                <td class="px-4 py-3 font-mono">${safeRank}</td>
+                <td class="px-4 py-3 font-semibold">${safeSymbol} ${held}</td>
                 <td class="px-4 py-3 text-right font-mono">${formatPrice(row[lowField])}</td>
                 <td class="px-4 py-3 text-right font-mono">${formatPrice(row.current_price)}</td>
                 <td class="px-4 py-3 text-right ${reboundClass} font-bold">${formatChangeOrDash(row[reboundField])}</td>
                 <td class="px-4 py-3 text-right font-mono ${dd7Class}">${formatPercent(row.drawdown_from_7d_high_pct)}</td>
                 <td class="px-4 py-3 text-right font-mono ${ddWindowClass}">${formatPercent(row.drawdown_from_window_high_pct)}</td>
-                <td class="px-4 py-3 text-right font-mono">${row[lowAtField] || '--'}</td>
+                <td class="px-4 py-3 text-right font-mono">${safeLowAt}</td>
             `;
             reboundBody.appendChild(tr);
 
@@ -551,10 +577,10 @@
             card.className = 'mobile-row';
             card.innerHTML = `
                 <div class="flex justify-between items-center mb-2">
-                    <span class="font-mono text-xs">#${row.rank || idx + 1}</span>
+                    <span class="font-mono text-xs">#${safeRank}</span>
                     <span class="${reboundClass} font-bold">${formatChangeOrDash(row[reboundField])}</span>
                 </div>
-                <div class="font-bold">${row.symbol || '--'} ${held}</div>
+                <div class="font-bold">${safeSymbol} ${held}</div>
                 <div class="mobile-core">
                     <div>
                         <div class="k">${windowDays}D Low</div>
@@ -571,7 +597,7 @@
                 </div>
                 <details class="mobile-more">
                     <summary>展开详情</summary>
-                    <div class="mt-2 text-xs text-slate-500">低点日期(UTC): ${row[lowAtField] || '--'}</div>
+                    <div class="mt-2 text-xs text-slate-500">低点日期(UTC): ${safeLowAt}</div>
                     <div class="mt-1 text-xs ${dd7Class}">距7日高点: ${formatPercent(row.drawdown_from_7d_high_pct)}</div>
                     <div class="mt-1 text-xs ${ddWindowClass}">距统计窗口高点: ${formatPercent(row.drawdown_from_window_high_pct)}</div>
                 </details>

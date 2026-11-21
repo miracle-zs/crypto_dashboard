@@ -45,6 +45,23 @@ def send_server_chan_notification(title: str, content: str) -> bool:
 
         response = requests.post(url, data=data, proxies=proxies, timeout=10)
         response.raise_for_status()
+
+        try:
+            res_data = response.json()
+        except Exception:
+            res_data = {}
+
+        if isinstance(res_data, dict):
+            code = res_data.get("code")
+            errno = res_data.get("errno")
+            if code == 0 or errno == 0:
+                logger.info(f"通知已发送: {title}")
+                return True
+            if code is not None or errno is not None:
+                err_msg = res_data.get("message") or res_data.get("errmsg") or res_data.get("info") or "Unknown error"
+                logger.error(f"ServerChan通知发送失败: code={code}, errno={errno}, msg={err_msg}")
+                return False
+
         logger.info(f"通知已发送: {title}")
         return True
     except Exception as e:

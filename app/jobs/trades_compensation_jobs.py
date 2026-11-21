@@ -1,7 +1,9 @@
-from datetime import datetime
+from contextlib import nullcontext
+from datetime import datetime, timedelta
 import time
 from zoneinfo import ZoneInfo
 
+from app.binance_client import BinanceFuturesRestClient
 from app.core.job_runtime import JobCategory, try_enter_slot
 from app.logger import logger
 
@@ -44,15 +46,17 @@ def request_trades_compensation_job(
             previous = normalized_since_map.get(symbol)
             normalized_since_map[symbol] = int(raw_since) if previous is None else min(int(raw_since), previous)
 
-    for symbol in normalized:
-        fallback_since = int(datetime.now(UTC8).timestamp() * 1000) - int(
-            scheduler.trades_compensation_lookback_minutes
-        ) * 60 * 1000
-        requested_since = int(normalized_since_map[symbol]) if symbol in normalized_since_map else fallback_since
-        previous = scheduler._pending_compensation_since_ms.get(symbol)
-        scheduler._pending_compensation_since_ms[symbol] = (
-            requested_since if previous is None else min(previous, requested_since)
-        )
+    lock = getattr(scheduler, "_compensation_lock", None) or nullcontext()
+    with lock:
+        for symbol in normalized:
+            fallback_since = int(datetime.now(UTC8).timestamp() * 1000) - int(
+                scheduler.trades_compensation_lookback_minutes
+            ) * 60 * 1000
+            requested_since = int(normalized_since_map[symbol]) if symbol in normalized_since_map else fallback_since
+            previous = scheduler._pending_compensation_since_ms.get(symbol)
+            scheduler._pending_compensation_since_ms[symbol] = (
+                requested_since if previous is None else min(previous, requested_since)
+            )
 
     scheduler.scheduler.add_job(
         func=scheduler._run_pending_trades_compensation,
@@ -66,18 +70,24 @@ def request_trades_compensation_job(
     )
 
 
-def _restore_pending_compensation(scheduler, symbol_since_ms: dict[str, int] | None):
+def _restore_pending_compensation(
+    scheduler, symbol_since_ms: dict[str, int] | None, delay_seconds: float = 15.0
+):
     if not symbol_since_ms:
         return
-    for sym, since_val in symbol_since_ms.items():
-        prev = scheduler._pending_compensation_since_ms.get(sym)
-        scheduler._pending_compensation_since_ms[sym] = (
-            since_val if prev is None else min(prev, since_val)
-        )
+    lock = getattr(scheduler, "_compensation_lock", None) or nullcontext()
+    with lock:
+        for sym, since_val in symbol_since_ms.items():
+            prev = scheduler._pending_compensation_since_ms.get(sym)
+            scheduler._pending_compensation_since_ms[sym] = (
+                since_val if prev is None else min(prev, since_val)
+            )
     try:
+        run_date = datetime.now(UTC8) + timedelta(seconds=delay_seconds)
         scheduler.scheduler.add_job(
             func=scheduler._run_pending_trades_compensation,
             trigger="date",
+            run_date=run_date,
             id="sync_trades_compensation_pending",
             replace_existing=True,
         )
@@ -86,11 +96,13 @@ def _restore_pending_compensation(scheduler, symbol_since_ms: dict[str, int] | N
 
 
 def run_pending_trades_compensation_job(scheduler):
-    symbols = sorted(scheduler._pending_compensation_since_ms.keys())
-    if not symbols:
-        return True
-    symbol_since_ms = dict(scheduler._pending_compensation_since_ms)
-    scheduler._pending_compensation_since_ms.clear()
+    lock = getattr(scheduler, "_compensation_lock", None) or nullcontext()
+    with lock:
+        symbols = sorted(scheduler._pending_compensation_since_ms.keys())
+        if not symbols:
+            return True
+        symbol_since_ms = dict(scheduler._pending_compensation_since_ms)
+        scheduler._pending_compensation_since_ms.clear()
     return scheduler.sync_trades_compensation(symbols=symbols, reason="triggered", symbol_since_ms=symbol_since_ms)
 
 
@@ -106,11 +118,13 @@ def sync_trades_compensation_job(
         return True
     if scheduler._is_api_cooldown_active(source="交易补偿同步"):
         if symbol_since_ms:
-            _restore_pending_compensation(scheduler, symbol_since_ms)
+            cooldown_remaining = BinanceFuturesRestClient.cooldown_remaining_seconds()
+            delay = max(cooldown_remaining + 2, 10.0)
+            _restore_pending_compensation(scheduler, symbol_since_ms, delay_seconds=delay)
         return False
     if not try_enter_slot(scheduler, source="交易补偿同步", category=JobCategory.HEAVY):
         if symbol_since_ms:
-            _restore_pending_compensation(scheduler, symbol_since_ms)
+            _restore_pending_compensation(scheduler, symbol_since_ms, delay_seconds=15.0)
         return False
 
     started_at = time.perf_counter()
