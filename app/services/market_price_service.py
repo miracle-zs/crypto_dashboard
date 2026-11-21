@@ -1,3 +1,4 @@
+import threading
 import time
 from typing import Dict, Tuple
 
@@ -8,22 +9,26 @@ class MarketPriceService:
     _cached_prices: Dict[str, float] = {}
     _cached_timestamps: Dict[str, float] = {}
     _cached_at: float = 0.0
+    _lock = threading.Lock()
 
     @classmethod
     def get_latest_cached_prices(cls) -> Tuple[Dict[str, float], float]:
-        return dict(cls._cached_prices), cls._cached_at
+        with cls._lock:
+            return dict(cls._cached_prices), cls._cached_at
 
     @classmethod
     def get_symbol_cached_price(cls, symbol: str) -> Tuple[float | None, float | None]:
-        return cls._cached_prices.get(symbol), cls._cached_timestamps.get(symbol)
+        with cls._lock:
+            return cls._cached_prices.get(symbol), cls._cached_timestamps.get(symbol)
 
     @classmethod
     def set_cached_prices(cls, prices: Dict[str, float], timestamp: float | None = None):
         now = timestamp or time.time()
-        cls._cached_prices.update(prices)
-        for sym in prices:
-            cls._cached_timestamps[sym] = now
-        cls._cached_at = max(cls._cached_timestamps.values()) if cls._cached_timestamps else now
+        with cls._lock:
+            cls._cached_prices.update(prices)
+            for sym in prices:
+                cls._cached_timestamps[sym] = now
+            cls._cached_at = max(cls._cached_timestamps.values()) if cls._cached_timestamps else now
 
     @classmethod
     def get_mark_price_map(cls, symbols, client):

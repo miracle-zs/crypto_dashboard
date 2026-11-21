@@ -112,19 +112,13 @@ class JobRuntimeController:
         held = getattr(self._thread_local, "held_lock", None)
         self._thread_local.held_lock = None
 
-        resolved = None
-        if category is not None:
-            resolved = category
-        elif source is not None:
-            resolved = self.resolve_category(source)
-
-        if resolved == JobCategory.LIGHT or (held == "light" and resolved != JobCategory.HEAVY):
+        if held == "light":
             if self._light_job_lock.locked():
                 try:
                     self._light_job_lock.release()
                 except RuntimeError:
                     pass
-        else:
+        elif held == "heavy":
             if self._heavy_job_lock.locked():
                 try:
                     self._heavy_job_lock.release()

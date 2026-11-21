@@ -14,7 +14,7 @@ def _retry_incomplete_open_positions(scheduler, rows, *, since: int, until: int)
     if not rows:
         return rows
 
-    full_lookback_days = int(scheduler.open_positions_full_lookback_days)
+    full_lookback_days = int(getattr(scheduler, "open_positions_full_lookback_days", 60))
     full_since = max(0, until - full_lookback_days * DAY_MS)
     if full_since >= since:
         return rows

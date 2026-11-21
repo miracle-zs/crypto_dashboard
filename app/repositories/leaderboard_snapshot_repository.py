@@ -13,45 +13,48 @@ class LeaderboardSnapshotRepository:
         helper = getattr(self.db, "_today_snapshot_date_utc8", None)
         if callable(helper):
             return helper()
-        return datetime.now().strftime("%Y-%m-%d")
+        utc8 = timezone(timedelta(hours=8))
+        return datetime.now(utc8).strftime("%Y-%m-%d")
 
     def save_leaderboard_snapshot(self, snapshot):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        rows_json = json.dumps(snapshot.get("rows", []), ensure_ascii=False)
-        losers_rows_json = json.dumps(snapshot.get("losers_rows", []), ensure_ascii=False)
-        all_rows_json = json.dumps(snapshot.get("all_rows", []), ensure_ascii=False)
-        cursor.execute(
-            """
-            INSERT INTO leaderboard_snapshots (
-                snapshot_date, snapshot_time, window_start_utc,
-                candidates, effective, top_count, rows_json, losers_rows_json, all_rows_json, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-            ON CONFLICT(snapshot_date) DO UPDATE SET
-                snapshot_time = excluded.snapshot_time,
-                window_start_utc = excluded.window_start_utc,
-                candidates = excluded.candidates,
-                effective = excluded.effective,
-                top_count = excluded.top_count,
-                rows_json = excluded.rows_json,
-                losers_rows_json = excluded.losers_rows_json,
-                all_rows_json = excluded.all_rows_json,
-                created_at = CURRENT_TIMESTAMP
-            """,
-            (
-                str(snapshot.get("snapshot_date")),
-                str(snapshot.get("snapshot_time")),
-                str(snapshot.get("window_start_utc", "")),
-                int(snapshot.get("candidates", 0)),
-                int(snapshot.get("effective", 0)),
-                int(snapshot.get("top", 0)),
-                rows_json,
-                losers_rows_json,
-                all_rows_json,
-            ),
-        )
-        conn.commit()
-        conn.close()
+        try:
+            cursor = conn.cursor()
+            rows_json = json.dumps(snapshot.get("rows", []), ensure_ascii=False)
+            losers_rows_json = json.dumps(snapshot.get("losers_rows", []), ensure_ascii=False)
+            all_rows_json = json.dumps(snapshot.get("all_rows", []), ensure_ascii=False)
+            cursor.execute(
+                """
+                INSERT INTO leaderboard_snapshots (
+                    snapshot_date, snapshot_time, window_start_utc,
+                    candidates, effective, top_count, rows_json, losers_rows_json, all_rows_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                ON CONFLICT(snapshot_date) DO UPDATE SET
+                    snapshot_time = excluded.snapshot_time,
+                    window_start_utc = excluded.window_start_utc,
+                    candidates = excluded.candidates,
+                    effective = excluded.effective,
+                    top_count = excluded.top_count,
+                    rows_json = excluded.rows_json,
+                    losers_rows_json = excluded.losers_rows_json,
+                    all_rows_json = excluded.all_rows_json,
+                    created_at = CURRENT_TIMESTAMP
+                """,
+                (
+                    str(snapshot.get("snapshot_date")),
+                    str(snapshot.get("snapshot_time")),
+                    str(snapshot.get("window_start_utc", "")),
+                    int(snapshot.get("candidates", 0)),
+                    int(snapshot.get("effective", 0)),
+                    int(snapshot.get("top", 0)),
+                    rows_json,
+                    losers_rows_json,
+                    all_rows_json,
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
         get_read_model().invalidate(prefix="leaderboard:snapshot:")
 
     @staticmethod
@@ -80,74 +83,82 @@ class LeaderboardSnapshotRepository:
 
     def get_latest_leaderboard_snapshot(self):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        today = self._today_snapshot_date_utc8()
-        cursor.execute(
-            """
-            SELECT snapshot_date, snapshot_time, window_start_utc, candidates, effective, top_count, rows_json, losers_rows_json, all_rows_json
-            FROM leaderboard_snapshots
-            WHERE snapshot_date <= ?
-            ORDER BY snapshot_date DESC, snapshot_time DESC
-            LIMIT 1
-            """,
-            (today,),
-        )
-        row = cursor.fetchone()
-        conn.close()
+        try:
+            cursor = conn.cursor()
+            today = self._today_snapshot_date_utc8()
+            cursor.execute(
+                """
+                SELECT snapshot_date, snapshot_time, window_start_utc, candidates, effective, top_count, rows_json, losers_rows_json, all_rows_json
+                FROM leaderboard_snapshots
+                WHERE snapshot_date <= ?
+                ORDER BY snapshot_date DESC, snapshot_time DESC
+                LIMIT 1
+                """,
+                (today,),
+            )
+            row = cursor.fetchone()
+        finally:
+            conn.close()
         if not row:
             return None
         return self._row_to_leaderboard_snapshot(row)
 
     def get_leaderboard_snapshot_by_date(self, snapshot_date: str):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT snapshot_date, snapshot_time, window_start_utc, candidates, effective, top_count, rows_json, losers_rows_json, all_rows_json
-            FROM leaderboard_snapshots
-            WHERE snapshot_date = ?
-            LIMIT 1
-            """,
-            (snapshot_date,),
-        )
-        row = cursor.fetchone()
-        conn.close()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT snapshot_date, snapshot_time, window_start_utc, candidates, effective, top_count, rows_json, losers_rows_json, all_rows_json
+                FROM leaderboard_snapshots
+                WHERE snapshot_date = ?
+                LIMIT 1
+                """,
+                (snapshot_date,),
+            )
+            row = cursor.fetchone()
+        finally:
+            conn.close()
         if not row:
             return None
         return self._row_to_leaderboard_snapshot(row)
 
     def list_leaderboard_snapshot_dates(self, limit: int):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        today = self._today_snapshot_date_utc8()
-        cursor.execute(
-            """
-            SELECT snapshot_date
-            FROM leaderboard_snapshots
-            WHERE snapshot_date <= ?
-            ORDER BY snapshot_date DESC, snapshot_time DESC
-            LIMIT ?
-            """,
-            (today, int(limit)),
-        )
-        rows = cursor.fetchall()
-        conn.close()
+        try:
+            cursor = conn.cursor()
+            today = self._today_snapshot_date_utc8()
+            cursor.execute(
+                """
+                SELECT snapshot_date
+                FROM leaderboard_snapshots
+                WHERE snapshot_date <= ?
+                ORDER BY snapshot_date DESC, snapshot_time DESC
+                LIMIT ?
+                """,
+                (today, int(limit)),
+            )
+            rows = cursor.fetchall()
+        finally:
+            conn.close()
         return [str(row["snapshot_date"]) for row in rows]
 
     def get_leaderboard_snapshots_between(self, start_date: str, end_date: str):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT snapshot_date, snapshot_time, window_start_utc, candidates, effective, top_count, rows_json, losers_rows_json, all_rows_json
-            FROM leaderboard_snapshots
-            WHERE snapshot_date >= ? AND snapshot_date <= ?
-            ORDER BY snapshot_date DESC
-            """,
-            (start_date, end_date),
-        )
-        rows = cursor.fetchall()
-        conn.close()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT snapshot_date, snapshot_time, window_start_utc, candidates, effective, top_count, rows_json, losers_rows_json, all_rows_json
+                FROM leaderboard_snapshots
+                WHERE snapshot_date >= ? AND snapshot_date <= ?
+                ORDER BY snapshot_date DESC
+                """,
+                (start_date, end_date),
+            )
+            rows = cursor.fetchall()
+        finally:
+            conn.close()
         return [self._row_to_leaderboard_snapshot(row) for row in rows]
 
     @staticmethod
@@ -345,27 +356,29 @@ class LeaderboardSnapshotRepository:
             return None
 
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            INSERT INTO leaderboard_daily_metrics (
-                snapshot_date, metric1_json, metric2_json, metric3_json, updated_at
-            ) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
-            ON CONFLICT(snapshot_date) DO UPDATE SET
-                metric1_json = excluded.metric1_json,
-                metric2_json = excluded.metric2_json,
-                metric3_json = excluded.metric3_json,
-                updated_at = CURRENT_TIMESTAMP
-            """,
-            (
-                str(payload.get("snapshot_date")),
-                json.dumps(payload.get("metric1", {}), ensure_ascii=False),
-                json.dumps(payload.get("metric2", {}), ensure_ascii=False),
-                json.dumps(payload.get("metric3", {}), ensure_ascii=False),
-            ),
-        )
-        conn.commit()
-        conn.close()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                INSERT INTO leaderboard_daily_metrics (
+                    snapshot_date, metric1_json, metric2_json, metric3_json, updated_at
+                ) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                ON CONFLICT(snapshot_date) DO UPDATE SET
+                    metric1_json = excluded.metric1_json,
+                    metric2_json = excluded.metric2_json,
+                    metric3_json = excluded.metric3_json,
+                    updated_at = CURRENT_TIMESTAMP
+                """,
+                (
+                    str(payload.get("snapshot_date")),
+                    json.dumps(payload.get("metric1", {}), ensure_ascii=False),
+                    json.dumps(payload.get("metric2", {}), ensure_ascii=False),
+                    json.dumps(payload.get("metric3", {}), ensure_ascii=False),
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
         return payload
 
     def upsert_leaderboard_daily_metrics_for_dates(self, dates):
@@ -378,18 +391,20 @@ class LeaderboardSnapshotRepository:
 
     def get_leaderboard_daily_metrics(self, snapshot_date: str):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT snapshot_date, created_at AS computed_at, metric1_json, metric2_json, metric3_json
-            FROM leaderboard_daily_metrics
-            WHERE snapshot_date = ?
-            LIMIT 1
-            """,
-            (snapshot_date,),
-        )
-        row = cursor.fetchone()
-        conn.close()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT snapshot_date, created_at AS computed_at, metric1_json, metric2_json, metric3_json
+                FROM leaderboard_daily_metrics
+                WHERE snapshot_date = ?
+                LIMIT 1
+                """,
+                (snapshot_date,),
+            )
+            row = cursor.fetchone()
+        finally:
+            conn.close()
         if not row:
             return None
         data = dict(row)
@@ -407,17 +422,19 @@ class LeaderboardSnapshotRepository:
             return {}
         placeholders = ",".join(["?"] * len(normalized))
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            f"""
-            SELECT snapshot_date, created_at AS computed_at, metric1_json, metric2_json, metric3_json
-            FROM leaderboard_daily_metrics
-            WHERE snapshot_date IN ({placeholders})
-            """,
-            tuple(normalized),
-        )
-        rows = cursor.fetchall()
-        conn.close()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                f"""
+                SELECT snapshot_date, created_at AS computed_at, metric1_json, metric2_json, metric3_json
+                FROM leaderboard_daily_metrics
+                WHERE snapshot_date IN ({placeholders})
+                """,
+                tuple(normalized),
+            )
+            rows = cursor.fetchall()
+        finally:
+            conn.close()
 
         result: Dict[str, Dict] = {}
         for row in rows:

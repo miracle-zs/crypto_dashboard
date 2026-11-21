@@ -1,5 +1,5 @@
 import json
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
 
@@ -11,7 +11,8 @@ class NoonLossSnapshotRepository:
         helper = getattr(self.db, "_today_snapshot_date_utc8", None)
         if callable(helper):
             return helper()
-        return datetime.now().strftime("%Y-%m-%d")
+        utc8 = timezone(timedelta(hours=8))
+        return datetime.now(utc8).strftime("%Y-%m-%d")
 
     @staticmethod
     def _parse_snapshot_dt(value: str | None) -> Optional[datetime]:
@@ -46,77 +47,83 @@ class NoonLossSnapshotRepository:
 
     def get_noon_loss_snapshot_by_date(self, snapshot_date: str):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT snapshot_date, snapshot_time, loss_count, total_stop_loss, pct_of_balance, balance, rows_json
-            FROM noon_loss_snapshots
-            WHERE snapshot_date = ?
-            LIMIT 1
-            """,
-            (snapshot_date,),
-        )
-        row = cursor.fetchone()
-        conn.close()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT snapshot_date, snapshot_time, loss_count, total_stop_loss, pct_of_balance, balance, rows_json
+                FROM noon_loss_snapshots
+                WHERE snapshot_date = ?
+                LIMIT 1
+                """,
+                (snapshot_date,),
+            )
+            row = cursor.fetchone()
+        finally:
+            conn.close()
         if not row:
             return None
         return self._row_to_noon_loss_snapshot(row)
 
     def get_noon_loss_review_snapshot_by_date(self, snapshot_date: str):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT
-                snapshot_date, review_time, noon_loss_count, not_cut_count,
-                noon_cut_loss_total, hold_loss_total, delta_loss_total,
-                pct_of_balance, balance, rows_json
-            FROM noon_loss_review_snapshots
-            WHERE snapshot_date = ?
-            LIMIT 1
-            """,
-            (snapshot_date,),
-        )
-        row = cursor.fetchone()
-        conn.close()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT
+                    snapshot_date, review_time, noon_loss_count, not_cut_count,
+                    noon_cut_loss_total, hold_loss_total, delta_loss_total,
+                    pct_of_balance, balance, rows_json
+                FROM noon_loss_review_snapshots
+                WHERE snapshot_date = ?
+                LIMIT 1
+                """,
+                (snapshot_date,),
+            )
+            row = cursor.fetchone()
+        finally:
+            conn.close()
         if not row:
             return None
         return self._row_to_noon_loss_review_snapshot(row)
 
     def list_noon_loss_review_history(self, limit: int = 7) -> List[Dict]:
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        today = self._today_snapshot_date_utc8()
-        cursor.execute(
-            """
-            WITH all_dates AS (
-                SELECT snapshot_date FROM noon_loss_snapshots
-                UNION
-                SELECT snapshot_date FROM noon_loss_review_snapshots
+        try:
+            cursor = conn.cursor()
+            today = self._today_snapshot_date_utc8()
+            cursor.execute(
+                """
+                WITH all_dates AS (
+                    SELECT snapshot_date FROM noon_loss_snapshots
+                    UNION
+                    SELECT snapshot_date FROM noon_loss_review_snapshots
+                )
+                SELECT
+                    d.snapshot_date,
+                    n.snapshot_time AS noon_snapshot_time,
+                    COALESCE(n.loss_count, 0) AS noon_loss_count,
+                    COALESCE(r.noon_cut_loss_total, -COALESCE(n.total_stop_loss, 0.0)) AS noon_cut_loss_total,
+                    COALESCE(n.pct_of_balance, 0.0) AS noon_pct_of_balance,
+                    r.review_time,
+                    COALESCE(r.not_cut_count, 0) AS not_cut_count,
+                    COALESCE(r.hold_loss_total, 0.0) AS hold_loss_total,
+                    COALESCE(r.delta_loss_total, 0.0) AS delta_loss_total,
+                    COALESCE(r.pct_of_balance, 0.0) AS review_pct_of_balance,
+                    r.rows_json
+                FROM all_dates d
+                LEFT JOIN noon_loss_snapshots n ON n.snapshot_date = d.snapshot_date
+                LEFT JOIN noon_loss_review_snapshots r ON r.snapshot_date = d.snapshot_date
+                WHERE d.snapshot_date <= ?
+                ORDER BY d.snapshot_date DESC
+                LIMIT ?
+                """,
+                (today, int(limit)),
             )
-            SELECT
-                d.snapshot_date,
-                n.snapshot_time AS noon_snapshot_time,
-                COALESCE(n.loss_count, 0) AS noon_loss_count,
-                COALESCE(r.noon_cut_loss_total, -COALESCE(n.total_stop_loss, 0.0)) AS noon_cut_loss_total,
-                COALESCE(n.pct_of_balance, 0.0) AS noon_pct_of_balance,
-                r.review_time,
-                COALESCE(r.not_cut_count, 0) AS not_cut_count,
-                COALESCE(r.hold_loss_total, 0.0) AS hold_loss_total,
-                COALESCE(r.delta_loss_total, 0.0) AS delta_loss_total,
-                COALESCE(r.pct_of_balance, 0.0) AS review_pct_of_balance,
-                r.rows_json
-            FROM all_dates d
-            LEFT JOIN noon_loss_snapshots n ON n.snapshot_date = d.snapshot_date
-            LEFT JOIN noon_loss_review_snapshots r ON r.snapshot_date = d.snapshot_date
-            WHERE d.snapshot_date <= ?
-            ORDER BY d.snapshot_date DESC
-            LIMIT ?
-            """,
-            (today, int(limit)),
-        )
-        rows = cursor.fetchall()
-        conn.close()
+            rows = cursor.fetchall()
+        finally:
+            conn.close()
 
         result = []
         for row in rows:
@@ -147,10 +154,29 @@ class NoonLossSnapshotRepository:
         return result
 
     def get_noon_loss_review_history_summary(self) -> Dict:
-        rows = self.list_noon_loss_review_history(limit=10000)
-        reviewed_rows = [row for row in rows if row.get("review_time")]
-        delta_sum_all = sum(float(row.get("delta_loss_total") or 0.0) for row in reviewed_rows)
-        return {
-            "reviewed_count_all": len(reviewed_rows),
-            "delta_sum_all": float(delta_sum_all),
-        }
+        conn = self.db._get_connection()
+        try:
+            cursor = conn.cursor()
+            today = self._today_snapshot_date_utc8()
+            cursor.execute(
+                """
+                SELECT
+                    COUNT(*) AS reviewed_count,
+                    COALESCE(SUM(r.delta_loss_total), 0.0) AS delta_sum
+                FROM noon_loss_review_snapshots r
+                LEFT JOIN noon_loss_snapshots n ON n.snapshot_date = r.snapshot_date
+                WHERE r.snapshot_date <= ?
+                  AND r.review_time IS NOT NULL
+                  AND (n.snapshot_time IS NULL OR r.review_time >= n.snapshot_time)
+                """,
+                (today,),
+            )
+            row = cursor.fetchone()
+            if not row:
+                return {"reviewed_count_all": 0, "delta_sum_all": 0.0}
+            return {
+                "reviewed_count_all": int(row["reviewed_count"] or 0),
+                "delta_sum_all": float(row["delta_sum"] or 0.0),
+            }
+        finally:
+            conn.close()

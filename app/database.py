@@ -24,7 +24,9 @@ class Database:
         self.db_path = str(db_path)
 
         # 确保数据目录存在
-        os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
+        dir_name = os.path.dirname(self.db_path)
+        if dir_name:
+            os.makedirs(dir_name, exist_ok=True)
 
         # 初始化数据库（同一路径仅执行一次）
         self._init_database_once()
@@ -54,7 +56,10 @@ class Database:
     def _init_database(self):
         """初始化数据库表结构"""
         conn = self._get_connection()
-        init_database_schema(conn, logger)
+        try:
+            init_database_schema(conn, logger)
+        finally:
+            conn.close()
 
     def save_trades(self, df: pd.DataFrame, overwrite: bool = False) -> int:
         """

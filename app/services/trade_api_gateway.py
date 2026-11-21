@@ -17,15 +17,14 @@ def fetch_income_history(
     seen_keys = set()
     max_iterations = 10000  # Safety limit to prevent infinite loops
     iterations = 0
-    current_page = 1
+    current_since = since
 
     while iterations < max_iterations:
         iterations += 1
         params = {
-            "startTime": since,
+            "startTime": current_since,
             "endTime": until,
             "limit": 1000,
-            "page": current_page,
         }
         if income_type:
             params["incomeType"] = income_type
@@ -33,7 +32,7 @@ def fetch_income_history(
         if batch is None:
             if fail_on_error:
                 raise RuntimeError(
-                    f"income request failed, window=[{since},{until}], income_type={income_type or 'ALL'}"
+                    f"income request failed, window=[{current_since},{until}], income_type={income_type or 'ALL'}"
                 )
             break
         if not batch:
@@ -52,10 +51,16 @@ def fetch_income_history(
                 new_records.append(record)
 
         records.extend(new_records)
-        if len(batch) < 1000:
+        if len(batch) < 1000 or not new_records:
             break
 
-        current_page += 1
+        try:
+            last_time = max(int(r.get("time", current_since)) for r in batch)
+        except (ValueError, TypeError):
+            break
+        if last_time < current_since:
+            break
+        current_since = last_time
         time.sleep(0.2)
 
     if iterations >= max_iterations:
@@ -288,13 +293,20 @@ def fetch_real_positions(*, client) -> Optional[Dict[str, float]]:
                 real_pos[key] = amt
         active_risk_list = [p for p in positions if abs(float(p.get("positionAmt", 0))) > 0]
         risk_map = {}
+        symbol_counts = {}
         for p in active_risk_list:
             s = p.get("symbol")
             ps = p.get("positionSide")
             if s and ps in ("LONG", "SHORT"):
                 risk_map[(s, ps)] = p
             if s:
-                risk_map[s] = p
+                symbol_counts[s] = symbol_counts.get(s, 0) + 1
+                if s not in risk_map:
+                    risk_map[s] = p
+        # 在双向持仓（Hedge Mode）下同一币种同时有 LONG 与 SHORT 时，移除单币种索引避免串仓
+        for s, count in symbol_counts.items():
+            if count > 1 and s in risk_map:
+                risk_map.pop(s, None)
         # An empty successful response is authoritative too; clear the previous risk rows.
         setattr(client, "_latest_position_risk", active_risk_list)
         setattr(client, "_latest_position_risk_map", risk_map)

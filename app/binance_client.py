@@ -114,12 +114,11 @@ class BinanceFuturesRestClient:
             wait_interval = max(0.0, self._min_request_interval - elapsed)
             if wait_interval > 0:
                 time.sleep(wait_interval)
-
-            limiter = self.__class__._request_budget_limiter
-            if self.__class__._request_budget_enabled and limiter is not None:
-                limiter.acquire(self.__class__._path_weight(path, params))
-
             self.__class__._global_last_request_ts = time.time()
+
+        limiter = self.__class__._request_budget_limiter
+        if self.__class__._request_budget_enabled and limiter is not None:
+            limiter.acquire(self.__class__._path_weight(path, params))
 
     def _sync_server_time(self) -> bool:
         """Sync local request timestamp offset with Binance server time."""
@@ -248,6 +247,15 @@ class BinanceFuturesRestClient:
                         )
                     )
                     return None
+
+                if is_idempotent and status_code in (500, 502, 503, 504) and attempt < max_retries:
+                    backoff = min(2.0, 0.2 * (2 ** (attempt - 1)))
+                    logger.warning(
+                        f"Server transient error (HTTP {status_code}) on {method} {path} "
+                        f"(attempt {attempt}/{max_retries}), retrying in {backoff:.2f}s..."
+                    )
+                    time.sleep(backoff)
+                    continue
 
                 logger.error(
                     _http_error_log_message(

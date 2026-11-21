@@ -66,6 +66,25 @@ def request_trades_compensation_job(
     )
 
 
+def _restore_pending_compensation(scheduler, symbol_since_ms: dict[str, int] | None):
+    if not symbol_since_ms:
+        return
+    for sym, since_val in symbol_since_ms.items():
+        prev = scheduler._pending_compensation_since_ms.get(sym)
+        scheduler._pending_compensation_since_ms[sym] = (
+            since_val if prev is None else min(prev, since_val)
+        )
+    try:
+        scheduler.scheduler.add_job(
+            func=scheduler._run_pending_trades_compensation,
+            trigger="date",
+            id="sync_trades_compensation_pending",
+            replace_existing=True,
+        )
+    except Exception as exc:
+        logger.warning(f"重新安排待补偿任务失败: {exc}")
+
+
 def run_pending_trades_compensation_job(scheduler):
     symbols = sorted(scheduler._pending_compensation_since_ms.keys())
     if not symbols:
@@ -86,9 +105,13 @@ def sync_trades_compensation_job(
         logger.warning("无法执行交易补偿同步: API密钥未配置")
         return True
     if scheduler._is_api_cooldown_active(source="交易补偿同步"):
-        return True
+        if symbol_since_ms:
+            _restore_pending_compensation(scheduler, symbol_since_ms)
+        return False
     if not try_enter_slot(scheduler, source="交易补偿同步", category=JobCategory.HEAVY):
-        return True
+        if symbol_since_ms:
+            _restore_pending_compensation(scheduler, symbol_since_ms)
+        return False
 
     started_at = time.perf_counter()
     since = 0

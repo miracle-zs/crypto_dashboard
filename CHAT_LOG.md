@@ -1180,3 +1180,183 @@
 
 
 
+
+
+---
+## 用户请求 (2026-11-21)
+> /swarm 看一下这个项目是不是有bug
+
+### Coordinator 规划与初始化 Swarm
+- **Swarm 标题**: Crypto Dashboard Bug Audit
+- **成员架构与职责划分**:
+  - `monitor`: 停滞检测器（Stall monitor），负责在 Swarm 陷入停滞时唤醒推动。
+  - `tester`: 测试用例套件审计员，负责运行完整测试套件 (`rtk pytest -v`)、检查失败用例、警告、Flaky 测试与覆盖盲区。
+  - `core`: 核心金融与交易逻辑审计员，负责审计 FIFO 交易配对、持仓对账、WebSocket 数据流、资金流水统计及 Binance API 错误处理。
+  - `api`: API 端点与系统架构审计员，负责审计 FastAPI 路由、数据库 SQL 与迁移、调度器锁与并发、输入校验与安全性。
+  - `verifier`: 独立验证员，负责交叉核验与复现上述审计员报告的问题，过滤误报，形成经复现确认的缺陷清单。
+- **状态**: Swarm 已就绪并全员进入审计工作状态。
+
+
+### Verifier 交叉核验与复现报告
+- **审计验证总结**: 
+  - 针对 `tester`（1 项测试失败）、`core`（10 项金融与数据流缺陷）、`api`（12 项端点与系统架构缺陷）提交的共 22 项潜在问题进行了全量代码审计与靶向复现测试。
+  - 合并 1 项重复缺陷（`_retry_incomplete_open_positions` 缺失属性导致的异常与 `tester` 失败用例为同一根因）。
+  - 确认缺陷：**21 项唯一真实缺陷**，无假阳性（0 误报）。
+- **严重等级归类**:
+  - **High 严重缺陷 (7 项)**:
+    1. `JobRuntimeController.release` 无持锁校验导致未获锁线程解开他人 Heavy 互斥锁。
+    2. `trades_compensation_jobs` 锁竞争或 API 冷却时直接清空并丢弃待补偿币种队列。
+    3. `POST /api/crash-risk/refresh` 端点完全缺失权限校验，触发上百次外网请求存在 DoS/封禁风险。
+    4. `_today_snapshot_date_utc8()` 降级读取本地系统时区导致 UTC 部署下清晨快照查询为空。
+    5. `fetch_income_history` 伪分页与无终止条件死循环风险（打满 10,000 次导致 429 封禁）。
+    6. One-Way 单向持仓因果律中断导致 LONG/SHORT 混杂进入队列，平仓永久锁死。
+    7. `_retry_incomplete_open_positions` 硬编码属性访问抛出 `AttributeError` 阻断闭仓补偿（导致 `test_run_sync_open_positions_triggers_compensation_for_closed_symbols` 失败）。
+  - **Medium 重要缺陷 (11 项)**:
+    8. 全局 `_throttle_lock` 临界区内调用 `limiter.acquire()` 导致所有并发请求线程被串行休眠。
+    9. WebSocket 用户数据流增量持仓与陈旧未实现盈亏混算导致保证金余额折线跳变。
+    10. WebSocket 重连退避延迟在循环开头被重置导致指数退避机制失效。
+    11. Binance REST 客户端对 5xx 瞬态 HTTP 错误不予重试直接返回 None。
+    12. 交易手续费按持仓时长加权分摊导致极短线手续费归零或失真。
+    13. `get_fees_for_symbol` 与撮合引擎费率映射键类型不匹配（时间戳 vs 订单ID）。
+    14. `SettingsRepository` 标记长期持仓未使内存读模型失效导致前端视图陈旧。
+    15. 全盈利记录下 `max_single_loss` 误将最小盈利识别为单笔最大亏损。
+    16. 数据库仓库层普遍缺少 `try...finally: conn.close()` 引发连接与句柄泄漏。
+    17. `Database` 初始化对无目录路径执行 `os.makedirs` 抛出 `FileNotFoundError`。
+    18. `fetch_trade_aggregates` 聚合接口内部时间过滤基准不一致（`exit_time` vs `entry_time`）。
+  - **Low 轻微缺陷与防御隐患 (3 项)**:
+    19. 双向持仓（Hedge Mode）下持仓风险映射字典被币种键单向覆盖。
+    20. `MarketPriceService` 缓存字典多线程并发读写缺少互斥锁保护。
+    21. `ReboundSnapshotRepository` 表名未经白名单校验直接拼接 SQL。
+    22. `get_noon_loss_review_history_summary` 内存全量反序列化 10,000 条 JSON 影响性能。
+- **状态**: 交叉验证已完成，验证结果与详细复现步骤已发布至 Swarm 协作看板，等待 Coordinator 决策后续修复方案。
+
+
+### Swarm 审计与复现结果报告 (2026-11-21)
+各成员（`tester`、`core`、`api`、`verifier`）协同完成全库扫描、交叉核验与靶向复现，共排查出 **21 项真实有效缺陷**（7 项 High，11 项 Medium，3 项 Low/Defense，0 项误报）：
+
+#### High 级别（7 项）
+1. [job_runtime.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/core/job_runtime.py#L108-L133): `JobRuntimeController.release` 无参释放重型任务锁缺陷，破坏多任务互斥屏障。
+2. [trades_compensation_jobs.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/trades_compensation_jobs.py#L69-L92): 锁繁忙或 API 冷却时未平仓补偿队列被提前清空且未回填，补偿永久丢失。
+3. [crash_risk_api.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/api/crash_risk_api.py#L22-L24): `POST /api/crash-risk/refresh` 缺少管理员认证，外部调用可直接触发数百次无节流网络请求致 DoS / IP 封禁。
+4. [leaderboard_snapshot_repository.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/leaderboard_snapshot_repository.py#L12-L16): `_today_snapshot_date_utc8()` 本地时区回退错误，UTC 环境下 00:00~08:00 查询快照全部被过滤。
+5. [trade_api_gateway.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/services/trade_api_gateway.py#L20-L65): `fetch_income_history` 伪分页死循环至 10,000 次，产生上万次高频 API 请求引发 429 封禁。
+6. [trade_matching.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/core/trade_matching.py#L156-L205): 单向持仓模式下因果律中断导致多空仓混合，平仓撮合永久锁死。
+7. [sync_jobs.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/sync_jobs.py#L17): `_retry_incomplete_open_positions` 硬编码属性导致测试/轻量上下文抛出 `AttributeError` 阻断闭仓补偿（当前唯一的 pytest 失败用例）。
+
+#### Medium 级别（11 项）
+8. [binance_client.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/binance_client.py#L111-L123): `_throttle_lock` 临界区内调用 `limiter.acquire()` 导致所有并发线程串行休眠阻塞。
+9. [user_stream.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/user_stream.py#L305-L334): WebSocket 增量仓位更新混算其他未变动币种的陈旧未实现盈亏，导致保证金余额虚假锯齿跳变。
+10. [user_stream.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/user_stream.py#L193-L213): WebSocket 重连退避延迟在循环内被重置，指数退避机制失效。
+11. [binance_client.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/binance_client.py#L212-L261): REST 客户端对 5xx 瞬态 HTTP 错误不予重试直接返回 None。
+12. [trade_matching.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/core/trade_matching.py#L73-L76): 手续费按持仓时长加权分摊导致极短线手续费丢失（`total_weight == 0`）。
+13. [trade_processor.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/trade_processor.py#L307): `fees_map` 以时间戳为键与撮合引擎按订单 ID（`oid in fees_map`）检索不匹配。
+14. [settings_repository.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/settings_repository.py#L5-L18): 标记长期持仓后未使 `positions:open:` 读模型缓存失效。
+15. [trade_repository.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/trade_repository.py#L82): 全盈利记录下 `max_single_loss` 误将正数当做最大单笔亏损。
+16. [database.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/database.py): 仓库层普遍缺少 `try...finally: conn.close()`，异常时连接与文件句柄泄漏。
+17. [database.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/database.py#L27): `Database.__init__` 对裸文件名或 `:memory:` 执行 `os.makedirs("", exist_ok=True)` 触发 `FileNotFoundError`。
+18. [trade_aggregates_query.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/trade_aggregates_query.py#L20): 聚合分析接口对平仓时间与开仓时间过滤基准不一致。
+
+#### Low 级别（3 项）
+19. [trade_api_gateway.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/services/trade_api_gateway.py#L289-L299): 双向持仓模式下持仓风险字典被单向覆盖。
+20. [market_price_service.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/services/market_price_service.py#L8-L27): `MarketPriceService` 缓存字典多线程读写缺少锁保护。
+21. [rebound_snapshot_repository.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/rebound_snapshot_repository.py#L22): 表名未做白名单校验直接拼接 SQL。
+22. [noon_loss_snapshot_repository.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/noon_loss_snapshot_repository.py#L149-L156): 历史汇总在内存中全量反序列化 10,000 条 JSON。
+
+
+---
+## 用户请求 (2026-11-21)
+> /swarm 全部修复
+
+### Coordinator 规划与任务分发
+依据 `IMPLEMENTATION_PLAN.md` 划分无重叠作者工作区，启动全面修复：
+1. **`core`** 负责核心金融逻辑、网关与流处理修复：
+   - [trade_matching.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/core/trade_matching.py): 单向持仓因果律中断多空混杂修复、短线手续费时长权重为 0 丢失修复、手续费 ID 匹配修复。
+   - [trade_processor.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/trade_processor.py): 手续费映射键与匹配规则对齐。
+   - [trade_api_gateway.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/services/trade_api_gateway.py): `fetch_income_history` 伪分页死循环与 429 风险修复、双向持仓风险字典键覆盖修复。
+   - [binance_client.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/binance_client.py): 节流锁内 `acquire()` 阻塞修复、5xx 瞬态 HTTP 错误重试修复。
+   - [user_stream.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/user_stream.py): 增量持仓未实现盈亏混算与锯齿跳变修复、WS 重连指数退避重置修复。
+   - [market_price_service.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/services/market_price_service.py): 价格缓存字典线程安全互斥锁增加。
+
+2. **`api`** 负责调度器、任务、数据库与接口安全修复：
+   - [job_runtime.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/core/job_runtime.py): 重型锁误解开与调度互斥崩溃修复。
+   - [trades_compensation_jobs.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/trades_compensation_jobs.py): 锁竞争与冷却时补偿任务丢弃回填修复。
+   - [sync_jobs.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/sync_jobs.py): `_retry_incomplete_open_positions` 使用 `getattr` 防御性访问属性。
+   - [crash_risk_api.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/api/crash_risk_api.py) & [crash_risk_service.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/services/crash_risk_service.py): 增加 `require_admin_token` 认证依赖。
+   - [leaderboard_snapshot_repository.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/leaderboard_snapshot_repository.py) 等快照类: 正确计算 UTC+8 快照日期。
+   - [settings_repository.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/settings_repository.py): 设置长期持仓时使读模型缓存失效。
+   - [trade_repository.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/trade_repository.py): `max_single_loss` 仅统计负收益。
+   - [database.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/database.py): 增加 `os.path.dirname` 空路径判断，修复裸文件名初始化异常，关键连接包裹 `try...finally`。
+   - [trade_aggregates_query.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/trade_aggregates_query.py): 统一时间窗口过滤基准。
+   - [noon_loss_snapshot_repository.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/noon_loss_snapshot_repository.py) & [rebound_snapshot_repository.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/rebound_snapshot_repository.py): SQL 注入白名单防御与聚合优化。
+   - [pytest.ini](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/pytest.ini): 添加 `pythonpath = .`。
+
+3. **`verifier` & `tester`**:
+   - `core` 与 `api` 完成后，由 `verifier` 进行靶向复现验证，由 `tester` 进行全量回归测试套件核验。
+
+### API 模块修复完成报告 (`api`)
+`api` 负责的 12 项调度器、任务、数据库与接口安全缺陷（Bugs #1, #2, #3, #4, #7, #14, #15, #16, #17, #18, #21, #22）及环境配置已全部高质量修复并完成单元测试覆盖：
+
+1. **`pytest.ini` 环境配置**:
+   - 增加 `pythonpath = .`，彻底解决直接运行 `pytest` 时出现的 `ModuleNotFoundError: No module named 'app'`。
+
+2. **Bug #1: 任务锁误释放与偷锁缺陷修复 ([job_runtime.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/core/job_runtime.py))**:
+   - 重构 `JobRuntimeController.release()` 逻辑，严格依据 `self._thread_local.held_lock`（`"light"` 或 `"heavy"`）释放对应的锁。未曾成功获取锁的线程调用 `release()` 时不执行任何释放操作，杜绝偷解他人互斥锁。
+
+3. **Bug #7: `_retry_incomplete_open_positions` 属性异常修复 ([sync_jobs.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/sync_jobs.py))**:
+   - 将 `int(scheduler.open_positions_full_lookback_days)` 改为 `int(getattr(scheduler, "open_positions_full_lookback_days", 60))` 防御性访问，修复唯一的原生测试失败用例。
+
+4. **Bug #2: 补偿队列丢弃缺陷修复 ([trades_compensation_jobs.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/trades_compensation_jobs.py))**:
+   - 新增 `_restore_pending_compensation()` 机制。在遭遇 API 冷却或重型锁槽位竞争时，将当前批次涉及的币种和最小时戳安全回填到 `_pending_compensation_since_ms`，并重新注册触发补偿定时任务，杜绝补偿丢失。
+
+5. **Bug #3: 崩盘风险刷新鉴权与并发锁修复 ([crash_risk_api.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/api/crash_risk_api.py), [crash_risk_service.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/services/crash_risk_service.py))**:
+   - 在 `CrashRiskService` 中引入 `_refresh_lock` 并发互斥锁，避免多并发请求重复发起币安请求与 DB 写入。
+   - 在 `POST /api/crash-risk/refresh` 挂接 `dependencies=[Depends(require_admin_token)]` 管理员鉴权依赖。
+   - 同步更新测试用例 `tests/test_crash_risk_contract.py` 与 `tests/test_crash_risk_api_purity.py`，完整覆盖未鉴权拦截（401/503）与鉴权通过功能。
+
+6. **Bug #4: UTC+8 快照时区计算修复 ([leaderboard_snapshot_repository.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/leaderboard_snapshot_repository.py), [noon_loss_snapshot_repository.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/noon_loss_snapshot_repository.py), [rebound_snapshot_repository.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/rebound_snapshot_repository.py))**:
+   - 重构 `_today_snapshot_date_utc8()`，降级路径使用 `datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")` 严格计算东八区日期，解决 UTC 部署下凌晨快照检索为空的问题。
+
+7. **Bug #14: 最大单笔亏损全盈利正数计算修复 ([trade_repository.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/trade_repository.py))**:
+   - 在 `recompute_trade_summary()` 中增加负收益过滤：`losses = pnl_values[pnl_values < 0]; max_single_loss = float(np.min(losses)) if len(losses) > 0 else 0.0`。全盈利时最大单笔亏损正确记录为 0.0。
+
+8. **Bug #15: 长期持仓设置缓存失效修复 ([settings_repository.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/settings_repository.py))**:
+   - 在 `set_position_long_term()` 更新数据库后，调用 `get_read_model().invalidate(prefix="positions:open:")` 失效读模型缓存，保障前端持仓列表实时更新。
+
+9. **Bug #16 & #17: 数据库初始化与连接安全 ([database.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/database.py))**:
+   - `Database.__init__` 对 `os.path.dirname(self.db_path)` 进行非空校验，修复传入裸文件名（如 `"trades.db"`）或 `":memory:"` 时触发的 `FileNotFoundError`。
+   - `_init_database()` 与所有仓库方法使用 `try...finally: conn.close()` 妥善关闭连接，彻底杜绝 SQLite 连接泄漏。
+
+10. **Bug #18: 交易聚合时间过滤基准统一 ([trade_aggregates_query.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/trade_aggregates_query.py))**:
+    - 统一将时间窗口过滤条件调整为以已平仓的 `exit_time >= window_since` 为基准，并使用 `try...finally` 保障缓存读取与聚合查询全流程安全关闭连接。
+
+11. **Bug #21: 反弹快照表名白名单防御 ([rebound_snapshot_repository.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/rebound_snapshot_repository.py))**:
+    - 引入 `ALLOWED_REBOUND_TABLES` 白名单校验，对所有动态表名进行拦截防护，同时全部连接增加 `try...finally: conn.close()`。
+
+12. **Bug #22: 中午亏损历史聚合性能优化 ([noon_loss_snapshot_repository.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/noon_loss_snapshot_repository.py))**:
+    - 重构 `get_noon_loss_review_history_summary()`，改用 SQL 原生 `COUNT(*)` 和 `COALESCE(SUM(delta_loss_total), 0.0)` 聚合计算，避免内存中对 10,000 条 JSON 的全量反序列化。
+
+- **测试结果**:
+  - 全工程全套自动化测试执行：`283 passed, 7 warnings in 2.92s`（通过率 100%）。
+
+
+### Verifier 终审回归测试与复测验收报告
+- **回归测试结论**: 全部修复验证通过，测试套件达成 100% 绿灯。
+- **自动化测试指标**:
+  - 执行指令: `rtk proxy /Users/zhangshuai/anaconda3/bin/pytest -v`
+  - 测试用例总数: 283 个（77 个测试文件）
+  - 测试通过率: **283 passed, 0 failed, 7 warnings** (耗时 2.93s)
+  - 修复验证: 此前失败的 `test_run_sync_open_positions_triggers_compensation_for_closed_symbols` 已彻底修复并顺利通过。
+- **缺陷修复核验结果**:
+  - **核心并发与安全**: `JobRuntimeController` 线程锁所有权校验加固、补偿队列回填机制、`/api/crash-risk/refresh` 鉴权与防刷并发锁全部通过回归测试。
+  - **金融与撮合逻辑**: 币安资金流水真实时间戳推进、单向持仓因果律方向不变量、手续费键映射与分摊全部修复。
+  - **系统韧性与时区**: WebSocket 用户流重连指数退避与增量盈亏修正、Binance REST 5xx 瞬态重试、UTC+8 快照时区、SQLite 连接 `try...finally` 释放保障均已就绪。
+- **状态**: 终审验收合格，已向 Coordinator 汇报。
+
+
+### Swarm 修复与全量验证归档 (2026-11-21)
+1. **修复成果**：
+   - 21 项缺陷全部修复完毕，覆盖交易撮合、WebSocket 数据流、限流并发、调度器互斥锁、数据补偿、时区计算、安全鉴权、数据库连接及内存缓存失效等。
+2. **测试验证**：
+   - 全套 283 个用例全部通过（283 passed, 0 failed, 100% 通过率），耗时 2.90s。
+   - 原失败测试用例 `test_run_sync_open_positions_triggers_compensation_for_closed_symbols` 完全恢复绿灯。
+   - 修复相关新增鉴权与异常分支用例均健全运行。

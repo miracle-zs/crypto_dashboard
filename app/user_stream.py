@@ -190,9 +190,10 @@ class BinanceUserDataStream:
 
                 self._ws_app = websocket.WebSocketApp(**ws_kwargs)
 
-                # Reset backoff when connection loop runs
-                backoff = self.reconnect_delay_seconds
+                conn_started_at = time.time()
                 self._ws_app.run_forever(ping_interval=20, ping_timeout=10)
+                if time.time() - conn_started_at > 5.0:
+                    backoff = self.reconnect_delay_seconds
             except Exception as exc:
                 logger.error(f"User stream exception in supervisor loop: {exc}")
             finally:
@@ -236,6 +237,7 @@ class BinanceUserDataStream:
                 return False
 
             pnl_by_position = {}
+            meta_by_position = {}
             for position in risk_positions:
                 symbol = str(position.get("symbol") or "").upper()
                 if not symbol:
@@ -247,8 +249,15 @@ class BinanceUserDataStream:
                 if side not in ("BOTH", "LONG", "SHORT"):
                     raise ValueError(f"positionRisk 持仓方向无效: {symbol} {side}")
                 pnl_by_position[(symbol, side)] = float(position["unRealizedProfit"])
+                try:
+                    ep = float(position.get("entryPrice", 0.0))
+                    if ep > 0:
+                        meta_by_position[(symbol, side)] = {"entry_price": ep, "qty": qty}
+                except (ValueError, TypeError):
+                    pass
 
             self._position_pnl_map = pnl_by_position
+            self._position_meta = meta_by_position
             self._last_unrealized_pnl = sum(pnl_by_position.values())
             self._position_cache_ready = True
             return True
@@ -304,6 +313,7 @@ class BinanceUserDataStream:
 
         positions = account_info.get("P", [])
         closed_known_position = False
+        updated_positions = set()
         if positions:
             for p in positions:
                 sym = str(p.get("s", "")).upper()
@@ -315,10 +325,37 @@ class BinanceUserDataStream:
                         if abs(qty) < 1e-6:
                             closed_known_position = closed_known_position or (sym, ps) in self._position_pnl_map
                             self._position_pnl_map.pop((sym, ps), None)
+                            if hasattr(self, "_position_meta"):
+                                self._position_meta.pop((sym, ps), None)
                         else:
                             self._position_pnl_map[(sym, ps)] = up
+                            updated_positions.add((sym, ps))
+                            if not hasattr(self, "_position_meta"):
+                                self._position_meta = {}
+                            ep = float(p.get("ep", 0.0))
+                            if ep > 0:
+                                self._position_meta[(sym, ps)] = {"entry_price": ep, "qty": qty}
                     except (KeyError, ValueError, TypeError):
                         pass
+
+        # 校正未在此次增量事件中更新的其他仓位的陈旧未实现盈亏，避免多仓时保证金余额跳变
+        if self._position_pnl_map and len(self._position_pnl_map) > len(updated_positions):
+            try:
+                from app.services.market_price_service import MarketPriceService
+                meta_map = getattr(self, "_position_meta", {})
+                for (sym, ps), meta in meta_map.items():
+                    if (sym, ps) in self._position_pnl_map and (sym, ps) not in updated_positions:
+                        mp, _ = MarketPriceService.get_symbol_cached_price(sym)
+                        if mp and mp > 0:
+                            ep = meta.get("entry_price", 0.0)
+                            qty = meta.get("qty", 0.0)
+                            if ep > 0 and abs(qty) > 1e-6:
+                                if ps == "SHORT" or (ps == "BOTH" and qty < 0):
+                                    self._position_pnl_map[(sym, ps)] = (ep - mp) * abs(qty)
+                                else:
+                                    self._position_pnl_map[(sym, ps)] = (mp - ep) * abs(qty)
+            except Exception:
+                pass
 
         if self._position_pnl_map:
             total_up = sum(self._position_pnl_map.values())

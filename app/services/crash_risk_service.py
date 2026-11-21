@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import threading
 from typing import Any, Dict, Iterable, Optional
 
 from app.binance_client import BinanceFuturesRestClient
@@ -43,6 +44,7 @@ class CrashRiskService:
     ):
         self.client = client or BinanceFuturesRestClient()
         self.repository_cls = repository_cls or CrashRiskRepository
+        self._refresh_lock = threading.Lock()
 
     def build_empty_response(self):
         return {
@@ -216,13 +218,19 @@ class CrashRiskService:
         return self.build_empty_response()
 
     def refresh_from_leaderboard_snapshot(self, db) -> dict:
-        result = self.build_from_leaderboard_snapshot(db)
-        if result and result.get("rows") and result.get("status") != "partial":
-            repo = self.repository_cls(db)
-            saver = getattr(repo, "save_crash_risk_snapshot", None)
-            if callable(saver):
-                saver(result)
-        return result
+        if not self._refresh_lock.acquire(blocking=False):
+            logger.warning("崩盘风险刷新任务正在执行中，跳过重复请求")
+            return self.get_latest_crash_risk_snapshot(db)
+        try:
+            result = self.build_from_leaderboard_snapshot(db)
+            if result and result.get("rows") and result.get("status") != "partial":
+                repo = self.repository_cls(db)
+                saver = getattr(repo, "save_crash_risk_snapshot", None)
+                if callable(saver):
+                    saver(result)
+            return result
+        finally:
+            self._refresh_lock.release()
 
     @classmethod
     def _stage_from_score(cls, risk_score):

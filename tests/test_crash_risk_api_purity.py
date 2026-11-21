@@ -57,9 +57,14 @@ def test_post_refresh_updates_snapshot_and_get_reads_it(monkeypatch):
         },
     )
 
+    monkeypatch.setenv("DASHBOARD_ADMIN_TOKEN", "secret-token")
     with TestClient(app) as client:
-        # POST refresh: should fetch and save
-        post_res = client.post("/api/crash-risk/refresh")
+        # Unauthenticated request should fail with 401
+        unauth_res = client.post("/api/crash-risk/refresh")
+        assert unauth_res.status_code == 401
+
+        # POST refresh with admin token: should fetch and save
+        post_res = client.post("/api/crash-risk/refresh", headers={"X-Admin-Token": "secret-token"})
         assert post_res.status_code == 200
         post_data = post_res.json()
         assert post_data["as_of"] == "2026-09-26 10:00:00"

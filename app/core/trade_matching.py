@@ -191,18 +191,21 @@ def match_one_way_orders(
                 open_entries.pop(0)
 
         if remaining > 0:
-            open_entries.append(
-                {
-                    "side": incoming_side,
-                    "price": order["price"],
-                    "qty": remaining,
-                    "time": order["time"],
-                    "order_id": order["order_id"],
-                    "fee_rate": order_fee_rate,
-                    "symbol": symbol,
-                    "position_side": "BOTH",
-                }
-            )
+            # 单向持仓模式不变量：如果队列中已有相反方向的持仓未被全部平掉，
+            # 说明此剩余订单为因果律受限的历史订单，不能作为反向新仓追加进队列造成多空混杂
+            if not open_entries or open_entries[0]["side"] == incoming_side:
+                open_entries.append(
+                    {
+                        "side": incoming_side,
+                        "price": order["price"],
+                        "qty": remaining,
+                        "time": order["time"],
+                        "order_id": order["order_id"],
+                        "fee_rate": order_fee_rate,
+                        "symbol": symbol,
+                        "position_side": "BOTH",
+                    }
+                )
 
     remaining_lots = [
         {
@@ -248,7 +251,11 @@ def match_orders_to_positions(
             has_explicit_fees = True
             break
         oid = o.get("orderId") if o.get("orderId") is not None else o.get("order_id")
+        otime = o.get("updateTime") if o.get("updateTime") is not None else o.get("time")
         if oid is not None and oid in fees_map and oid != 0:
+            has_explicit_fees = True
+            break
+        if otime is not None and otime in fees_map:
             has_explicit_fees = True
             break
 
@@ -266,8 +273,11 @@ def match_orders_to_positions(
         if o.get("fee") is not None:
             return abs(float(o["fee"])) / executed_qty
         oid = o.get("orderId") if o.get("orderId") is not None else o.get("order_id")
+        otime = o.get("updateTime") if o.get("updateTime") is not None else o.get("time")
         if oid is not None and oid in fees_map and oid != 0:
             return abs(float(fees_map[oid])) / executed_qty
+        if otime is not None and otime in fees_map:
+            return abs(float(fees_map[otime])) / executed_qty
         return 0.0
 
     iterable_orders = orders if presorted else sorted(orders, key=lambda x: x["updateTime"])
@@ -382,6 +392,13 @@ def match_orders_to_positions(
         if total_weight > 0 and total_fees != 0:
             for pos in all_positions:
                 fee_allocation = (pos["weight"] / total_weight) * total_fees
+                pos["fees"] = fee_allocation
+                pos["pnl"] = pos["pnl_before_fees"] + fee_allocation
+                pos.pop("explicit_fee", None)
+        elif total_fees != 0:
+            total_qty = sum(pos["qty"] for pos in all_positions)
+            for pos in all_positions:
+                fee_allocation = (pos["qty"] / total_qty) * total_fees if total_qty > 0 else 0.0
                 pos["fees"] = fee_allocation
                 pos["pnl"] = pos["pnl_before_fees"] + fee_allocation
                 pos.pop("explicit_fee", None)

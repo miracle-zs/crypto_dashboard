@@ -30,6 +30,14 @@ def test_crash_risk_contract_shape(client, monkeypatch):
 def test_crash_risk_refresh_contract_shape(client, monkeypatch):
     from app.api import crash_risk_api
 
+    # Unauthenticated check: fail closed without configured token (503) or with token but no header (401)
+    unauth = client.post("/api/crash-risk/refresh")
+    assert unauth.status_code in (401, 503)
+
+    monkeypatch.setenv("DASHBOARD_ADMIN_TOKEN", "secret-token")
+    unauth2 = client.post("/api/crash-risk/refresh")
+    assert unauth2.status_code == 401
+
     monkey_payload = {
         "as_of": "2026-04-10",
         "summary": {"total": 1, "high_risk": 1, "warning": 0, "watch": 0},
@@ -46,7 +54,7 @@ def test_crash_risk_refresh_contract_shape(client, monkeypatch):
         return monkey_payload
 
     monkeypatch.setattr(crash_risk_api, "run_in_thread", fake_run_in_thread)
-    response = client.post("/api/crash-risk/refresh")
+    response = client.post("/api/crash-risk/refresh", headers={"X-Admin-Token": "secret-token"})
     assert response.status_code in (200, 202)
     body = response.json()
     assert "as_of" in body
@@ -154,6 +162,7 @@ def test_crash_risk_api_uses_threaded_snapshot_lookup(client, monkeypatch):
 def test_crash_risk_refresh_api_uses_threaded_snapshot_lookup(client, monkeypatch):
     from app.api import crash_risk_api
 
+    monkeypatch.setenv("DASHBOARD_ADMIN_TOKEN", "secret-token")
     called = []
 
     async def fake_run_in_thread(func, *args, **kwargs):
@@ -162,7 +171,7 @@ def test_crash_risk_refresh_api_uses_threaded_snapshot_lookup(client, monkeypatc
 
     monkeypatch.setattr(crash_risk_api, "run_in_thread", fake_run_in_thread)
 
-    response = client.post("/api/crash-risk/refresh")
+    response = client.post("/api/crash-risk/refresh", headers={"X-Admin-Token": "secret-token"})
 
     assert response.status_code in (200, 202)
     assert called

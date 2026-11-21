@@ -12,16 +12,18 @@ class TradeRepository(TradeReadRepository, TradeWriteRepository):
 
     def recompute_trade_summary(self):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT pnl_net, fees
-            FROM trades
-            ORDER BY exit_time ASC, entry_time ASC
-            """
-        )
-        rows = cursor.fetchall()
-        conn.close()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT pnl_net, fees
+                FROM trades
+                ORDER BY exit_time ASC, entry_time ASC
+                """
+            )
+            rows = cursor.fetchall()
+        finally:
+            conn.close()
 
         if not rows:
             summary = {
@@ -79,7 +81,8 @@ class TradeRepository(TradeReadRepository, TradeWriteRepository):
             best_win_streak = max(best_win_streak, streak)
             worst_loss_streak = min(worst_loss_streak, streak)
 
-        max_single_loss = float(np.min(pnl_values))
+        losses = pnl_values[pnl_values < 0]
+        max_single_loss = float(np.min(losses)) if len(losses) > 0 else 0.0
         equity_values = np.asarray(equity_curve, dtype=float)
         running_peak = np.maximum.accumulate(np.concatenate(([0.0], equity_values)))[1:]
         max_drawdown = float(np.min(equity_values - running_peak))

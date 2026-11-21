@@ -305,6 +305,12 @@ class TradeDataProcessor:
                     time_ts = int(record["time"])
                     income = float(record["income"])
                     fees_map[time_ts] = fees_map.get(time_ts, 0.0) + income
+                    oid = record.get("orderId")
+                    if oid is not None:
+                        try:
+                            fees_map[int(oid)] = fees_map.get(int(oid), 0.0) + income
+                        except (ValueError, TypeError):
+                            pass
         return fees_map
 
     def get_fee_totals_by_symbol(
