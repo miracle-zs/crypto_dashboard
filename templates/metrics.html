@@ -6,10 +6,18 @@
 {% block main_class %}metrics-main{% endblock %}
 
 {% block content %}
+    <nav class="metrics-toc" aria-label="文档章节导航">
+        <a href="#sec-trades">TRADES 交易指标</a>
+        <a href="#sec-setups">做空经典图形</a>
+        <a href="#sec-monitor">MONITOR 监控指标</a>
+        <a href="#sec-sop">Daily Trading SOP</a>
+        <a href="#sec-averaging">做空加仓策略</a>
+    </nav>
+
     <!-- ==================== TRADES 指标组 ==================== -->
-    <div class="section-title px-4 py-3 mb-6 rounded-r-lg relative z-20">
+    <div id="sec-trades" class="section-title px-4 py-3 mb-6 relative z-20">
         <h2 class="text-lg font-bold flex items-center gap-2">
-            <i data-lucide="bar-chart-2" class="w-5 h-5 text-cyan-400" aria-hidden=\"true\"></i>
+            <i data-lucide="bar-chart-2" class="w-5 h-5 text-cyan-400" aria-hidden="true"></i>
             TRADES 交易指标
             <span class="text-xs text-gray-500 font-normal ml-2">基于历史交易记录计算</span>
         </h2>
@@ -19,12 +27,12 @@
 
         <!-- Row 1: Kelly Criterion + Current Streak (两个高卡片) -->
         <!-- Kelly Criterion -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6 relative overflow-hidden group" style="border-left-color: #a855f7;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6 relative overflow-hidden group">
             <div class="absolute top-0 right-0 p-4 opacity-10">
-                <i data-lucide="calculator" class="w-24 h-24 text-purple-400" aria-hidden=\"true\"></i>
+                <i data-lucide="calculator" class="w-24 h-24 text-purple-400" aria-hidden="true"></i>
             </div>
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-purple-500/10 rounded text-purple-400"><i data-lucide="pie-chart" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-purple-500/10 rounded text-purple-400"><i data-lucide="pie-chart" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Kelly Criterion <span class="text-gray-500 text-sm">凯利公式</span></h3>
             </div>
 
@@ -47,9 +55,9 @@
         </div>
 
         <!-- Current Streak -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #f97316;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="zap" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="zap" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Current Streak <span class="text-gray-500 text-sm">连胜/连败</span></h3>
             </div>
 
@@ -71,9 +79,9 @@
 
         <!-- Row 2: Profit Factor + Max Single Loss (两个中等卡片，都有列表) -->
         <!-- Profit Factor -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #10b981;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-green-500/10 rounded text-green-400"><i data-lucide="trending-up" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-green-500/10 rounded text-green-400"><i data-lucide="trending-up" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Profit Factor <span class="text-gray-500 text-sm">盈利因子</span></h3>
             </div>
 
@@ -93,9 +101,9 @@
         </div>
 
         <!-- Max Single Loss -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #ef4444;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-red-500/10 rounded text-red-400"><i data-lucide="alert-triangle" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-red-500/10 rounded text-red-400"><i data-lucide="alert-triangle" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Max Single Loss <span class="text-gray-500 text-sm">单笔最大亏损</span></h3>
             </div>
 
@@ -114,9 +122,9 @@
 
         <!-- Row 3: SQN + Win Rate & R/R (两个有评级格子的中等卡片) -->
         <!-- SQN -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #facc15;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-yellow-500/10 rounded text-yellow-400"><i data-lucide="award" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-yellow-500/10 rounded text-yellow-400"><i data-lucide="award" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">System Quality (SQN) <span class="text-gray-500 text-sm">系统质量</span></h3>
             </div>
 
@@ -147,7 +155,7 @@
         <!-- Win Rate & R/R Ratio -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-blue-500/10 rounded text-blue-400"><i data-lucide="scale" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-blue-500/10 rounded text-blue-400"><i data-lucide="scale" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Win Rate & R/R Ratio <span class="text-gray-500 text-sm">胜率与盈亏比</span></h3>
             </div>
 
@@ -171,9 +179,9 @@
 
         <!-- Row 4: Expectancy + ROI (两个简短卡片) -->
         <!-- Expectancy -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #ec4899;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-pink-500/10 rounded text-pink-400"><i data-lucide="crosshair" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-pink-500/10 rounded text-pink-400"><i data-lucide="crosshair" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Expectancy (EV) <span class="text-gray-500 text-sm">单笔期望</span></h3>
             </div>
 
@@ -185,12 +193,15 @@
                 <div>EV = (Win% × Avg_Win) - (Loss% × Avg_Loss)</div>
             </div>
 
+            <p class="text-xs text-gray-400">
+                单笔期望必须为正；若胜率偏低，必须依靠更高盈亏比维持正期望。
+            </p>
         </div>
 
         <!-- ROI -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #06b6d4;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-cyan-500/10 rounded text-cyan-400"><i data-lucide="percent" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-cyan-500/10 rounded text-cyan-400"><i data-lucide="percent" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">ROI <span class="text-gray-500 text-sm">投资回报率</span></h3>
             </div>
 
@@ -210,9 +221,9 @@
     </div>
 
     <!-- ==================== TECHNICAL SHORT PATTERNS ==================== -->
-    <div class="section-title px-4 py-3 mb-6 rounded-r-lg relative z-20" style="background: linear-gradient(90deg, rgba(245, 158, 11, 0.18), transparent); border-left-color: #f59e0b;">
+    <div id="sec-setups" class="section-title px-4 py-3 mb-6 relative z-20">
         <h2 class="text-lg font-bold flex items-center gap-2">
-            <i data-lucide="trending-down" class="w-5 h-5 text-orange-400" aria-hidden=\"true\"></i>
+            <i data-lucide="trending-down" class="w-5 h-5 text-orange-400" aria-hidden="true"></i>
             SHORT SETUPS 技术面做空经典图形
             <span class="text-xs text-gray-500 font-normal ml-2">形态识别 · 触发 · 失效</span>
         </h2>
@@ -244,9 +255,9 @@
     <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8 mb-12 relative z-20">
 
         <!-- Double Top -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #f59e0b;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="layers" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="layers" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Double Top <span class="text-gray-500 text-sm">双顶</span></h3>
             </div>
 
@@ -280,9 +291,9 @@
         </div>
 
         <!-- Head & Shoulders -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #f59e0b;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="triangle" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="triangle" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Head & Shoulders <span class="text-gray-500 text-sm">头肩顶</span></h3>
             </div>
 
@@ -316,9 +327,9 @@
         </div>
 
         <!-- Rising Wedge -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #f59e0b;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="slash" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="slash" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Rising Wedge <span class="text-gray-500 text-sm">上升楔形</span></h3>
             </div>
 
@@ -353,9 +364,9 @@
         </div>
 
         <!-- Bear Flag -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #f59e0b;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="flag" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="flag" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Bear Flag <span class="text-gray-500 text-sm">熊旗</span></h3>
             </div>
 
@@ -390,9 +401,9 @@
         </div>
 
         <!-- Bull Trap -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #f59e0b;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="alert-circle" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="alert-circle" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Bull Trap <span class="text-gray-500 text-sm">多头陷阱</span></h3>
             </div>
 
@@ -426,9 +437,9 @@
         </div>
 
         <!-- Range Breakdown -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #f59e0b;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="minus" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="minus" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Range Breakdown <span class="text-gray-500 text-sm">区间下破</span></h3>
             </div>
 
@@ -464,9 +475,9 @@
     </div>
 
     <!-- ==================== MONITOR 指标组 ==================== -->
-    <div class="section-title px-4 py-3 mb-6 rounded-r-lg" style="background: linear-gradient(90deg, rgba(16, 185, 129, 0.2), transparent); border-left-color: #10b981;">
+    <div id="sec-monitor" class="section-title px-4 py-3 mb-6">
         <h2 class="text-lg font-bold flex items-center gap-2">
-            <i data-lucide="activity" class="w-5 h-5 text-emerald-400" aria-hidden=\"true\"></i>
+            <i data-lucide="activity" class="w-5 h-5 text-emerald-400" aria-hidden="true"></i>
             MONITOR 监控指标
             <span class="text-xs text-gray-500 font-normal ml-2">基于实时资金曲线计算</span>
         </h2>
@@ -476,9 +487,9 @@
 
         <!-- Row 1: Drawdown + Health Score (两个高卡片，都有详细说明列表) -->
         <!-- Drawdown -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #ef4444;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-red-500/10 rounded text-red-400"><i data-lucide="trending-down" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-red-500/10 rounded text-red-400"><i data-lucide="trending-down" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Drawdown <span class="text-gray-500 text-sm">回撤</span></h3>
             </div>
 
@@ -502,9 +513,9 @@
         </div>
 
         <!-- Health Score -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #10b981;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-emerald-500/10 rounded text-emerald-400"><i data-lucide="heart-pulse" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-emerald-500/10 rounded text-emerald-400"><i data-lucide="heart-pulse" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Health Score <span class="text-gray-500 text-sm">账户健康度</span></h3>
             </div>
 
@@ -528,9 +539,9 @@
 
         <!-- Row 2: Sharpe + Calmar (两个有评级格子的中等卡片) -->
         <!-- Sharpe Ratio -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #3b82f6;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-blue-500/10 rounded text-blue-400"><i data-lucide="line-chart" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-blue-500/10 rounded text-blue-400"><i data-lucide="line-chart" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Sharpe Ratio <span class="text-gray-500 text-sm">夏普比率</span></h3>
             </div>
 
@@ -559,9 +570,9 @@
         </div>
 
         <!-- Calmar Ratio -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #f97316;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="flame" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="flame" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Calmar Ratio <span class="text-gray-500 text-sm">卡玛比率</span></h3>
             </div>
 
@@ -591,9 +602,9 @@
 
         <!-- Row 3: Volatility + Alpha Velocity (两个中等卡片) -->
         <!-- Volatility -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #a855f7;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-purple-500/10 rounded text-purple-400"><i data-lucide="waves" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-purple-500/10 rounded text-purple-400"><i data-lucide="waves" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Volatility <span class="text-gray-500 text-sm">波动率</span></h3>
             </div>
 
@@ -612,9 +623,9 @@
         </div>
 
         <!-- Alpha Velocity -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #eab308;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-yellow-500/10 rounded text-yellow-400"><i data-lucide="rocket" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-yellow-500/10 rounded text-yellow-400"><i data-lucide="rocket" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Alpha Velocity <span class="text-gray-500 text-sm">收益速度</span></h3>
             </div>
 
@@ -634,9 +645,9 @@
 
         <!-- Row 4: Win Rate (Time) + Peak Equity (两个简短卡片) -->
         <!-- Win Rate (Time) -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #10b981;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-emerald-500/10 rounded text-emerald-400"><i data-lucide="clock" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-emerald-500/10 rounded text-emerald-400"><i data-lucide="clock" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Win Rate (Time) <span class="text-gray-500 text-sm">时间胜率</span></h3>
             </div>
 
@@ -654,9 +665,9 @@
         </div>
 
         <!-- Peak Equity -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6" style="border-left-color: #06b6d4;">
+        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-cyan-500/10 rounded text-cyan-400"><i data-lucide="mountain" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-cyan-500/10 rounded text-cyan-400"><i data-lucide="mountain" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Peak Equity <span class="text-gray-500 text-sm">峰值净值</span></h3>
             </div>
 
@@ -674,9 +685,9 @@
         </div>
 
         <!-- Trading SOP -->
-        <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6 md:col-span-2" style="border-left-color: #22c55e;">
+        <div id="sec-sop" class="doc-card panel-reveal rounded-xl p-4 sm:p-6 md:col-span-2">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-green-500/10 rounded text-green-400"><i data-lucide="workflow" aria-hidden=\"true\"></i></div>
+                <div class="p-2 bg-green-500/10 rounded text-green-400"><i data-lucide="workflow" aria-hidden="true"></i></div>
                 <h3 class="text-l2 font-bold">Daily Trading SOP <span class="text-gray-500 text-sm">实盘执行时间轴</span></h3>
             </div>
 
@@ -718,17 +729,17 @@
     </div>
 
     <!-- ==================== 加仓策略组 ==================== -->
-    <div class="section-title px-4 py-3 mb-6 rounded-r-lg" style="background: linear-gradient(90deg, rgba(239, 68, 68, 0.2), transparent); border-left-color: #ef4444;">
+    <div id="sec-averaging" class="section-title px-4 py-3 mb-6">
         <h2 class="text-lg font-bold flex items-center gap-2">
-            <i data-lucide="shield" class="w-5 h-5 text-red-400" aria-hidden=\"true\"></i>
+            <i data-lucide="shield" class="w-5 h-5 text-red-400" aria-hidden="true"></i>
             做空加仓策略
             <span class="text-xs text-gray-500 font-normal ml-2">逆势补仓推演表</span>
         </h2>
     </div>
 
-    <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6 mb-12" style="border-left-color: #ef4444;">
+    <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6 mb-12">
         <div class="flex items-center gap-3 mb-4">
-            <div class="p-2 bg-red-500/10 rounded text-red-400"><i data-lucide="calculator" aria-hidden=\"true\"></i></div>
+            <div class="p-2 bg-red-500/10 rounded text-red-400"><i data-lucide="calculator" aria-hidden="true"></i></div>
             <h3 class="text-l2 font-bold">加仓推演表 <span class="text-gray-500 text-sm">Averaging Down Strategy</span></h3>
         </div>
 
@@ -759,7 +770,7 @@
             </div>
         </div>
 
-        <div class="overflow-x-auto" tabindex="0" role="region" aria-label="加仓推演表">
+        <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="加仓推演表">
             <table class="w-full text-xs md:text-sm">
                 <caption class="sr-only">做空加仓策略逆势补仓推演表</caption>
                 <thead class="bg-black/40 text-[11px] uppercase text-gray-500 font-bold">
@@ -767,10 +778,10 @@
                         <th scope="col" class="px-3 py-3 text-left">阶段</th>
                         <th scope="col" class="px-3 py-3 text-right">累计本金</th>
                         <th scope="col" class="px-3 py-3 text-right">累计仓位</th>
-                        <th scope="col" class="px-3 py-3 text-right">⚖️ 持仓均价</th>
-                        <th scope="col" class="px-3 py-3 text-right">💀 爆仓价</th>
-                        <th scope="col" class="px-3 py-3 text-right">🛠️ 加仓点</th>
-                        <th scope="col" class="px-3 py-3 text-right">🎯 止盈价</th>
+                        <th scope="col" class="px-3 py-3 text-right">持仓均价</th>
+                        <th scope="col" class="px-3 py-3 text-right">爆仓价</th>
+                        <th scope="col" class="px-3 py-3 text-right">加仓点</th>
+                        <th scope="col" class="px-3 py-3 text-right">止盈价</th>
                         <th scope="col" class="px-3 py-3 text-left">状态描述</th>
                     </tr>
                 </thead>
@@ -819,8 +830,27 @@
             </table>
         </div>
 
+        <div class="md:hidden space-y-3 text-xs">
+            <div class="mobile-row space-y-1.5">
+                <div class="flex justify-between font-bold"><span class="text-cyan-400">阶段 1</span><span>初始：跌20%赚600U</span></div>
+                <div class="grid grid-cols-2 gap-1 font-mono"><span>本金 1,500 U</span><span class="text-right">仓位 3,000 U</span><span>均价 1.000</span><span class="text-right text-red-400">爆仓 1.430</span><span>加仓 --</span><span class="text-right text-green-400">止盈 0.800</span></div>
+            </div>
+            <div class="mobile-row space-y-1.5">
+                <div class="flex justify-between font-bold"><span class="text-cyan-400">阶段 2</span><span>第1次救火：回调0.933赚1200U</span></div>
+                <div class="grid grid-cols-2 gap-1 font-mono"><span>本金 3,000 U</span><span class="text-right">仓位 6,000 U</span><span>均价 1.166</span><span class="text-right text-red-400">爆仓 1.667</span><span>加仓 1.400</span><span class="text-right text-green-400">止盈 0.933</span></div>
+            </div>
+            <div class="mobile-row space-y-1.5">
+                <div class="flex justify-between font-bold"><span class="text-cyan-400">阶段 3</span><span>第2次救火：回调1.197赚600U</span></div>
+                <div class="grid grid-cols-2 gap-1 font-mono"><span>本金 4,500 U</span><span class="text-right">仓位 9,000 U</span><span>均价 1.282</span><span class="text-right text-red-400">爆仓 1.833</span><span>加仓 1.600</span><span class="text-right text-green-400">止盈 1.197</span></div>
+            </div>
+            <div class="mobile-row space-y-1.5">
+                <div class="flex justify-between font-bold"><span class="text-cyan-400">阶段 4</span><span>最终防线：回调1.31安全撤退</span></div>
+                <div class="grid grid-cols-2 gap-1 font-mono"><span>本金 6,000 U</span><span class="text-right">仓位 12,000 U</span><span>均价 1.381</span><span class="text-right text-red-400">爆仓 1.974</span><span>加仓 1.800</span><span class="text-right text-green-400">止盈 1.312</span></div>
+            </div>
+        </div>
+
         <div class="mt-6 text-xs space-y-2 bg-red-900/10 p-4 rounded border border-red-500/20">
-            <div class="font-bold text-red-400 uppercase mb-2">⚠️ 风险提示</div>
+            <div class="font-bold text-red-400 uppercase mb-2 flex items-center gap-1.5"><i data-lucide="alert-triangle" class="w-4 h-4" aria-hidden="true"></i> 风险提示</div>
             <p>• <span class="warn">止盈价是按照第3、4阶段降低预期计算</span>，只求赚 600U 总利润安全离场。</p>
             <p>• 加仓点设置在爆仓价前 3%-5%，留有安全边际。</p>
             <p>• 此策略适用于<span class="highlight">趋势判断正确但入场时机不佳</span>的情况，不适用于趋势反转。</p>

@@ -3,22 +3,47 @@ import { build } from "esbuild";
 
 const vendorDir = "static/vendor";
 const fontsDir = "static/fonts";
+const jsOutDir = "static/js";
 
 await Promise.all([
     mkdir(vendorDir, { recursive: true }),
     mkdir(fontsDir, { recursive: true }),
+    mkdir(jsOutDir, { recursive: true }),
 ]);
 
-await build({
-    entryPoints: ["static/src/lucide.js"],
-    outfile: `${vendorDir}/lucide.min.js`,
-    bundle: true,
-    minify: true,
-    format: "iife",
-    platform: "browser",
-    target: ["es2018"],
-    legalComments: "none",
-});
+const appEntries = [
+    "common.js",
+    "theme-init.js",
+    "index-dashboard.js",
+    "live-monitor.js",
+    "leaderboard.js",
+    "crash-risk.js",
+    "logs.js",
+    "metrics.js",
+];
+
+await Promise.all([
+    build({
+        entryPoints: ["static/src/lucide.js"],
+        outfile: `${vendorDir}/lucide.min.js`,
+        bundle: true,
+        minify: true,
+        format: "iife",
+        platform: "browser",
+        target: ["es2018"],
+        legalComments: "none",
+    }),
+    build({
+        entryPoints: appEntries.map((file) => `static/src/${file}`),
+        outdir: jsOutDir,
+        bundle: true,
+        minify: true,
+        format: "iife",
+        platform: "browser",
+        target: ["es2018"],
+        legalComments: "none",
+    }),
+]);
 
 await copyFile(
     "node_modules/apexcharts/dist/apexcharts.min.js",

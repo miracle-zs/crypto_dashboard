@@ -1,11 +1,1 @@
-(function () {
-    try {
-        if (localStorage.getItem('theme') === 'dark') {
-            document.documentElement.classList.add('dark-mode');
-            const meta = document.querySelector('meta[name="color-scheme"]');
-            if (meta) meta.setAttribute('content', 'dark');
-        }
-    } catch (_err) {
-        // Ignore storage errors in restricted contexts
-    }
-})();
+(()=>{(function(){try{let e=localStorage.getItem("theme"),o=typeof window.matchMedia=="function"&&window.matchMedia("(prefers-color-scheme: dark)").matches,c=e==="dark"||e!=="light"&&o,t=document.querySelector('meta[name="color-scheme"]');e==="dark"||e==="light"?t&&t.setAttribute("content",e):t&&t.setAttribute("content","light dark"),c?document.documentElement.classList.add("dark-mode"):document.documentElement.classList.remove("dark-mode")}catch(e){}})();})();

@@ -1,44 +1,43 @@
 /* ==========================================================================
    Unified Color Scheme & Theme Styling Architecture
-   Conforms to Modern Web Standards:
-   - color-scheme: light dark on :root
-   - modern light-dark() CSS variables
-   - Clean cascade rules (zero brute-force !important overrides)
-   - Consistent support for html.dark-mode and body.dark-mode without JS DOMContentLoaded hacks
-   - @media (prefers-reduced-motion: reduce) to pause/tone down infinite animations
-
-   Standard <head> reference snippet for templates:
-   <meta name="color-scheme" content="light dark">
-   <link rel="preload" href="/static/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-   <link rel="preload" href="/static/fonts/space-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+   - Single source of truth for light/dark tokens, focus, touch targets, motion
+   - Conforms to modern light-dark() + explicit html.dark-mode / body.dark-mode
    ========================================================================== */
 
-/* 1. Global Color Scheme & Design Tokens */
 :root {
     color-scheme: light dark;
+    accent-color: var(--accent);
+    caret-color: var(--accent);
 
-    /* Base Palette Tokens with modern light-dark() */
     --bg: light-dark(#f7f3ea, #050505);
-    --panel: light-dark(#fffdf8, rgba(17, 17, 17, 0.9));
+    --panel: light-dark(#fffdf8, rgba(17, 17, 17, 0.92));
     --panel-strong: light-dark(#ffffff, #111111);
-    --border: light-dark(#111827, #1e1e1e);
+    --surface-subtle: light-dark(rgba(17, 24, 39, 0.045), rgba(255, 255, 255, 0.04));
+    --surface-hover: light-dark(rgba(255, 138, 0, 0.08), rgba(234, 234, 234, 0.06));
+    --surface-muted: light-dark(#f1ede4, rgba(255, 255, 255, 0.06));
+    --border: light-dark(#111827, #27272a);
+    --border-subtle: light-dark(rgba(17, 24, 39, 0.16), rgba(255, 255, 255, 0.12));
     --text: light-dark(#111827, #eaeaea);
-    --muted: light-dark(#4b5563, #9ca3af);
+    --muted: light-dark(#4b5563, #a1a1aa);
     --primary: light-dark(#111827, #eaeaea);
     --accent: #ff8a00;
     --accent-text: light-dark(#9a3412, #fb923c);
+    --cyan-text: light-dark(#0e7490, #22d3ee);
+    --purple-text: light-dark(#6d28d9, #c084fc);
+    --blue-text: light-dark(#1d4ed8, #60a5fa);
     --success: light-dark(#166534, #4ade80);
-    --danger: light-dark(#dc2626, #f87171);
+    --danger: light-dark(#b91c1c, #f87171);
     --warn: #f97316;
-    --warn-text: light-dark(#9a3412, #fb923c);
+    --warn-text: light-dark(#9a3412, #fbbf24);
     --shadow: light-dark(
-        6px 6px 0 rgba(17, 24, 39, 0.9),
+        6px 6px 0 rgba(17, 24, 39, 0.88),
         0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5)
     );
+    --scrollbar-track: light-dark(#efeadd, #111111);
+    --scrollbar-thumb: light-dark(#6b7280, #52525b);
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
-/* 2. Color-Scheme Synchronization */
-/* Synchronize color-scheme property with meta[name="color-scheme"] and manual class toggles */
 :root:has(> head > meta[name="color-scheme"][content="dark"]),
 :root.dark-mode,
 html.dark-mode,
@@ -55,23 +54,42 @@ body.light-mode,
     color-scheme: light;
 }
 
-/* 3. Explicit Dark Mode Overrides (supports both html.dark-mode and body.dark-mode immediately) */
 :is(html.dark-mode, body.dark-mode, :root.dark-mode, :root:has(body.dark-mode)) {
     --bg: #050505;
-    --panel: rgba(17, 17, 17, 0.9);
+    --panel: rgba(17, 17, 17, 0.92);
     --panel-strong: #111111;
-    --border: #1e1e1e;
+    --surface-subtle: rgba(255, 255, 255, 0.04);
+    --surface-hover: rgba(234, 234, 234, 0.06);
+    --surface-muted: rgba(255, 255, 255, 0.06);
+    --border: #27272a;
+    --border-subtle: rgba(255, 255, 255, 0.12);
     --text: #eaeaea;
-    --muted: #9ca3af;
+    --muted: #a1a1aa;
     --primary: #eaeaea;
     --accent-text: #fb923c;
+    --cyan-text: #22d3ee;
+    --purple-text: #c084fc;
+    --blue-text: #60a5fa;
     --success: #4ade80;
     --danger: #f87171;
-    --warn-text: #fb923c;
+    --warn-text: #fbbf24;
     --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
+    --scrollbar-track: #111111;
+    --scrollbar-thumb: #52525b;
 }
 
-/* Root & Body background / text rendering */
+::selection {
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+    color: var(--text);
+}
+
+::placeholder,
+input::placeholder,
+textarea::placeholder {
+    color: var(--muted);
+    opacity: 1;
+}
+
 :is(html.dark-mode, :root.dark-mode),
 :is(html.dark-mode, :root.dark-mode) body,
 body.dark-mode {
@@ -84,40 +102,30 @@ body.dark-mode {
     background-image: radial-gradient(circle at 50% -10%, #141414 0%, #0a0a0a 58%, #050505 100%);
 }
 
-/* 4. Component Styling in Dark Mode (proper cascade rules, zero !important) */
+@media (prefers-color-scheme: dark) {
+    :root:not(.light-mode):has(> head > meta[name="color-scheme"][content="light dark"]) body {
+        background-color: #050505;
+        color: #eaeaea;
+        background-image: radial-gradient(circle at 50% -10%, #141414 0%, #0a0a0a 58%, #050505 100%);
+    }
+}
+
 :is(html.dark-mode, body.dark-mode, :root.dark-mode, :root:has(body.dark-mode)) .status-pill {
-    background: rgba(10, 10, 10, 0.85);
-    border-color: #1e1e1e;
-    color: #eaeaea;
+    background: rgba(17, 17, 17, 0.9);
+    border-color: var(--border);
+    color: var(--text);
 }
 
 :is(html.dark-mode, body.dark-mode, :root.dark-mode, :root:has(body.dark-mode)) .metric-slab {
     background: rgba(17, 17, 17, 0.88);
-    border-color: #1e1e1e;
-}
-
-:is(html.dark-mode, body.dark-mode, :root.dark-mode, :root:has(body.dark-mode)) .metric-slab .text-gray-500 {
-    color: #9ca3af;
+    border-color: var(--border);
 }
 
 :is(html.dark-mode, body.dark-mode, :root.dark-mode, :root:has(body.dark-mode)) .toast {
     background: #111111;
-    border-color: #1e1e1e;
+    border-color: var(--border);
 }
 
-:is(html.dark-mode, body.dark-mode, :root.dark-mode, :root:has(body.dark-mode)) .theme-brutal .bg-black\/40 {
-    background-color: rgba(5, 5, 5, 0.45);
-}
-
-:is(html.dark-mode, body.dark-mode, :root.dark-mode, :root:has(body.dark-mode)) .theme-brutal .bg-black\/70 {
-    background-color: rgba(5, 5, 5, 0.72);
-}
-
-:is(html.dark-mode, body.dark-mode, :root.dark-mode, :root:has(body.dark-mode)) .theme-brutal .hover\:bg-white\/5:hover {
-    background-color: rgba(234, 234, 234, 0.06);
-}
-
-/* Cross-page panel and container dark styling */
 :is(html.dark-mode, body.dark-mode, :root.dark-mode, :root:has(body.dark-mode)) :is(
     .glass-panel,
     .cyber-panel,
@@ -128,26 +136,11 @@ body.dark-mode {
     .cheat-card,
     .log-panel
 ) {
-    background: rgba(17, 17, 17, 0.9);
-    border-color: #1e1e1e;
+    background: rgba(17, 17, 17, 0.92);
+    border-color: var(--border);
 }
 
-/* Also support nested context under html.dark-mode body with higher specificity */
-:is(html.dark-mode, :root.dark-mode) body :is(
-    .glass-panel,
-    .cyber-panel,
-    .snapshot-stat,
-    .mobile-row,
-    .formula-box,
-    .pattern-mini,
-    .cheat-card,
-    .log-panel
-) {
-    background: rgba(17, 17, 17, 0.9);
-    border-color: #1e1e1e;
-}
-
-/* 5. Focus Visibility & Touch Targets */
+/* Focus Visibility & Touch Targets */
 :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
@@ -158,10 +151,12 @@ body.dark-mode {
     .nav-link,
     .board-switch-btn,
     .metric-tab-btn,
+    .rebound-tab-btn,
     .time-range-btn,
     .trade-page-btn,
     .refresh-btn,
     .theme-toggle,
+    .touch-check-label,
     [role="tab"] {
         min-height: 44px;
     }
@@ -171,21 +166,32 @@ body.dark-mode {
     }
 }
 
-/* 6. Reduced Motion Accessibility */
+/* Reduced Motion Accessibility */
 @media (prefers-reduced-motion: reduce) {
-    :root :is(.status-dot, [class*="status-dot"]) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto;
+    }
+
+    .panel-reveal,
+    .update-flash,
+    .pulse-text,
+    .status-dot,
+    .animate-pulse,
+    .animate-spin,
+    .animate-ping,
+    .animate-bounce {
         animation: none;
         transform: none;
-        opacity: 0.9;
     }
 
-    :root :is(.animate-pulse, [class*="animate-pulse"]) {
-        animation: none;
-        opacity: 0.85;
-    }
-
-    :root :is(.pulse-text, .update-flash, [class*="breathe"]) {
-        animation: none;
+    .kpi-card:hover,
+    .doc-card:hover,
+    .nav-link:hover,
+    .trade-page-btn:hover,
+    .refresh-btn:hover,
+    .theme-toggle:hover {
         transform: none;
     }
 }

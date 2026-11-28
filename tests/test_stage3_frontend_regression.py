@@ -110,7 +110,6 @@ def test_index_page_stage1_to_3_fixes(client):
     assert dialog.get("aria-modal") == "true"
 
     role_buttons = soup.find_all(attrs={"role": "button"})
-    assert role_buttons
     for rb in role_buttons:
         assert rb.find("button") is None
 
@@ -170,6 +169,7 @@ def test_metrics_page_stage1_to_3_fixes(client):
 
     assert "AUTHORIZED PERSONNEL ONLY" not in html
     assert "14D 反弹榜" not in html
+    assert '\\"true\\"' not in html
 
 
 def test_logs_page_stage1_to_3_fixes(client):

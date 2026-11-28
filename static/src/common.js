@@ -1,0 +1,561 @@
+(function (global) {
+    const usdFormatters = new Map();
+
+    function getUsdFormatter(decimals) {
+        if (!usdFormatters.has(decimals)) {
+            usdFormatters.set(decimals, new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals,
+            }));
+        }
+        return usdFormatters.get(decimals);
+    }
+
+    function formatUsd(val, decimals = 2) {
+        if (val === null || val === undefined || val === '') return '--';
+        const num = Number(val);
+        if (!Number.isFinite(num)) return '--';
+        const safeDecimals = Number.isInteger(decimals) && decimals >= 0 && decimals <= 20 ? decimals : 2;
+        const normalized = Object.is(num, -0) ? 0 : num;
+        return getUsdFormatter(safeDecimals).format(normalized);
+    }
+
+    function formatPct(val, decimals = 2, showPlus = false) {
+        if (val === null || val === undefined || val === '') return '--';
+        const num = Number(val);
+        if (!Number.isFinite(num)) return '--';
+        const safeDecimals = Number.isInteger(decimals) && decimals >= 0 && decimals <= 20 ? decimals : 2;
+        const normalized = Math.abs(num) < 1e-12 ? 0 : num;
+        const prefix = showPlus && normalized > 0 ? '+' : '';
+        return `${prefix}${normalized.toFixed(safeDecimals)}%`;
+    }
+
+    function debounce(fn, waitMs = 150) {
+        let timerId = null;
+        return function debounced(...args) {
+            if (timerId !== null) {
+                clearTimeout(timerId);
+            }
+            timerId = setTimeout(() => {
+                timerId = null;
+                fn.apply(this, args);
+            }, waitMs);
+        };
+    }
+
+    function createIconsIn(rootEl) {
+        if (!rootEl || typeof rootEl.querySelectorAll !== 'function') return;
+        if (global.lucide && typeof global.lucide.createIcons === 'function') {
+            global.lucide.createIcons({ nodes: [rootEl], attrs: { 'stroke-width': 1.6 } });
+        }
+    }
+
+    function escapeHtml(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function htmlToFragment(html) {
+        const tpl = document.createElement('template');
+        tpl.innerHTML = html;
+        const frag = document.createDocumentFragment();
+        frag.appendChild(tpl.content);
+        return frag;
+    }
+
+    function isDesktopViewport() {
+        return typeof global.matchMedia === 'function'
+            ? global.matchMedia('(min-width: 768px)').matches
+            : Number(global.innerWidth || 0) >= 768;
+    }
+
+    function watchDesktopViewport(onChange) {
+        if (typeof global.matchMedia !== 'function' || typeof onChange !== 'function') return;
+        const desktopMq = global.matchMedia('(min-width: 768px)');
+        const handler = debounce(() => onChange(desktopMq.matches), 100);
+        if (typeof desktopMq.addEventListener === 'function') {
+            desktopMq.addEventListener('change', handler);
+        } else if (typeof desktopMq.addListener === 'function') {
+            desktopMq.addListener(handler);
+        }
+    }
+
+    function setupTablistKeyboard(tablistEl, onSelect) {
+        if (!tablistEl || typeof tablistEl.querySelectorAll !== 'function') return;
+        const tabs = Array.from(tablistEl.querySelectorAll('[role="tab"]'));
+        if (!tabs.length) return;
+
+        function syncTabindex() {
+            tabs.forEach((tab) => {
+                const selected = tab.getAttribute('aria-selected') === 'true';
+                tab.setAttribute('tabindex', selected ? '0' : '-1');
+            });
+        }
+
+        syncTabindex();
+        tablistEl.addEventListener('keydown', (event) => {
+            const currentIdx = tabs.indexOf(event.target);
+            if (currentIdx === -1) return;
+            let nextIdx = null;
+            if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+                nextIdx = (currentIdx + 1) % tabs.length;
+            } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+                nextIdx = (currentIdx - 1 + tabs.length) % tabs.length;
+            } else if (event.key === 'Home') {
+                nextIdx = 0;
+            } else if (event.key === 'End') {
+                nextIdx = tabs.length - 1;
+            }
+            if (nextIdx === null) return;
+            event.preventDefault();
+            const targetTab = tabs[nextIdx];
+            if (typeof onSelect === 'function') {
+                onSelect(targetTab);
+            } else {
+                targetTab.click();
+            }
+            syncTabindex();
+            targetTab.focus();
+        });
+
+        return syncTabindex;
+    }
+
+    function showConfirmDialog(options = {}) {
+        const titleText = String(options.title || '确认操作');
+        const messageText = String(options.message || '确定要执行此操作吗？');
+        const confirmText = String(options.confirmText || '确认');
+        const cancelText = String(options.cancelText || '取消');
+        const danger = Boolean(options.danger);
+
+        if (typeof document.createElement !== 'function' || !document.body) {
+            return Promise.resolve(typeof global.confirm === 'function' ? global.confirm(messageText) : false);
+        }
+
+        const testDialog = document.createElement('dialog');
+        if (typeof testDialog.showModal !== 'function') {
+            return Promise.resolve(typeof global.confirm === 'function' ? global.confirm(messageText) : false);
+        }
+
+        const prevActive = document.activeElement;
+        const dialog = testDialog;
+        dialog.className = 'cyber-panel app-modal rounded-xl p-6 w-96 max-w-[calc(100vw-2rem)] m-auto';
+        dialog.setAttribute('aria-modal', 'true');
+        dialog.setAttribute('aria-labelledby', 'confirm-dialog-title');
+
+        const titleEl = document.createElement('h2');
+        titleEl.id = 'confirm-dialog-title';
+        titleEl.className = 'text-base font-bold mb-2';
+        titleEl.textContent = titleText;
+
+        const msgEl = document.createElement('p');
+        msgEl.className = 'text-sm muted-copy mb-5';
+        msgEl.textContent = messageText;
+
+        const actions = document.createElement('div');
+        actions.className = 'flex gap-3 justify-end';
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'trade-page-btn rounded-lg px-4 py-2 text-xs';
+        cancelBtn.textContent = cancelText;
+
+        const okBtn = document.createElement('button');
+        okBtn.type = 'button';
+        okBtn.className = danger
+            ? 'rounded-lg px-4 py-2 text-xs font-bold bg-red-600 text-white hover:bg-red-500 transition-colors'
+            : 'rounded-lg px-4 py-2 text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-500 transition-colors';
+        okBtn.textContent = confirmText;
+
+        actions.appendChild(cancelBtn);
+        actions.appendChild(okBtn);
+        dialog.appendChild(titleEl);
+        dialog.appendChild(msgEl);
+        dialog.appendChild(actions);
+        document.body.appendChild(dialog);
+
+        return new Promise((resolve) => {
+            let settled = false;
+            const finish = (accepted) => {
+                if (settled) return;
+                settled = true;
+                if (dialog.open) dialog.close();
+                dialog.remove();
+                if (prevActive && typeof prevActive.focus === 'function' && prevActive.isConnected) {
+                    prevActive.focus();
+                }
+                resolve(accepted);
+            };
+            cancelBtn.addEventListener('click', () => finish(false));
+            okBtn.addEventListener('click', () => finish(true));
+            dialog.addEventListener('cancel', (e) => {
+                e.preventDefault();
+                finish(false);
+            });
+            dialog.addEventListener('click', (e) => {
+                if (e.target === dialog) finish(false);
+            });
+            dialog.showModal();
+            cancelBtn.focus();
+        });
+    }
+
+    function showTokenDialog() {
+        if (typeof document.createElement !== 'function' || !document.body) {
+            const entered = typeof global.prompt === 'function' ? global.prompt('请输入管理员 Token') : '';
+            return Promise.resolve(entered ? entered.trim() : '');
+        }
+        const testDialog = document.createElement('dialog');
+        if (typeof testDialog.showModal !== 'function') {
+            const entered = typeof global.prompt === 'function' ? global.prompt('请输入管理员 Token') : '';
+            return Promise.resolve(entered ? entered.trim() : '');
+        }
+
+        const prevActive = document.activeElement;
+        const dialog = testDialog;
+        dialog.className = 'cyber-panel app-modal rounded-xl p-6 w-96 max-w-[calc(100vw-2rem)] m-auto';
+        dialog.setAttribute('aria-modal', 'true');
+        dialog.setAttribute('aria-labelledby', 'admin-token-dialog-title');
+
+        const form = document.createElement('form');
+        form.method = 'dialog';
+
+        const titleEl = document.createElement('h2');
+        titleEl.id = 'admin-token-dialog-title';
+        titleEl.className = 'text-base font-bold mb-2';
+        titleEl.textContent = '管理员认证';
+
+        const descEl = document.createElement('p');
+        descEl.className = 'text-xs muted-copy mb-4';
+        descEl.textContent = '此写操作需要输入管理员 Token，仅缓存在当前标签页会话中。';
+
+        const labelEl = document.createElement('label');
+        labelEl.htmlFor = 'admin-token-modal-input';
+        labelEl.className = 'sr-only';
+        labelEl.textContent = '管理员 Token';
+
+        const inputEl = document.createElement('input');
+        inputEl.id = 'admin-token-modal-input';
+        inputEl.type = 'password';
+        inputEl.autocomplete = 'current-password';
+        inputEl.placeholder = '请输入管理员 Token';
+        inputEl.className = 'w-full mb-4 px-3 py-2.5 rounded-lg border-2 font-mono text-sm app-input';
+
+        const actions = document.createElement('div');
+        actions.className = 'flex gap-3 justify-end';
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'trade-page-btn rounded-lg px-4 py-2 text-xs';
+        cancelBtn.textContent = '取消';
+
+        const submitBtn = document.createElement('button');
+        submitBtn.type = 'submit';
+        submitBtn.className = 'rounded-lg px-4 py-2 text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-500 transition-colors';
+        submitBtn.textContent = '确认';
+
+        actions.appendChild(cancelBtn);
+        actions.appendChild(submitBtn);
+        form.appendChild(titleEl);
+        form.appendChild(descEl);
+        form.appendChild(labelEl);
+        form.appendChild(inputEl);
+        form.appendChild(actions);
+        dialog.appendChild(form);
+        document.body.appendChild(dialog);
+
+        return new Promise((resolve) => {
+            let settled = false;
+            const finish = (val) => {
+                if (settled) return;
+                settled = true;
+                if (dialog.open) dialog.close();
+                dialog.remove();
+                if (prevActive && typeof prevActive.focus === 'function' && prevActive.isConnected) {
+                    prevActive.focus();
+                }
+                resolve(val ? String(val).trim() : '');
+            };
+            cancelBtn.addEventListener('click', () => finish(''));
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                finish(inputEl.value);
+            });
+            dialog.addEventListener('cancel', (e) => {
+                e.preventDefault();
+                finish('');
+            });
+            dialog.addEventListener('click', (e) => {
+                if (e.target === dialog) finish('');
+            });
+            dialog.showModal();
+            inputEl.focus();
+        });
+    }
+
+    let adminTokenPromptPromise = null;
+
+    async function fetchJson(url, options = {}) {
+        const response = await fetch(url, options);
+        if (!response.ok) {
+            let detail = '';
+            const payload = await response.json().catch(() => null);
+            if (payload && typeof payload === 'object') {
+                if (typeof payload.detail === 'string') {
+                    detail = payload.detail;
+                } else if (Array.isArray(payload.detail)) {
+                    detail = payload.detail
+                        .map((item) => (item && typeof item === 'object' ? (item.msg || JSON.stringify(item)) : String(item)))
+                        .join('; ');
+                } else if (typeof payload.message === 'string') {
+                    detail = payload.message;
+                }
+            }
+            const error = new Error(detail ? `HTTP ${response.status}: ${detail}` : `HTTP ${response.status}`);
+            error.status = response.status;
+            throw error;
+        }
+        return response.json();
+    }
+
+    async function requestAdminToken(failedToken) {
+        if (adminTokenPromptPromise) {
+            return adminTokenPromptPromise;
+        }
+        adminTokenPromptPromise = Promise.resolve()
+            .then(async () => {
+                const stored = sessionStorage.getItem('dashboardAdminToken') || '';
+                if (stored && stored !== failedToken) {
+                    return stored;
+                }
+                const nextToken = await showTokenDialog();
+                if (nextToken) {
+                    sessionStorage.setItem('dashboardAdminToken', nextToken);
+                } else {
+                    sessionStorage.removeItem('dashboardAdminToken');
+                }
+                return nextToken;
+            })
+            .finally(() => {
+                adminTokenPromptPromise = null;
+            });
+        return adminTokenPromptPromise;
+    }
+
+    async function adminFetch(url, options = {}) {
+        const send = (value) => fetch(url, {
+            credentials: 'same-origin',
+            ...options,
+            headers: { ...(options.headers || {}), ...(value ? { 'X-Admin-Token': value } : {}) }
+        });
+
+        const token = sessionStorage.getItem('dashboardAdminToken') || '';
+        let response = await send(token);
+        if (response.status === 401) {
+            const nextToken = await requestAdminToken(token);
+            if (!nextToken) {
+                sessionStorage.removeItem('dashboardAdminToken');
+                return response;
+            }
+            response = await send(nextToken);
+            if (response.status === 401) {
+                if ((sessionStorage.getItem('dashboardAdminToken') || '') === nextToken) {
+                    sessionStorage.removeItem('dashboardAdminToken');
+                }
+            }
+        }
+        return response;
+    }
+
+    function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        if (!container) {
+            console.warn(`[${type}] ${message}`);
+            return;
+        }
+
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        if (type === 'error' || type === 'warn') {
+            toast.setAttribute('role', 'alert');
+            toast.setAttribute('aria-live', 'assertive');
+        } else {
+            toast.setAttribute('role', 'status');
+            toast.setAttribute('aria-live', 'polite');
+        }
+
+        let iconName = 'info';
+        let iconColor = 'text-cyan-500';
+        if (type === 'success') {
+            iconName = 'check-circle';
+            iconColor = 'text-emerald-500';
+        } else if (type === 'error') {
+            iconName = 'x-circle';
+            iconColor = 'text-rose-500';
+        } else if (type === 'warn') {
+            iconName = 'alert-triangle';
+            iconColor = 'text-amber-500';
+        }
+
+        const iconEl = document.createElement('i');
+        iconEl.setAttribute('data-lucide', iconName);
+        iconEl.setAttribute('aria-hidden', 'true');
+        iconEl.className = `w-5 h-5 ${iconColor}`;
+
+        const textSpan = document.createElement('span');
+        textSpan.textContent = String(message ?? '');
+
+        toast.appendChild(iconEl);
+        toast.appendChild(textSpan);
+        container.appendChild(toast);
+
+        createIconsIn(toast);
+
+        setTimeout(() => {
+            toast.style.animation = 'toastFadeOut 0.3s forwards';
+            setTimeout(() => toast.remove(), 300);
+        }, 4000);
+    }
+
+    function updateLastUpdated() {
+        const el = document.getElementById('last-updated');
+        if (!el) return;
+        const ts = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' });
+        el.textContent = ts;
+        if (typeof el.getAnimations === 'function') {
+            el.getAnimations().forEach((anim) => anim.cancel());
+        }
+        el.classList.remove('update-flash');
+        void el.offsetWidth;
+        el.classList.add('update-flash');
+    }
+
+    function initThemeToggle(options = {}) {
+        const buttonId = options.buttonId || 'btn-theme-toggle';
+        const storageKey = options.storageKey || 'theme';
+        const onChange = typeof options.onChange === 'function' ? options.onChange : null;
+        const btnThemeToggle = document.getElementById(buttonId);
+
+        function readStoredTheme() {
+            try {
+                const v = localStorage.getItem(storageKey);
+                return v === 'dark' || v === 'light' ? v : null;
+            } catch (_err) {
+                return null;
+            }
+        }
+
+        function getSystemPrefersDark() {
+            return typeof global.matchMedia === 'function'
+                && global.matchMedia('(prefers-color-scheme: dark)').matches;
+        }
+
+        function resolveTheme() {
+            const stored = readStoredTheme();
+            if (stored === 'dark') return { dark: true, metaValue: 'dark' };
+            if (stored === 'light') return { dark: false, metaValue: 'light' };
+            return { dark: getSystemPrefersDark(), metaValue: 'light dark' };
+        }
+
+        let currentState = resolveTheme();
+        let isDarkMode = currentState.dark;
+
+        function applyTheme(dark, metaValue = null, isInit = false) {
+            const nextDark = Boolean(dark);
+            isDarkMode = nextDark;
+            const resolvedMeta = metaValue || (nextDark ? 'dark' : 'light');
+            const metaColorScheme = document.querySelector('meta[name="color-scheme"]');
+            if (metaColorScheme) {
+                metaColorScheme.setAttribute('content', resolvedMeta);
+            }
+            document.documentElement.classList.toggle('dark-mode', nextDark);
+            document.body.classList.toggle('dark-mode', nextDark);
+            if (document.documentElement.classList.contains('light-mode') || resolvedMeta === 'light') {
+                document.documentElement.classList.toggle('light-mode', !nextDark && resolvedMeta === 'light');
+            }
+            if (btnThemeToggle) {
+                btnThemeToggle.innerHTML = nextDark
+                    ? '<i data-lucide="sun" class="w-4 h-4" aria-hidden="true"></i>'
+                    : '<i data-lucide="moon" class="w-4 h-4" aria-hidden="true"></i>';
+                btnThemeToggle.setAttribute('aria-pressed', String(nextDark));
+                btnThemeToggle.setAttribute('title', nextDark ? '切换至浅色主题' : '切换至深色主题');
+                createIconsIn(btnThemeToggle);
+            }
+            if (onChange) {
+                onChange(nextDark, { isInit });
+            }
+        }
+
+        if (btnThemeToggle) {
+            btnThemeToggle.addEventListener('click', () => {
+                const nextDark = !isDarkMode;
+                const sysDark = getSystemPrefersDark();
+                let nextMeta = 'light dark';
+                try {
+                    if (nextDark === sysDark) {
+                        localStorage.removeItem(storageKey);
+                    } else {
+                        nextMeta = nextDark ? 'dark' : 'light';
+                        localStorage.setItem(storageKey, nextMeta);
+                    }
+                } catch (_err) {
+                    nextMeta = nextDark ? 'dark' : 'light';
+                }
+                applyTheme(nextDark, nextMeta, false);
+            });
+        }
+
+        if (typeof global.matchMedia === 'function') {
+            const darkMq = global.matchMedia('(prefers-color-scheme: dark)');
+            const onSystemChange = () => {
+                if (readStoredTheme() === null) {
+                    const next = resolveTheme();
+                    applyTheme(next.dark, next.metaValue, false);
+                }
+            };
+            if (typeof darkMq.addEventListener === 'function') {
+                darkMq.addEventListener('change', onSystemChange);
+            } else if (typeof darkMq.addListener === 'function') {
+                darkMq.addListener(onSystemChange);
+            }
+        }
+
+        if (typeof global.addEventListener === 'function') {
+            global.addEventListener('storage', (event) => {
+                if (event.key === storageKey) {
+                    const next = resolveTheme();
+                    applyTheme(next.dark, next.metaValue, false);
+                }
+            });
+        }
+
+        applyTheme(currentState.dark, currentState.metaValue, true);
+        return {
+            applyTheme: (dark) => applyTheme(dark, dark ? 'dark' : 'light', false),
+            isDarkMode: () => isDarkMode,
+        };
+    }
+
+    global.formatUsd = formatUsd;
+    global.formatPct = formatPct;
+    global.debounce = debounce;
+    global.createIconsIn = createIconsIn;
+    global.escapeHtml = escapeHtml;
+    global.htmlToFragment = htmlToFragment;
+    global.isDesktopViewport = isDesktopViewport;
+    global.watchDesktopViewport = watchDesktopViewport;
+    global.setupTablistKeyboard = setupTablistKeyboard;
+    global.showConfirmDialog = showConfirmDialog;
+    global.fetchJson = fetchJson;
+    global.adminFetch = adminFetch;
+    global.showToast = showToast;
+    global.updateLastUpdated = updateLastUpdated;
+    global.initThemeToggle = initThemeToggle;
+})(window);

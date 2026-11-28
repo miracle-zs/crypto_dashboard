@@ -15,14 +15,14 @@
                     <i data-lucide="terminal" class="w-5 h-5 text-cyan-400" aria-hidden="true"></i>
                     <span class="text-white font-bold">System Logs</span>
                 </div>
-                <div class="text-[11px] text-gray-500">
-                    <span id="log-count" class="text-l3 text-white">0</span> lines
+                <div class="text-xs text-gray-500">
+                    <span id="log-count" class="text-l3 text-white font-mono">0</span> lines
                 </div>
             </div>
-            <div class="flex flex-wrap items-center gap-2 md:gap-4">
+            <div class="flex flex-wrap items-center gap-2 md:gap-3">
                 <!-- 筛选 -->
                 <label for="levelFilter" class="sr-only">Filter by Log Level</label>
-                <select id="levelFilter" aria-label="Filter by Log Level" class="bg-gray-900 border border-gray-700 rounded px-3 py-1 text-sm text-gray-300">
+                <select id="levelFilter" aria-label="Filter by Log Level" class="app-input border-2 rounded-lg px-3 py-1.5 text-sm">
                     <option value="all">All Levels</option>
                     <option value="ERROR">ERROR</option>
                     <option value="WARN">WARNING</option>
@@ -33,18 +33,27 @@
                 <!-- 搜索 -->
                 <label for="searchInput" class="sr-only">Search Logs</label>
                 <input type="text" id="searchInput" placeholder="Search..." aria-label="Search Logs"
-                    class="bg-gray-900 border border-gray-700 rounded px-3 py-1 text-sm text-gray-300 w-32 md:w-40">
+                    class="app-input border-2 rounded-lg px-3 py-1.5 text-sm w-36 md:w-44">
+
+                <button id="btn-clear-logs-filter" type="button" class="hidden trade-page-btn rounded-lg px-2.5 py-1.5 text-xs">
+                    清除
+                </button>
 
                 <!-- 自动刷新 -->
-                <label class="flex items-center gap-1 md:gap-2 text-xs md:text-sm text-gray-400 cursor-pointer">
-                    <input type="checkbox" id="autoRefresh" class="accent-cyan-500" checked>
+                <label class="touch-check-label flex items-center gap-1.5 text-xs md:text-sm text-gray-400 cursor-pointer">
+                    <input type="checkbox" id="autoRefresh" checked>
                     <span class="hidden sm:inline">Auto Refresh</span>
                     <span class="sm:hidden">Auto</span>
                     <span id="refreshIndicator" class="w-2 h-2 bg-green-500 rounded-full" aria-hidden="true"></span>
                 </label>
 
+                <label class="touch-check-label flex items-center gap-1.5 text-xs md:text-sm text-gray-400 cursor-pointer">
+                    <input type="checkbox" id="autoScrollLogs">
+                    <span>Follow</span>
+                </label>
+
                 <!-- 手动刷新 -->
-                <button id="btn-fetch-logs" type="button" aria-label="Fetch Logs" class="px-3 py-1 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded text-sm transition-colors">
+                <button id="btn-fetch-logs" type="button" aria-label="Fetch Logs" class="trade-page-btn px-3 py-1.5 rounded-lg text-sm">
                     <i data-lucide="refresh-cw" class="w-4 h-4 inline" aria-hidden="true"></i>
                 </button>
             </div>
