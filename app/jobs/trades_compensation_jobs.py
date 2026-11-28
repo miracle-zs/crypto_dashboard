@@ -179,6 +179,16 @@ def sync_trades_compensation_job(
             symbol_since_map[symbol] = max(0, requested_since)
 
         since = min(symbol_since_map.values()) if symbol_since_map else fallback_since
+        order_cursors = (
+            scheduler.sync_repo.get_sync_cursors("orders", filtered_symbols)
+            if hasattr(scheduler.sync_repo, "get_sync_cursors")
+            else {}
+        )
+        trade_cursors = (
+            scheduler.sync_repo.get_sync_cursors("trades", filtered_symbols)
+            if hasattr(scheduler.sync_repo, "get_sync_cursors")
+            else {}
+        )
         result = scheduler.processor.analyze_orders(
             since=since,
             until=until,
@@ -186,22 +196,38 @@ def sync_trades_compensation_job(
             use_time_filter=scheduler.use_time_filter,
             symbol_since_map=symbol_since_map,
             return_symbol_status=True,
+            order_cursors=order_cursors,
+            trade_cursors=trade_cursors,
+            cursor_overlap_minutes=scheduler.symbol_sync_overlap_minutes,
+            return_cursor_updates=True,
         )
-        if not isinstance(result, (tuple, list)) or len(result) != 3:
+        if not isinstance(result, (tuple, list)) or len(result) not in (3, 4):
             raise RuntimeError(f"analyze_orders返回结构异常: type={type(result)}, value={result}")
-        df, success_symbols, failure_symbols = result
+        if len(result) == 4:
+            df, success_symbols, failure_symbols, cursor_updates = result
+        else:
+            df, success_symbols, failure_symbols = result
+            cursor_updates = None
 
-        save_elapsed, trades_saved = scheduler._persist_closed_trades_and_watermarks(
-            df=df,
-            force_full=False,
-            success_symbols=success_symbols,
-            failure_symbols=failure_symbols,
-            until=until,
-        )
+        persist_kwargs = {
+            "df": df,
+            "force_full": False,
+            "success_symbols": success_symbols,
+            "failure_symbols": failure_symbols,
+            "until": until,
+        }
+        if cursor_updates:
+            persist_kwargs["cursor_updates"] = cursor_updates
+        save_elapsed, trades_saved = scheduler._persist_closed_trades_and_watermarks(**persist_kwargs)
         elapsed = time.perf_counter() - started_at
         failed_count = len(failure_symbols)
         run_status = "success" if not failed_count else "partial" if success_symbols else "error"
         error_message = None if not failed_count else f"{run_status}: failed={failed_count}"
+        if trades_saved > 0 and hasattr(scheduler.sync_repo, "update_sync_status"):
+            scheduler.sync_repo.update_sync_status(
+                status="idle" if run_status == "success" else run_status,
+                error_message=error_message,
+            )
         scheduler.sync_repo.log_sync_run(
             run_type="trades_compensation",
             mode="triggered",

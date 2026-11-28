@@ -97,8 +97,6 @@ class TradeDataScheduler:
             per_minute=self.background_weight_budget_per_60s,
         )
         self.runtime_controller = JobRuntimeController(lock_wait_seconds=self.api_job_lock_wait_seconds)
-        self._compensation_lock = threading.Lock()
-        self._pending_compensation_since_ms: dict[str, int] = {}
         self.job_context = JobContext(
             scheduler=self.scheduler,
             config=self.config,
@@ -113,6 +111,9 @@ class TradeDataScheduler:
             fetch_and_analyze_closed_trades=fetch_and_analyze_closed_trades,
             persist_closed_trades_and_watermarks=persist_closed_trades_and_watermarks,
         )
+        # 与 JobContext 共享同一补偿锁和待补偿队列，避免调用入口不同导致状态分裂
+        self._compensation_lock = self.job_context._compensation_lock
+        self._pending_compensation_since_ms = self.job_context._pending_compensation_since_ms
 
     def _apply_scheduler_config(self, config):
         apply_scheduler_config_fields(self, config)

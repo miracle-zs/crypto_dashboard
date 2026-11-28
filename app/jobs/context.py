@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+import threading
 from typing import Any, Callable
 
 from app.core.job_runtime import JobCategory, JobRuntimeController
@@ -33,6 +34,7 @@ class JobContext:
     persist_closed_trades_and_watermarks: Callable[..., tuple[float, int]]
     _last_transfer_sync_ts: float = 0.0
     _last_synced_wallet_balance: float | None = None
+    _compensation_lock: threading.Lock = field(default_factory=threading.Lock)
     _pending_compensation_since_ms: dict[str, int] = field(default_factory=dict)
 
     def __getattr__(self, name: str):

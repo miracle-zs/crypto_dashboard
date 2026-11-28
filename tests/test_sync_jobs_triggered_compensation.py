@@ -100,3 +100,106 @@ def test_run_sync_open_positions_preserves_snapshot_when_fetch_fails():
 
     assert scheduler.sync_repo.saved_rows is None
     assert scheduler.requested_symbols == []
+
+
+def test_run_sync_open_positions_does_not_retrigger_for_unchanged_incomplete_position():
+    previous_rows = [
+        {"symbol": "BTC", "side": "LONG", "order_id": -101, "entry_time": None},
+    ]
+    current_rows = [
+        {"symbol": "BTC", "side": "LONG", "order_id": 0, "entry_time": None, "is_incomplete": True},
+    ]
+    scheduler = _FakeScheduler(previous_rows, current_rows)
+
+    run_sync_open_positions(scheduler)
+    assert scheduler.requested_symbols == []
+
+    # Once the incomplete position actually closes, compensation must trigger.
+    scheduler2 = _FakeScheduler(previous_rows, [])
+    run_sync_open_positions(scheduler2)
+    assert len(scheduler2.requested_symbols) == 1
+    assert scheduler2.requested_symbols[0][0] == ["BTC"]
+
+
+def test_job_context_shares_compensation_lock_and_queue_with_scheduler():
+    from app.scheduler import TradeDataScheduler
+
+    scheduler = TradeDataScheduler()
+    assert scheduler.job_context._compensation_lock is scheduler._compensation_lock
+    assert scheduler.job_context._pending_compensation_since_ms is scheduler._pending_compensation_since_ms
+
+
+def test_compensation_job_passes_cursors_and_updates_sync_status():
+    from app.jobs.trades_compensation_jobs import sync_trades_compensation_job
+
+    captured = {}
+
+    class _Processor:
+        def get_all_symbols(self):
+            return ["BTCUSDT"]
+
+        def analyze_orders(self, **kwargs):
+            captured["analyze_kwargs"] = kwargs
+            return (
+                [{"Symbol": "BTC"}],
+                ["BTCUSDT"],
+                {},
+                {"BTCUSDT": {"orders": {"last_id": 10, "last_time_ms": 2000}}},
+            )
+
+    class _SyncRepo:
+        def __init__(self):
+            self.status_updates = []
+            self.run_logs = []
+
+        def get_symbol_sync_watermarks(self, symbols):
+            return {"BTCUSDT": 1000}
+
+        def get_sync_cursors(self, stream, symbols):
+            return {"BTCUSDT": {"last_id": 5 if stream == "orders" else 6, "last_time_ms": 1000}}
+
+        def update_sync_status(self, **kwargs):
+            self.status_updates.append(kwargs)
+
+        def log_sync_run(self, **kwargs):
+            self.run_logs.append(kwargs)
+
+    class _Scheduler:
+        def __init__(self):
+            self.processor = _Processor()
+            self.sync_repo = _SyncRepo()
+            self.symbol_sync_overlap_minutes = 15
+            self.trades_compensation_lookback_minutes = 30
+            self.use_time_filter = True
+
+        def _is_api_cooldown_active(self, source):
+            return False
+
+        def _try_enter_api_job_slot(self, source, category=None):
+            return True
+
+        def _release_api_job_slot(self):
+            return None
+
+        def _format_window_with_ms(self, start_ms, end_ms):
+            return f"{start_ms}-{end_ms}"
+
+        def _persist_closed_trades_and_watermarks(self, **kwargs):
+            captured["persist_kwargs"] = kwargs
+            return 0.01, 1
+
+    scheduler = _Scheduler()
+    ok = sync_trades_compensation_job(
+        scheduler,
+        symbols=["BTCUSDT"],
+        reason="triggered",
+        symbol_since_ms={"BTCUSDT": 900},
+    )
+
+    assert ok is True
+    assert captured["analyze_kwargs"]["return_cursor_updates"] is True
+    assert captured["analyze_kwargs"]["order_cursors"] == {"BTCUSDT": {"last_id": 5, "last_time_ms": 1000}}
+    assert captured["analyze_kwargs"]["trade_cursors"] == {"BTCUSDT": {"last_id": 6, "last_time_ms": 1000}}
+    assert captured["persist_kwargs"]["cursor_updates"]["BTCUSDT"]["orders"]["last_id"] == 10
+    assert len(scheduler.sync_repo.status_updates) == 1
+    assert scheduler.sync_repo.status_updates[0]["status"] == "idle"

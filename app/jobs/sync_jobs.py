@@ -169,32 +169,45 @@ def run_sync_open_positions(
 
 
         if getattr(scheduler, "enable_triggered_trades_compensation", False):
-            previous_keys = {
-                (str(row.get("symbol") or "").upper(), int(row.get("order_id")))
-                for row in previous_open_rows
-                if row.get("symbol") and row.get("order_id") is not None
-            }
+            def _open_tracking_key(row: dict):
+                symbol = str(row.get("symbol") or "").upper()
+                if not symbol:
+                    return None
+                raw_order_id = row.get("order_id")
+                try:
+                    order_id = int(raw_order_id) if raw_order_id is not None else 0
+                except (TypeError, ValueError):
+                    order_id = 0
+                if order_id > 0:
+                    return ("ORDER", symbol, order_id)
+                side = str(row.get("side") or "").upper()
+                return ("INCOMPLETE", symbol, side)
+
+            previous_keys = set()
             previous_entry_time_by_key = {}
             for row in previous_open_rows:
-                if not row.get("symbol") or row.get("order_id") is None:
+                key = _open_tracking_key(row)
+                if key is None:
                     continue
-                key = (str(row.get("symbol") or "").upper(), int(row.get("order_id")))
+                previous_keys.add(key)
                 entry_time_text = str(row.get("entry_time") or "")
                 try:
                     entry_dt = datetime.strptime(entry_time_text, "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC8)
-                    previous_entry_time_by_key[key] = int(entry_dt.timestamp() * 1000)
+                    entry_ms = int(entry_dt.timestamp() * 1000)
+                    prev_ms = previous_entry_time_by_key.get(key)
+                    previous_entry_time_by_key[key] = entry_ms if prev_ms is None else min(prev_ms, entry_ms)
                 except Exception:
                     continue
             current_keys = {
-                (str(row.get("symbol") or "").upper(), int(row.get("order_id")))
+                key
                 for row in (open_positions or [])
-                if row.get("symbol") and row.get("order_id") is not None
+                if (key := _open_tracking_key(row)) is not None
             }
             closed_keys = previous_keys - current_keys
-            closed_symbols = sorted({symbol for symbol, _order_id in closed_keys})
+            closed_symbols = sorted({key[1] for key in closed_keys})
             closed_symbol_since_ms = {}
-            for symbol, order_id in closed_keys:
-                key = (symbol, order_id)
+            for key in closed_keys:
+                symbol = key[1]
                 since_ms = previous_entry_time_by_key.get(key)
                 if since_ms is None:
                     continue
