@@ -173,7 +173,7 @@
         const retryBtn = document.createElement('button');
         retryBtn.type = 'button';
         retryBtn.className = 'btn-retry px-2 py-1 rounded font-mono text-xs';
-        retryBtn.textContent = 'Retry';
+        retryBtn.textContent = '重试';
         retryBtn.addEventListener('click', () => fetchLogs({ manual: true }));
 
         banner.appendChild(msgSpan);
@@ -192,7 +192,7 @@
         const retryBtn = document.createElement('button');
         retryBtn.type = 'button';
         retryBtn.className = 'btn-retry px-3 py-1 rounded font-mono text-xs';
-        retryBtn.textContent = 'Retry';
+        retryBtn.textContent = '重试';
         retryBtn.addEventListener('click', () => fetchLogs({ manual: true }));
 
         wrapper.appendChild(msgEl);
@@ -244,9 +244,9 @@
                 autoRefreshPaused = true;
             }
 
-            const baseMsg = `Failed to load logs${error && error.message ? ` (${error.message})` : ''}`;
+            const baseMsg = `日志加载失败${error && error.message ? `（${error.message}）` : ''}`;
             const errMessage = autoRefreshPaused
-                ? `${baseMsg} — Auto-refresh paused after ${MAX_POLL_FAILURES} consecutive errors.`
+                ? `${baseMsg} — 连续 ${MAX_POLL_FAILURES} 次失败，已暂停自动刷新`
                 : baseMsg;
 
             const container = document.getElementById('logContainer');
@@ -302,7 +302,7 @@
         }
 
         if (filteredEntries.length === 0) {
-            container.innerHTML = '<div class="text-gray-500 text-center py-8">No logs found</div>';
+            container.innerHTML = '<div class="text-gray-500 text-center py-8">暂无匹配的日志</div>';
             return;
         }
 

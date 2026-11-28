@@ -73,9 +73,8 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
     const btnToggleMarkers = document.getElementById('btn-toggle-markers');
     const equityDailyTargetInput = document.getElementById('equity-daily-target');
     const mainContentEl = document.getElementById('main-content');
-    const monitorConfig = global.MONITOR_CONFIG || {};
-    const noonLossCheckTimeLabel = mainContentEl?.dataset?.noonLossCheckTime || monitorConfig.noonLossCheckTimeLabel || '11:50';
-    const noonReviewTimeLabel = mainContentEl?.dataset?.noonReviewTime || monitorConfig.noonReviewTimeLabel || '23:02';
+    const noonLossCheckTimeLabel = mainContentEl?.dataset?.noonLossCheckTime || '11:50';
+    const noonReviewTimeLabel = mainContentEl?.dataset?.noonReviewTime || '23:02';
 
     function getDailyTargetValue() {
         const value = Number(equityDailyTargetInput?.value);
@@ -116,7 +115,6 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         noonLossCheckTimeLabel,
         noonReviewTimeLabel,
     });
-    global.toggleLongTerm = positionsPanel.toggleLongTerm;
 
     const reviewAndWatch = createReviewAndWatch({
         escapeHtml,
@@ -217,6 +215,7 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
             bar.style.width = '0%';
             bar.style.background = '';
             bar.style.boxShadow = '';
+            bar.setAttribute('aria-valuenow', '0');
         }
 
         for (const id of [
@@ -231,6 +230,11 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         if (healthRing) {
             healthRing.style.strokeDashoffset = 2 * Math.PI * 56;
             healthRing.style.stroke = '#64748b';
+        }
+        const healthBandEl = document.getElementById('health-band-badge');
+        if (healthBandEl) {
+            healthBandEl.textContent = '--';
+            healthBandEl.className = 'risk-pill risk-safe';
         }
 
         charts.updateVolatilityMeta([]);
@@ -293,6 +297,7 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         if (bar) {
             const barPct = Math.min(Math.max(ddRatio * 100, 0), 100);
             bar.style.width = `${barPct}%`;
+            bar.setAttribute('aria-valuenow', String(Math.round(barPct)));
             let barGradient = 'linear-gradient(90deg, #10b981, #059669)';
             let barGlow = '0 0 8px rgba(16, 185, 129, 0.4)';
             if (ddRatio >= 1) {
@@ -333,11 +338,28 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
 
         document.getElementById('disp-score').textContent = score.toFixed(0);
         const healthRing = document.getElementById('health-ring');
+        const healthBandEl = document.getElementById('health-band-badge');
         const circumference = 2 * Math.PI * 56;
         healthRing.style.strokeDashoffset = circumference - (score / 100) * circumference;
-        if (score > 80) healthRing.style.stroke = '#10b981';
-        else if (score > 50) healthRing.style.stroke = '#f59e0b';
-        else healthRing.style.stroke = '#ef4444';
+        if (score > 80) {
+            healthRing.style.stroke = '#10b981';
+            if (healthBandEl) {
+                healthBandEl.textContent = '健康';
+                healthBandEl.className = 'risk-pill risk-safe';
+            }
+        } else if (score > 50) {
+            healthRing.style.stroke = '#f59e0b';
+            if (healthBandEl) {
+                healthBandEl.textContent = '注意';
+                healthBandEl.className = 'risk-pill risk-caution';
+            }
+        } else {
+            healthRing.style.stroke = '#ef4444';
+            if (healthBandEl) {
+                healthBandEl.textContent = '警戒';
+                healthBandEl.className = 'risk-pill risk-danger';
+            }
+        }
     }
 
     function analyzeAndDisplay() {

@@ -50,6 +50,7 @@ async def read_metrics(request: Request):
         "metrics.html",
         {
             "noon_loss_check_time_label": _time_label("NOON_LOSS_CHECK_HOUR", "NOON_LOSS_CHECK_MINUTE", 11, 50),
+            "noon_review_time_label": _time_label("NOON_REVIEW_HOUR", "NOON_REVIEW_MINUTE", 23, 2),
             **page_asset_context("/static/js/metrics.js"),
         },
     )

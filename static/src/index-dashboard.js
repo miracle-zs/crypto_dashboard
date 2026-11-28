@@ -431,7 +431,11 @@
         const winRateEl = document.getElementById('metric-winrate');
         const winRateBar = document.getElementById('bar-winrate');
         if (winRateEl) winRateEl.textContent = formatPct(winRate, 1);
-        if (winRateBar) winRateBar.style.width = `${Number.isFinite(winRate) ? Math.min(Math.max(winRate, 0), 100) : 0}%`;
+        const clampedWinRate = Number.isFinite(winRate) ? Math.min(Math.max(winRate, 0), 100) : 0;
+        if (winRateBar) {
+            winRateBar.style.width = `${clampedWinRate}%`;
+            winRateBar.setAttribute('aria-valuenow', clampedWinRate.toFixed(1));
+        }
 
         const rr = toFiniteNumber(safeStats.risk_reward_ratio, NaN);
         const rrEl = document.getElementById('metric-rr');
@@ -1011,7 +1015,7 @@
                     const isWin = toFiniteNumber(t?.pnl_net, 0) > 0;
                     // Parse date string MM-DD HH:MM
                     const rawTime = String(t?.entry_time || '');
-                    const dateParts = rawTime.split(' ');
+                    const dateParts = rawTime.split(/[ T]/);
                     const dateStr = dateParts[0] ? dateParts[0].substring(5) : ''; // Remove YYYY-
                     const timeStr = dateParts[1] ? dateParts[1].substring(0, 5) : ''; // HH:MM
                     const safeDateStr = escapeHtml(dateStr);
@@ -1067,7 +1071,7 @@
             const cards = mobileVisibleData.map(t => {
                 const isWin = toFiniteNumber(t?.pnl_net, 0) > 0;
                 const rawTime = String(t?.entry_time || '');
-                const dateParts = rawTime.split(' ');
+                const dateParts = rawTime.split(/[ T]/);
                 const dateStr = dateParts[0] ? dateParts[0].substring(5) : '';
                 const timeStr = dateParts[1] ? dateParts[1].substring(0, 5) : '';
                 const safeDateStr = escapeHtml(dateStr);
@@ -1166,9 +1170,9 @@
                 const barPct = denom > 0 ? Math.min((Math.abs(pnl) / denom) * 100, 100) : 0;
                 return `
                     <div class="space-y-1">
-                        <div class="grid grid-cols-[1fr_auto] items-center gap-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] items-center gap-1 sm:gap-2">
                             <div class="text-white font-mono truncate">${safeSymbol}</div>
-                            <div class="grid grid-cols-[7ch_6ch_6ch_6ch] gap-2 text-right font-mono tabular-nums">
+                            <div class="grid grid-cols-[7ch_6ch_6ch_6ch] gap-2 text-right font-mono tabular-nums justify-self-end">
                                 <span class="${positive ? 'text-emerald-400' : 'text-red-400'} font-mono">${positive ? '+' : ''}${pnl.toFixed(0)}</span>
                                 <span class="text-gray-500 font-mono">${toFiniteNumber(item?.trade_count, 0)}</span>
                                 <span class="text-gray-500 font-mono">${winRate}%</span>
@@ -1176,10 +1180,10 @@
                             </div>
                         </div>
                         <div class="grid grid-cols-[1fr_auto] items-center gap-2">
-                            <div class="h-1.5 progress-track rounded-full overflow-hidden">
+                            <div class="h-1.5 progress-track rounded-full overflow-hidden col-span-full sm:col-span-1">
                                 <div class="h-full ${positive ? 'bg-emerald-400' : 'bg-red-400'}" style="width: ${barPct}%"></div>
                             </div>
-                            <div></div>
+                            <div class="hidden sm:block"></div>
                         </div>
                     </div>
                 `;
@@ -1216,7 +1220,10 @@
             currentEl.className = 'text-l2 font-bold text-gray-400';
         }
         if (targetEl) targetEl.textContent = '--';
-        if (progressBar) progressBar.style.width = '0%';
+        if (progressBar) {
+            progressBar.style.width = '0%';
+            progressBar.setAttribute('aria-valuenow', '0');
+        }
         if (progressPct) {
             progressPct.textContent = '--';
             progressPct.className = 'text-gray-400 font-bold';
@@ -1276,6 +1283,7 @@
 
         targetEl.textContent = formatUsd(target, 0);
         progressBar.style.width = `${progress}%`;
+        progressBar.setAttribute('aria-valuenow', progress.toFixed(1));
         progressPct.textContent = formatPct(progress, 1);
         progressPct.className = progress >= 100 ? 'text-yellow-400 font-bold' : 'text-emerald-400 font-bold';
         remainingEl.textContent = formatUsd(remaining, 0);
@@ -1298,9 +1306,14 @@
         const modal = document.getElementById('targetModal');
         const requestSeq = ++targetModalOpenSeq;
         targetInputDirty = false;
-        if (modal && typeof modal.showModal === 'function') {
-            if (!modal.open) {
-                modal.showModal();
+        if (modal) {
+            if (typeof modal.showModal === 'function') {
+                if (!modal.open) {
+                    modal.showModal();
+                }
+            } else {
+                modal.setAttribute('open', '');
+                modal.open = true;
             }
         }
         // 获取当前目标值填入输入框
@@ -1329,10 +1342,15 @@
 
     function closeTargetModal() {
         const modal = document.getElementById('targetModal');
-        if (modal && typeof modal.close === 'function') {
-            if (modal.open) {
-                modal.close();
-                return;
+        if (modal) {
+            if (typeof modal.close === 'function') {
+                if (modal.open) {
+                    modal.close();
+                    return;
+                }
+            } else {
+                modal.removeAttribute('open');
+                modal.open = false;
             }
         }
         restoreTargetModalFocus();
@@ -1427,16 +1445,8 @@
     document.getElementById('trade-list-mobile-toggle')?.addEventListener('click', toggleTradeLogMobile);
     document.getElementById('trade-page-prev')?.addEventListener('click', goToPrevTradePage);
     document.getElementById('trade-page-next')?.addEventListener('click', goToNextTradePage);
+    document.getElementById('trade-page-select')?.addEventListener('change', jumpToTradePage);
     document.getElementById('trade-page-jump-btn')?.addEventListener('click', jumpToTradePage);
-
-    // Expose handlers on global for compatibility
-    global.openTargetModal = openTargetModal;
-    global.closeTargetModal = closeTargetModal;
-    global.saveTarget = saveTarget;
-    global.toggleTradeLogMobile = toggleTradeLogMobile;
-    global.goToPrevTradePage = goToPrevTradePage;
-    global.goToNextTradePage = goToNextTradePage;
-    global.jumpToTradePage = jumpToTradePage;
 
     function clearDashboardPollTimer() {
         if (dashboardPollTimer !== null) {

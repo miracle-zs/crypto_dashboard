@@ -1179,6 +1179,38 @@
         });
     }
 
+    function syncBoardTablistAria() {
+        const isSideBySide = typeof global.matchMedia === 'function'
+            ? global.matchMedia('(min-width: 1280px)').matches
+            : Number(global.innerWidth || 0) >= 1280;
+        const pairs = [
+            [panelGainers, 'btn-mobile-gainers'],
+            [panelLosers, 'btn-mobile-losers'],
+        ];
+        pairs.forEach(([panel, labelledBy]) => {
+            if (!panel) return;
+            if (isSideBySide) {
+                panel.removeAttribute('role');
+                panel.removeAttribute('aria-labelledby');
+            } else {
+                panel.setAttribute('role', 'tabpanel');
+                panel.setAttribute('aria-labelledby', labelledBy);
+            }
+        });
+    }
+
+    if (typeof global.matchMedia === 'function') {
+        const xlMq = global.matchMedia('(min-width: 1280px)');
+        if (typeof xlMq.addEventListener === 'function') {
+            xlMq.addEventListener('change', syncBoardTablistAria);
+        } else if (typeof xlMq.addListener === 'function') {
+            xlMq.addListener(syncBoardTablistAria);
+        }
+    } else if (typeof global.addEventListener === 'function') {
+        global.addEventListener('resize', syncBoardTablistAria);
+    }
+
+    syncBoardTablistAria();
     setMobileBoard('gainers');
     setReboundTab('7');
     setMetricTab('m2');

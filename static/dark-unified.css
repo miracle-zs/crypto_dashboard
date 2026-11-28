@@ -158,8 +158,13 @@ body.dark-mode {
     .time-range-btn,
     .trade-page-btn,
     .refresh-btn,
+    .btn-secondary,
     .theme-toggle,
     .touch-check-label,
+    .metrics-toc a,
+    .mobile-more summary,
+    select,
+    input:not([type="checkbox"]):not([type="radio"]),
     [role="tab"] {
         min-height: 44px;
     }
@@ -181,6 +186,7 @@ body.dark-mode {
     .update-flash,
     .pulse-text,
     .status-dot,
+    .toast,
     .animate-pulse,
     .animate-spin,
     .animate-ping,
@@ -192,13 +198,16 @@ body.dark-mode {
     .kpi-card:hover,
     .doc-card:hover,
     .nav-link:hover,
+    .btn-secondary:hover,
     .trade-page-btn:hover,
     .refresh-btn:hover,
     .theme-toggle:hover {
         transform: none;
     }
 
-    #chart-container {
+    #chart-container,
+    #health-ring,
+    #bar-dd {
         transition: none;
     }
 }

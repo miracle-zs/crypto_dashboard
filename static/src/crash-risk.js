@@ -16,6 +16,7 @@
         refreshBtn: document.getElementById('refresh-btn'),
         refreshState: document.getElementById('crash-risk-refresh-state'),
         summaryTotal: document.getElementById('summary-total'),
+        summaryUnknown: document.getElementById('summary-unknown'),
         summaryHigh: document.getElementById('summary-high'),
         summaryWarning: document.getElementById('summary-warning'),
         summaryWatch: document.getElementById('summary-watch'),
@@ -56,7 +57,7 @@
     const emptyMessages = {
         empty: {
             title: '暂无风险数据',
-            body: '点击“手动刷新”加载最新排行榜数据。',
+            body: '点击“手动刷新”加载最新候选池数据。',
         },
         error: {
             title: '风险数据加载失败',
@@ -154,6 +155,9 @@
     function renderSummary(payload) {
         const summary = payload?.summary || {};
         if (els.summaryTotal) els.summaryTotal.textContent = formatInteger(summary.total);
+        if (els.summaryUnknown) {
+            els.summaryUnknown.textContent = payload ? formatInteger(summary.unknown ?? 0) : '--';
+        }
         if (els.summaryHigh) els.summaryHigh.textContent = formatInteger(summary.high_risk);
         if (els.summaryWarning) els.summaryWarning.textContent = formatInteger(summary.warning);
         if (els.summaryWatch) els.summaryWatch.textContent = formatInteger(summary.watch);
@@ -202,9 +206,9 @@
         }
         if (els.detailAsOf) {
             const lines = [];
-            if (source?.snapshot_time) lines.push(`snapshot_time: ${source.snapshot_time}`);
-            if (source?.snapshot_date) lines.push(`snapshot_date: ${source.snapshot_date}`);
-            if (source?.window_start_utc) lines.push(`window_start_utc: ${source.window_start_utc}`);
+            if (source?.snapshot_time) lines.push(`快照时间: ${source.snapshot_time}`);
+            if (source?.snapshot_date) lines.push(`快照日期: ${source.snapshot_date}`);
+            if (source?.window_start_utc) lines.push(`窗口起点 (UTC): ${source.window_start_utc}`);
             els.detailAsOf.textContent = lines.length ? lines.join(' · ') : '';
         }
 
@@ -230,10 +234,10 @@
 
         if (source) {
             const sourceRows = [
-                ['source', source.source],
-                ['snapshot_date', source.snapshot_date],
-                ['snapshot_time', source.snapshot_time],
-                ['window_start_utc', source.window_start_utc],
+                ['数据来源', source.source],
+                ['快照日期', source.snapshot_date],
+                ['快照时间', source.snapshot_time],
+                ['窗口起点 (UTC)', source.window_start_utc],
             ];
             sourceRows.forEach(([label, value]) => {
                 const li = document.createElement('li');
@@ -242,7 +246,7 @@
             });
         } else {
             const li = document.createElement('li');
-            li.textContent = 'source_snapshot 未返回。';
+            li.textContent = '快照来源信息未返回。';
             els.detailSource.appendChild(li);
         }
     }

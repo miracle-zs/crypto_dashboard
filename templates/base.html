@@ -9,7 +9,7 @@
     <link rel="preload" href="/static/fonts/space-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
     <script src="{{ theme_init_js_url | default('/static/js/theme-init.js') }}"></script>
     <link rel="stylesheet" href="{{ tailwind_css_url }}">
-    <link rel="stylesheet" href="{{ dark_css_url or leaderboard_css_url }}">
+    <link rel="stylesheet" href="{{ dark_css_url }}">
     <script src="{{ lucide_js_url | default('/static/vendor/lucide.min.js') }}" defer></script>
     {% if apexcharts_js_url %}
     <script src="{{ apexcharts_js_url }}" defer></script>
@@ -19,7 +19,7 @@
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[200] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-amber-400 focus:text-gray-900 focus:font-bold">跳到主内容</a>
 
     <!-- Toast Notifications Container -->
-    <div id="toast-container" role="region" aria-label="Notifications" aria-live="polite"></div>
+    <div id="toast-container" role="region" aria-label="通知中心" aria-live="polite"></div>
 
     <header class="topbar grid grid-cols-[1fr_auto] lg:flex lg:items-center lg:justify-between gap-3 lg:gap-4 mb-5 sm:mb-6 relative z-50">
         {% set page_titles = {
@@ -75,8 +75,8 @@
 
     <script src="{{ common_js_url }}" defer></script>
     {% block page_scripts %}
-    {% if page_js_url or leaderboard_js_url %}
-    <script src="{{ page_js_url or leaderboard_js_url }}" defer></script>
+    {% if page_js_url %}
+    <script src="{{ page_js_url }}" defer></script>
     {% endif %}
     {% endblock %}
 </body>

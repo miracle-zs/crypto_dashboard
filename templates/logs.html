@@ -13,17 +13,17 @@
             <div class="flex items-center gap-4">
                 <div class="flex items-center gap-2">
                     <i data-lucide="terminal" class="w-5 h-5 text-cyan-400" aria-hidden="true"></i>
-                    <span class="text-white font-bold">System Logs</span>
+                    <span class="text-white font-bold">系统日志</span>
                 </div>
                 <div class="text-xs text-gray-500">
-                    <span id="log-count" class="text-l3 text-white font-mono">0</span> lines
+                    <span id="log-count" class="text-l3 text-white font-mono">0</span> 行
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 md:gap-3">
                 <!-- 筛选 -->
-                <label for="levelFilter" class="sr-only">Filter by Log Level</label>
-                <select id="levelFilter" aria-label="Filter by Log Level" class="app-input border-2 rounded-lg px-3 py-1.5 text-sm">
-                    <option value="all">All Levels</option>
+                <label for="levelFilter" class="sr-only">按日志级别筛选</label>
+                <select id="levelFilter" aria-label="按日志级别筛选" class="app-input border-2 rounded-lg px-3 py-1.5 text-sm">
+                    <option value="all">全部级别</option>
                     <option value="ERROR">ERROR</option>
                     <option value="WARN">WARNING</option>
                     <option value="INFO">INFO</option>
@@ -31,8 +31,8 @@
                 </select>
 
                 <!-- 搜索 -->
-                <label for="searchInput" class="sr-only">Search Logs</label>
-                <input type="text" id="searchInput" placeholder="Search..." aria-label="Search Logs"
+                <label for="searchInput" class="sr-only">搜索日志</label>
+                <input type="text" id="searchInput" placeholder="搜索日志..." aria-label="搜索日志"
                     class="app-input border-2 rounded-lg px-3 py-1.5 text-sm w-36 md:w-44">
 
                 <button id="btn-clear-logs-filter" type="button" class="hidden trade-page-btn rounded-lg px-2.5 py-1.5 text-xs">
@@ -42,18 +42,18 @@
                 <!-- 自动刷新 -->
                 <label class="touch-check-label flex items-center gap-1.5 text-xs md:text-sm text-gray-400 cursor-pointer">
                     <input type="checkbox" id="autoRefresh" checked>
-                    <span class="hidden sm:inline">Auto Refresh</span>
-                    <span class="sm:hidden">Auto</span>
+                    <span class="hidden sm:inline">自动刷新</span>
+                    <span class="sm:hidden">自动</span>
                     <span id="refreshIndicator" class="w-2 h-2 bg-green-500 rounded-full" aria-hidden="true"></span>
                 </label>
 
                 <label class="touch-check-label flex items-center gap-1.5 text-xs md:text-sm text-gray-400 cursor-pointer">
                     <input type="checkbox" id="autoScrollLogs">
-                    <span>Follow</span>
+                    <span>跟随最新</span>
                 </label>
 
                 <!-- 手动刷新 -->
-                <button id="btn-fetch-logs" type="button" aria-label="Fetch Logs" class="trade-page-btn px-3 py-1.5 rounded-lg text-sm">
+                <button id="btn-fetch-logs" type="button" aria-label="立即刷新日志" class="trade-page-btn px-3 py-1.5 rounded-lg text-sm">
                     <i data-lucide="refresh-cw" class="w-4 h-4 inline" aria-hidden="true"></i>
                 </button>
             </div>
@@ -62,7 +62,7 @@
         <!-- 日志内容 -->
         <div class="log-panel rounded-xl overflow-hidden relative z-20 panel-reveal">
             <div id="logErrorBanner" class="hidden inline-error-box px-4 py-2 border-b text-xs flex items-center justify-between gap-3" role="alert"></div>
-            <div id="logContainer" class="p-4 max-h-[70vh] overflow-y-auto" tabindex="0" role="region" aria-label="Log Stream Output">
+            <div id="logContainer" class="p-4 max-h-[70vh] overflow-y-auto" tabindex="0" role="region" aria-label="系统日志输出">
                 <div class="animate-pulse space-y-2">
                     <div class="h-3 skeleton-bar rounded w-3/4"></div>
                     <div class="h-3 skeleton-bar rounded w-1/2"></div>
@@ -73,8 +73,4 @@
                 </div>
             </div>
         </div>
-{% endblock %}
-
-{% block page_scripts %}
-    <script src="{{ page_js_url | default('/static/js/logs.js') }}" defer></script>
 {% endblock %}

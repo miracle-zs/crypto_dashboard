@@ -344,18 +344,15 @@ export function createPositionsPanel({
         const uniqueSymbolCount = new Set(positions.map((p) => p.symbol)).size;
         if (totalCountEl) totalCountEl.textContent = String(positions.length);
 
+        const symbolCountLabelEl = document.getElementById('open-symbol-count-label');
         if (symbolCountEl) {
             symbolCountEl.textContent = String(uniqueSymbolCount);
             if (uniqueSymbolCount > 5) {
                 symbolCountEl.className = 'text-amber-400 font-bold pulse-text';
-                if (symbolCountEl.parentElement && symbolCountEl.parentElement.firstChild) {
-                    symbolCountEl.parentElement.firstChild.textContent = 'Symbols(!): ';
-                }
+                if (symbolCountLabelEl) symbolCountLabelEl.textContent = 'Symbols(!)';
             } else {
                 symbolCountEl.className = 'text-gray-300';
-                if (symbolCountEl.parentElement && symbolCountEl.parentElement.firstChild) {
-                    symbolCountEl.parentElement.firstChild.textContent = 'Symbols: ';
-                }
+                if (symbolCountLabelEl) symbolCountLabelEl.textContent = 'Symbols';
             }
         }
 

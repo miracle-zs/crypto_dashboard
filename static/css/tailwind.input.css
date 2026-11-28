@@ -196,6 +196,15 @@ body::after {
     display: none;
 }
 
+@media (max-width: 1023px) {
+    .nav-strip {
+        padding-block: 4px;
+        padding-inline: 2px 18px;
+        -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 18px), transparent 100%);
+        mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 18px), transparent 100%);
+    }
+}
+
 .nav-link {
     padding: 7px 12px;
     border-radius: 999px;
@@ -221,13 +230,6 @@ body::after {
     background: var(--accent);
     border-color: var(--border);
     box-shadow: 3px 3px 0 rgba(17, 24, 39, 0.9);
-}
-
-html.dark-mode .nav-link,
-body.dark-mode .nav-link {
-    background: rgba(17, 17, 17, 0.9);
-    color: var(--text);
-    border-color: var(--border);
 }
 
 html.dark-mode .nav-link.active,
@@ -281,6 +283,37 @@ body.dark-mode .nav-link.active {
     .btn-primary:disabled,
     .btn-success:disabled,
     .btn-danger:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+
+    .btn-secondary,
+    .trade-page-btn,
+    .refresh-btn {
+        border: 2px solid var(--border);
+        background: var(--panel-strong);
+        color: var(--text);
+        font-weight: 700;
+        cursor: pointer;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn-secondary {
+        border-radius: 0.5rem;
+        padding: 0.5rem 0.875rem;
+        font-size: 0.75rem;
+    }
+
+    .btn-secondary:hover:not(:disabled),
+    .trade-page-btn:hover:not(:disabled),
+    .refresh-btn:hover:not(:disabled) {
+        transform: translateY(-1px);
+        box-shadow: 3px 3px 0 rgba(17, 24, 39, 0.8);
+    }
+
+    .btn-secondary:disabled,
+    .trade-page-btn:disabled,
+    .refresh-btn:disabled {
         opacity: 0.55;
         cursor: not-allowed;
     }
@@ -776,24 +809,6 @@ dialog#targetModal::backdrop {
     background: var(--surface-subtle);
 }
 
-.trade-page-btn {
-    border: 2px solid var(--border);
-    background: var(--panel-strong);
-    color: var(--text);
-    font-weight: 700;
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.trade-page-btn:hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow: 3px 3px 0 rgba(17, 24, 39, 0.7);
-}
-
-.trade-page-btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-}
-
 .trade-page-select {
     width: 96px;
     border: 2px solid var(--border);
@@ -868,38 +883,20 @@ dialog#targetModal::backdrop {
 
 .risk-safe {
     background: rgba(16, 185, 129, 0.15);
-    color: #166534;
-    border: 1px solid rgba(22, 101, 52, 0.35);
+    color: var(--success);
+    border: 1px solid color-mix(in srgb, var(--success) 38%, transparent);
 }
 
 .risk-caution {
     background: rgba(245, 158, 11, 0.16);
-    color: #9a3412;
-    border: 1px solid rgba(154, 52, 18, 0.35);
+    color: var(--warn-text);
+    border: 1px solid color-mix(in srgb, var(--warn-text) 38%, transparent);
 }
 
 .risk-danger {
     background: rgba(239, 68, 68, 0.15);
-    color: #b91c1c;
-    border: 1px solid rgba(185, 28, 28, 0.35);
-}
-
-html.dark-mode .risk-safe,
-body.dark-mode .risk-safe {
-    color: #4ade80;
-    border-color: rgba(74, 222, 128, 0.4);
-}
-
-html.dark-mode .risk-caution,
-body.dark-mode .risk-caution {
-    color: #fbbf24;
-    border-color: rgba(251, 191, 36, 0.4);
-}
-
-html.dark-mode .risk-danger,
-body.dark-mode .risk-danger {
-    color: #f87171;
-    border-color: rgba(248, 113, 113, 0.4);
+    color: var(--danger);
+    border: 1px solid color-mix(in srgb, var(--danger) 38%, transparent);
 }
 
 /* ==========================================================================
@@ -940,26 +937,11 @@ body.dark-mode .risk-danger {
 }
 
 .refresh-btn {
-    border: 2px solid var(--border);
     border-radius: 10px;
     padding: 8px 12px;
     font-size: 12px;
     font-family: "Space Mono", monospace;
     letter-spacing: 0.06em;
-    background: var(--panel-strong);
-    color: var(--text);
-    font-weight: 700;
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.refresh-btn:hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow: 3px 3px 0 rgba(17, 24, 39, 0.8);
-}
-
-.refresh-btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
 }
 
 .mobile-core {
@@ -1169,7 +1151,7 @@ body.dark-mode .risk-danger {
     background: var(--panel-strong);
 }
 
-@media (max-width: 1535px) {
+@media (max-width: 1279px) {
     .mobile-board-hidden {
         display: none;
     }
@@ -1695,10 +1677,6 @@ body.dark-mode .pattern-mini {
     color: var(--text);
 }
 
-html.dark-mode .pattern-line,
-body.dark-mode .pattern-line {
-    stroke: #eaeaea;
-}
 html.dark-mode .pattern-axis,
 body.dark-mode .pattern-axis {
     stroke: #71717a;

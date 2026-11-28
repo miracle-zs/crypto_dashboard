@@ -109,6 +109,23 @@ def test_index_page_stage1_to_3_fixes(client):
     assert dialog.find(id=labelledby) is not None
     assert dialog.get("aria-modal") == "true"
 
+    target_form = dialog.find("form")
+    assert target_form is not None
+    assert target_form.has_attr("novalidate")
+    save_btn = dialog.find(id="btn-save-target-modal")
+    assert save_btn is not None
+    assert save_btn.get("type") == "submit"
+    assert "btn-success" in (save_btn.get("class") or [])
+
+    for bar_id in ("monthly-progress-bar", "bar-winrate"):
+        bar = soup.find(id=bar_id)
+        assert bar is not None
+        assert bar.get("role") == "progressbar"
+        assert bar.get("aria-valuemin") == "0"
+        assert bar.get("aria-valuemax") == "100"
+        assert bar.get("aria-valuenow") == "0"
+        assert bar.get("aria-label")
+
     role_buttons = soup.find_all(attrs={"role": "button"})
     for rb in role_buttons:
         assert rb.find("button") is None
@@ -138,6 +155,14 @@ def test_live_monitor_page_stage1_to_3_fixes(client):
     assert daily_target is not None
     assert "text-black" not in (daily_target.get("class") or [])
 
+    bar_dd = soup.find(id="bar-dd")
+    assert bar_dd is not None
+    assert bar_dd.get("role") == "progressbar"
+    assert bar_dd.get("aria-valuemin") == "0"
+    assert bar_dd.get("aria-valuemax") == "100"
+    assert bar_dd.get("aria-valuenow") == "0"
+    assert bar_dd.get("aria-label")
+
 
 def test_leaderboard_page_stage1_to_3_fixes(client):
     resp = client.get("/leaderboard")
@@ -162,7 +187,9 @@ def test_crash_risk_page_stage1_to_3_fixes(client):
     assert soup.find(id="btn-theme-toggle") is not None
 
 
-def test_metrics_page_stage1_to_3_fixes(client):
+def test_metrics_page_stage1_to_3_fixes(client, monkeypatch):
+    monkeypatch.setenv("NOON_REVIEW_HOUR", "22")
+    monkeypatch.setenv("NOON_REVIEW_MINUTE", "15")
     resp = client.get("/metrics")
     assert resp.status_code == 200
     html = resp.text
@@ -170,6 +197,7 @@ def test_metrics_page_stage1_to_3_fixes(client):
     assert "AUTHORIZED PERSONNEL ONLY" not in html
     assert "14D 反弹榜" not in html
     assert '\\"true\\"' not in html
+    assert "22:15 // Overnight Check" in html
 
 
 def test_logs_page_stage1_to_3_fixes(client):
@@ -279,3 +307,433 @@ process.stdout.write(JSON.stringify({
     payload = json.loads(proc.stdout)
     assert payload["escaped"] == "&lt;script&gt;&#39;&quot;&amp;"
     assert payload["toastCount"] == 2
+
+
+def test_built_css_invariants_and_rebound_7d_copy():
+    css_text = (PROJECT_ROOT / "static/css/tailwind.css").read_text(encoding="utf-8")
+    cyber_idx = css_text.find(".cyber-panel")
+    assert cyber_idx != -1
+    for util in (".border-t-2", ".border-blue-500", ".border-t-red-500"):
+        util_idx = css_text.find(util)
+        assert util_idx != -1, f"Missing {util} in tailwind.css"
+        assert cyber_idx < util_idx, f"{util} should appear after .cyber-panel cascade layer"
+
+    assert ":not([hidden=until-found])" in css_text or ':not([hidden="until-found"])' in css_text
+
+    rebound_src = (PROJECT_ROOT / "app/services/rebound_service.py").read_text(encoding="utf-8")
+    assert "（7D）" in rebound_src
+    assert "（14D）" not in rebound_src
+
+
+def test_built_assets_match_fresh_esbuild_and_tailwind(tmp_path):
+    node_bin = shutil.which("node")
+    tailwind_bin = PROJECT_ROOT / "node_modules/.bin/tailwindcss"
+    if node_bin is None or not tailwind_bin.is_file():
+        pytest.skip("node or local tailwindcss binary not available")
+
+    out_css = tmp_path / "tailwind.css"
+    css_proc = subprocess.run(
+        [
+            str(tailwind_bin),
+            "--config",
+            "tailwind.config.cjs",
+            "--input",
+            "static/css/tailwind.input.css",
+            "--output",
+            str(out_css),
+            "--minify",
+        ],
+        cwd=str(PROJECT_ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert css_proc.returncode == 0, css_proc.stderr
+    assert out_css.read_text(encoding="utf-8") == (PROJECT_ROOT / "static/css/tailwind.css").read_text(encoding="utf-8")
+
+    js_entries = [
+        "common.js",
+        "theme-init.js",
+        "index-dashboard.js",
+        "live-monitor.js",
+        "leaderboard.js",
+        "crash-risk.js",
+        "logs.js",
+        "metrics.js",
+    ]
+    out_js_dir = tmp_path / "js"
+    out_js_dir.mkdir()
+    build_script = f"""
+import {{ build }} from 'esbuild';
+await build({{
+  entryPoints: {json.dumps([f"static/src/{name}" for name in js_entries])},
+  outdir: {json.dumps(str(out_js_dir))},
+  bundle: true,
+  minify: true,
+  format: 'iife',
+  platform: 'browser',
+  target: ['es2018'],
+  legalComments: 'none',
+}});
+"""
+    js_proc = subprocess.run(
+        [node_bin, "--input-type=module", "-e", build_script],
+        cwd=str(PROJECT_ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert js_proc.returncode == 0, js_proc.stderr
+    for name in js_entries:
+        assert (out_js_dir / name).read_text(encoding="utf-8") == (PROJECT_ROOT / "static/js" / name).read_text(encoding="utf-8"), (
+            f"Built bundle static/js/{name} is out of sync with static/src/{name}"
+        )
+
+
+def test_secondary_page_bundles_in_node_sandbox():
+    node_bin = shutil.which("node")
+    if node_bin is None:
+        pytest.skip("node executable not available")
+
+    js_script = r"""
+const fs = require('fs');
+const vm = require('vm');
+const assert = require('assert');
+
+function makeMockElement(id = '', tag = 'div') {
+    const attrs = {};
+    const listeners = {};
+    const classes = new Set();
+    const el = {
+        id,
+        tagName: tag.toUpperCase(),
+        value: '',
+        checked: false,
+        disabled: false,
+        scrollTop: 99,
+        textContent: '',
+        innerText: '',
+        children: [],
+        childNodes: [],
+        dataset: {},
+        style: {},
+        attrs,
+        listeners,
+        classList: {
+            add: (...c) => c.forEach(x => classes.add(x)),
+            remove: (...c) => c.forEach(x => classes.delete(x)),
+            toggle: (c, f) => {
+                const next = f === undefined ? !classes.has(c) : Boolean(f);
+                if (next) classes.add(c); else classes.delete(c);
+                return next;
+            },
+            contains: c => classes.has(c),
+        },
+        get className() { return Array.from(classes).join(' '); },
+        set className(v) { classes.clear(); String(v).split(/\s+/).filter(Boolean).forEach(x => classes.add(x)); },
+        set innerHTML(v) { this._innerHTML = String(v); },
+        get innerHTML() { return this._innerHTML || ''; },
+        get firstChild() { return this.children[0] || null; },
+        setAttribute(k, v) { attrs[k] = String(v); },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+        removeAttribute(k) { delete attrs[k]; },
+        addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+        dispatchEvent(ev) { (listeners[ev.type] || []).forEach(fn => fn(ev)); },
+        appendChild(child) {
+            if (child && child._children) {
+                child._children.forEach(c => this.children.push(c));
+            } else {
+                this.children.push(child);
+            }
+            return child;
+        },
+        removeChild(child) {
+            const idx = this.children.indexOf(child);
+            if (idx >= 0) this.children.splice(idx, 1);
+        },
+        querySelector() { return null; },
+        querySelectorAll() { return []; },
+        focus() {},
+        scrollIntoView() {},
+        remove() {},
+    };
+    return el;
+}
+
+function makeFragment() {
+    const _children = [];
+    return {
+        _children,
+        appendChild(c) { _children.push(c); return c; },
+    };
+}
+
+// ------------------------------------------------------------------
+// 1. metrics.js: initializes #last-updated cleanly
+// ------------------------------------------------------------------
+{
+    const lastUpdated = makeMockElement('last-updated');
+    lastUpdated.textContent = '--';
+    const sandbox = {
+        console,
+        document: {
+            body: makeMockElement('body', 'body'),
+            getElementById: (id) => (id === 'last-updated' ? lastUpdated : null),
+            querySelector: () => null,
+        },
+        initThemeToggle: () => {},
+    };
+    sandbox.window = sandbox;
+    vm.runInNewContext(fs.readFileSync('static/js/metrics.js', 'utf8'), sandbox, { filename: 'static/js/metrics.js' });
+    assert.strictEqual(lastUpdated.textContent, '量化准则 v1');
+}
+
+// ------------------------------------------------------------------
+// 2. leaderboard.js: null/"" rank & change handling + resize preservation
+// ------------------------------------------------------------------
+async function runLeaderboardChecks() {
+    const ids = [
+        'btn-refresh', 'status-text', 'last-updated', 'metric-top', 'metric-date', 'metric-time',
+        'gainers-title', 'losers-title', 'leaderboard-body', 'leaderboard-cards',
+        'losers-body', 'losers-cards', 'losers-hit-summary', 'losers-hit-symbols',
+        'metric2-summary', 'metric2-hit-symbols', 'metric2-sample-note', 'metric2-continuation-pool',
+        'metric2-body', 'metric2-cards', 'metric3-summary', 'metric3-sample-note',
+        'metric3-dist-label', 'metric3-dist-neg', 'metric3-dist-mid', 'metric3-dist-pos',
+        'metric3-body', 'metric3-cards', 'metrics-history-body', 'metrics-history-cards',
+        'snapshot-date', 'btn-mobile-gainers', 'btn-mobile-losers', 'panel-gainers', 'panel-losers',
+        'metric-panel-m2', 'metric-panel-m3', 'metric-panel-history',
+        'rebound-panel-7', 'rebound-panel-30', 'rebound-panel-60', 'rebound-panel-365',
+    ];
+    for (const d of [7, 30, 60, 365]) {
+        ids.push(`rebound-${d}-summary`, `rebound-${d}-window`, `rebound-${d}-body`, `rebound-${d}-cards`);
+    }
+    const els = Object.fromEntries(ids.map(id => [id, makeMockElement(id)]));
+    let desktopFlag = true;
+    let resizeCb = null;
+    const sandbox = {
+        console: { log: () => {}, warn: () => {}, error: () => {} },
+        setTimeout: (fn) => { fn(); return 1; },
+        clearTimeout: () => {},
+        AbortController: global.AbortController,
+        Promise, Array, Object, Number, String, JSON, encodeURIComponent,
+        escapeHtml: s => String(s ?? ''),
+        initThemeToggle: () => {},
+        isDesktopViewport: () => desktopFlag,
+        watchDesktopViewport: (cb) => { resizeCb = cb; },
+        setupTablistKeyboard: () => {},
+        fetchJson: async (url) => {
+            if (url.startsWith('/api/leaderboard/dates')) return { dates: ['2026-11-28'] };
+            if (url.startsWith('/api/leaderboard/metrics-history')) return { rows: [] };
+            if (url.startsWith('/api/rebound-7d')) return { ok: false, message: '暂无7D反弹快照' };
+            if (url.startsWith('/api/rebound-')) return { ok: true, rows: [], snapshot_date: '2026-11-28', snapshot_time: '2026-11-28 07:00' };
+            return {
+                ok: true,
+                top: 10,
+                snapshot_date: '2026-11-28',
+                snapshot_time: '2026-11-28 07:00',
+                window_start_utc: '2026-11-27 00:00',
+                rows: [{ symbol: 'NULLCOIN', change: null, drawdown_from_7d_high_pct: '', volume: 1000 }],
+                losers_rows: [{ symbol: 'EMPTYCOIN', change: '', volume: 500 }],
+                next_day_drop_metric: { continuation_pool: [] },
+                change_48h_metric: { details: [] },
+            };
+        },
+        document: {
+            getElementById: id => els[id] || null,
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            createElement: tag => makeMockElement('', tag),
+            createDocumentFragment: makeFragment,
+        },
+    };
+    sandbox.window = sandbox;
+    vm.runInNewContext(fs.readFileSync('static/js/leaderboard.js', 'utf8'), sandbox, { filename: 'static/js/leaderboard.js' });
+    await new Promise(r => setTimeout(r, 30));
+
+    // null / "" change and drawdown must use rank-flat and '--', not rank-up/rank-down or 0%
+    const gainerRowHtml = els['leaderboard-body'].children[0].innerHTML;
+    assert.strictEqual(gainerRowHtml.includes('rank-flat'), true);
+    assert.strictEqual(gainerRowHtml.includes('rank-up'), false);
+    assert.strictEqual(gainerRowHtml.includes('rank-down'), false);
+    assert.strictEqual(gainerRowHtml.includes('--'), true);
+
+    // Resize across 768px preserves rendered rows and rebound empty states in mobile container
+    desktopFlag = false;
+    resizeCb(false);
+    assert.strictEqual(els['leaderboard-cards'].children.length, 1);
+    assert.strictEqual(els['leaderboard-cards'].children[0].innerHTML.includes('NULLCOIN'), true);
+    assert.strictEqual(els['rebound-7-cards'].innerHTML.includes('暂无7D反弹快照'), true);
+}
+
+// ------------------------------------------------------------------
+// 3. crash-risk.js: refresh error preserves prior state + uses as_of timestamp
+// ------------------------------------------------------------------
+async function runCrashRiskChecks() {
+    const ids = [
+        'crash-risk-as-of', 'crash-risk-source', 'crash-risk-window', 'refresh-btn',
+        'crash-risk-refresh-state', 'summary-total', 'summary-unknown', 'summary-high',
+        'summary-warning', 'summary-watch', 'crash-risk-body', 'crash-risk-cards',
+        'crash-risk-empty', 'crash-risk-empty-title', 'crash-risk-empty-body',
+        'crash-risk-detail-rank', 'crash-risk-detail-title', 'crash-risk-detail-stage',
+        'crash-risk-detail-score', 'crash-risk-detail-drivers-count', 'crash-risk-detail-source-pill',
+        'crash-risk-detail-drivers', 'crash-risk-detail-components', 'crash-risk-detail-source',
+        'crash-risk-detail-asof',
+    ];
+    const els = Object.fromEntries(ids.map(id => [id, makeMockElement(id)]));
+    const tableShell = makeMockElement('table-shell');
+    const updatedTimestamps = [];
+    const toasts = [];
+    let shouldFailRefresh = false;
+
+    const sandbox = {
+        console: { log: () => {}, warn: () => {}, error: () => {} },
+        setTimeout, clearTimeout,
+        AbortController: global.AbortController,
+        Promise, Array, Object, Number, String, Math, Intl, JSON,
+        innerWidth: 1280,
+        escapeHtml: s => String(s ?? ''),
+        initThemeToggle: () => {},
+        isDesktopViewport: () => true,
+        watchDesktopViewport: () => {},
+        updateLastUpdated: (ts) => updatedTimestamps.push(ts),
+        showToast: (m, t) => toasts.push({ m, t }),
+        fetchJson: async () => ({
+            as_of: '2026-11-28 12:34 UTC+8',
+            summary: { total: 1, high_risk: 1, warning: 0, watch: 0, unknown: 0 },
+            source_snapshot: { source: 'leaderboard', snapshot_date: '2026-11-28' },
+            rows: [{ symbol: 'RISKUSDT', risk_score: 82, stage: '高危', drivers: ['OI surge'], component_scores: { oi_divergence: 82 } }],
+        }),
+        adminFetch: async () => {
+            if (shouldFailRefresh) {
+                return { ok: false, status: 503, json: async () => ({ detail: 'upstream busy' }) };
+            }
+            return { ok: true, json: async () => ({}) };
+        },
+        document: {
+            getElementById: id => els[id] || null,
+            querySelector: sel => (sel === '.table-shell' ? tableShell : null),
+            querySelectorAll: () => [],
+            createElement: tag => makeMockElement('', tag),
+            createDocumentFragment: makeFragment,
+        },
+    };
+    sandbox.window = sandbox;
+    vm.runInNewContext(fs.readFileSync('static/js/crash-risk.js', 'utf8'), sandbox, { filename: 'static/js/crash-risk.js' });
+    await new Promise(r => setTimeout(r, 20));
+
+    assert.strictEqual(updatedTimestamps[0], '2026-11-28 12:34 UTC+8');
+    assert.strictEqual(els['crash-risk-body'].children.length, 1);
+
+    // Trigger refresh failure -> existing table row & detail must stay intact
+    shouldFailRefresh = true;
+    els['refresh-btn'].dispatchEvent({ type: 'click' });
+    await new Promise(r => setTimeout(r, 20));
+    assert.strictEqual(els['crash-risk-body'].children.length, 1);
+    assert.strictEqual(els['crash-risk-detail-title'].textContent, 'RISKUSDT');
+    assert.strictEqual(els['crash-risk-refresh-state'].children[1].textContent, 'Refresh failed');
+    assert.strictEqual(toasts.some(t => t.m.includes('upstream busy')), true);
+}
+
+// ------------------------------------------------------------------
+// 4. logs.js: Follow scrollTop=0, multi-line traceback grouping, exponential backoff
+// ------------------------------------------------------------------
+async function runLogsChecks() {
+    const els = {
+        levelFilter: makeMockElement('levelFilter', 'select'),
+        searchInput: makeMockElement('searchInput', 'input'),
+        logContainer: makeMockElement('logContainer', 'div'),
+        'log-count': makeMockElement('log-count', 'span'),
+        autoScrollLogs: makeMockElement('autoScrollLogs', 'input'),
+        autoRefresh: makeMockElement('autoRefresh', 'input'),
+        refreshIndicator: makeMockElement('refreshIndicator', 'span'),
+        logErrorBanner: makeMockElement('logErrorBanner', 'div'),
+        'btn-clear-logs-filter': makeMockElement('btn-clear-logs-filter', 'button'),
+        'btn-fetch-logs': makeMockElement('btn-fetch-logs', 'button'),
+    };
+    els.levelFilter.value = 'all';
+    els.autoScrollLogs.checked = true;
+    els.autoRefresh.checked = true;
+
+    const scheduledDelays = [];
+    const timerCallbacks = [];
+    let failLogs = false;
+
+    const sandbox = {
+        console: { log: () => {}, warn: () => {}, error: () => {} },
+        setTimeout: (fn, delay) => { scheduledDelays.push(delay); timerCallbacks.push(fn); return scheduledDelays.length; },
+        clearTimeout: () => {},
+        AbortController: global.AbortController,
+        Promise, Array, Object, Number, String, JSON,
+        escapeHtml: s => String(s ?? ''),
+        debounce: fn => fn,
+        updateLastUpdated: () => {},
+        initThemeToggle: () => {},
+        fetchJson: async () => {
+            if (failLogs) throw new Error('logs offline');
+            return {
+                logs: [
+                    '2026-11-28 10:00:02 | INFO | ok',
+                    '    ValueError: bad payload',
+                    'Traceback (most recent call last):',
+                    '2026-11-28 10:00:01 | ERROR | boom',
+                ],
+            };
+        },
+        document: {
+            hidden: false,
+            body: makeMockElement('body', 'body'),
+            getElementById: id => els[id] || null,
+            querySelector: () => null,
+            addEventListener: () => {},
+            createElement: tag => makeMockElement('', tag),
+        },
+    };
+    sandbox.window = sandbox;
+    vm.runInNewContext(fs.readFileSync('static/js/logs.js', 'utf8'), sandbox, { filename: 'static/js/logs.js' });
+    await new Promise(r => setTimeout(r, 20));
+
+    // Follow scrollTop resets to 0 (newest-first)
+    assert.strictEqual(els.logContainer.scrollTop, 0);
+
+    // Filtering by ERROR + ValueError keeps parent ERROR entry + Traceback + ValueError together
+    els.levelFilter.value = 'ERROR';
+    els.searchInput.value = 'ValueError';
+    els.levelFilter.dispatchEvent({ type: 'change' });
+    assert.strictEqual(els.logContainer.innerHTML.includes('boom'), true);
+    assert.strictEqual(els.logContainer.innerHTML.includes('Traceback'), true);
+    assert.strictEqual(els.logContainer.innerHTML.includes('ValueError: bad payload'), true);
+    assert.strictEqual(els.logContainer.innerHTML.includes('whitespace-pre-wrap'), true);
+
+    // Exponential backoff 5s -> 10s -> 20s and pause after 3 consecutive failures
+    scheduledDelays.length = 0;
+    failLogs = true;
+    timerCallbacks[timerCallbacks.length - 1](); // failure 1 -> 10000ms
+    await new Promise(r => setTimeout(r, 15));
+    timerCallbacks[timerCallbacks.length - 1](); // failure 2 -> 20000ms
+    await new Promise(r => setTimeout(r, 15));
+    const countBeforeThird = scheduledDelays.length;
+    timerCallbacks[timerCallbacks.length - 1](); // failure 3 -> paused, no new timer
+    await new Promise(r => setTimeout(r, 15));
+    assert.deepStrictEqual(scheduledDelays, [10000, 20000]);
+    assert.strictEqual(scheduledDelays.length, countBeforeThird);
+    assert.strictEqual(els.refreshIndicator.classList.contains('bg-red-500'), true);
+}
+
+Promise.all([runLeaderboardChecks(), runCrashRiskChecks(), runLogsChecks()])
+    .then(() => {
+        process.stdout.write('SECONDARY_JS_SANDBOX_OK');
+    })
+    .catch((err) => {
+        console.error(err);
+        process.exit(1);
+    });
+"""
+    proc = subprocess.run(
+        [node_bin, "-e", js_script],
+        cwd=str(PROJECT_ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, f"Secondary JS sandbox failed:\nSTDOUT: {proc.stdout}\nSTDERR: {proc.stderr}"
+    assert proc.stdout == "SECONDARY_JS_SANDBOX_OK"

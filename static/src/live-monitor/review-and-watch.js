@@ -332,18 +332,18 @@ export function createReviewAndWatch({
                                     ? 'text-gray-400'
                                     : (deltaVal > 0 ? 'text-emerald-300 font-bold' : (deltaVal < 0 ? 'text-rose-300 font-bold' : 'text-gray-300'));
                                 const statusLabel = status === 'not_cut'
-                                    ? '<span class="text-amber-300">NOT_CUT</span>'
-                                    : '<span class="text-gray-500">CLOSED</span>';
+                                    ? '<span class="text-amber-300" title="午间未止损，持有至夜间复盘">NOT_CUT (未砍)</span>'
+                                    : '<span class="text-gray-500" title="夜间复盘前已平仓">CLOSED (已平)</span>';
                                 return `
-                                    <div class="p-2 rounded bg-black/30 border border-gray-800/70 text-[11px]">
+                                    <div class="p-2.5 rounded bg-black/30 border border-gray-800/70 text-xs">
                                         <div class="flex items-center justify-between mb-1">
                                             <span class="font-mono font-bold text-gray-200">${symbol} <span class="text-gray-400 font-normal">${side}</span></span>
                                             <span>${statusLabel}</span>
                                         </div>
                                         <div class="grid grid-cols-3 gap-2 font-mono">
-                                            <div><span class="text-gray-500 block text-[10px]">Noon</span><span class="${noonLossVal === null ? 'text-gray-400' : (noonLossVal < 0 ? 'text-rose-300' : 'text-emerald-300')}">${formatSignedU(noonLossVal)}</span></div>
-                                            <div><span class="text-gray-500 block text-[10px]">Hold</span><span class="${nightLossVal === null ? 'text-gray-400' : (nightLossVal < 0 ? 'text-rose-300' : 'text-emerald-300')}">${formatSignedU(nightLossVal)}</span></div>
-                                            <div class="text-right"><span class="text-gray-500 block text-[10px]">Delta</span><span class="${deltaColor}">${formatSignedU(deltaVal)}</span></div>
+                                            <div><span class="text-gray-500 block text-xs">Noon</span><span class="${noonLossVal === null ? 'text-gray-400' : (noonLossVal < 0 ? 'text-rose-300' : 'text-emerald-300')}">${formatSignedU(noonLossVal)}</span></div>
+                                            <div><span class="text-gray-500 block text-xs">Hold</span><span class="${nightLossVal === null ? 'text-gray-400' : (nightLossVal < 0 ? 'text-rose-300' : 'text-emerald-300')}">${formatSignedU(nightLossVal)}</span></div>
+                                            <div class="text-right"><span class="text-gray-500 block text-xs">Delta</span><span class="${deltaColor}">${formatSignedU(deltaVal)}</span></div>
                                         </div>
                                     </div>
                                 `;
@@ -412,8 +412,8 @@ export function createReviewAndWatch({
                                         ? 'text-gray-400'
                                         : (deltaVal > 0 ? 'text-emerald-300 font-bold' : (deltaVal < 0 ? 'text-rose-300 font-bold' : 'text-gray-300'));
                                     const statusLabel = status === 'not_cut'
-                                        ? '<span class="text-amber-300">NOT_CUT</span>'
-                                        : '<span class="text-gray-500">CLOSED</span>';
+                                        ? '<span class="text-amber-300" title="午间未止损，持有至夜间复盘">NOT_CUT (未砍)</span>'
+                                        : '<span class="text-gray-500" title="夜间复盘前已平仓">CLOSED (已平)</span>';
 
                                     return `
                                         <tr>

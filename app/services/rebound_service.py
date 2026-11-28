@@ -66,7 +66,7 @@ class ReboundService:
             r_minute = _env_int("MARKET_SNAPSHOT_MINUTE", 0, minimum=0)
             time_label = f"{r_hour % 24:02d}:{r_minute % 60:02d}"
             msg = {
-                "7d": f"暂无快照数据，请等待下一次{time_label}定时任务生成（14D）",
+                "7d": f"暂无快照数据，请等待下一次{time_label}定时任务生成（7D）",
                 "30d": f"暂无快照数据，请等待下一次{time_label}定时任务生成（30D）",
                 "60d": f"暂无快照数据，请等待下一次{time_label}定时任务生成（60D）",
                 "365d": f"暂无快照数据，请等待下一次{time_label}定时任务生成（365D）",
