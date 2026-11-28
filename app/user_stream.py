@@ -48,6 +48,7 @@ class BinanceUserDataStream:
         self._last_event_time_ms: int = 0
         self._position_pnl_map: dict[tuple[str, str], float] = {}
         self._position_cache_ready = processor is None
+        self._last_snapshot_retry_ts: float = 0.0
         self._ws_app: Optional[websocket.WebSocketApp] = None
         self._supervisor_thread: Optional[threading.Thread] = None
         self._keepalive_thread: Optional[threading.Thread] = None
@@ -292,7 +293,12 @@ class BinanceUserDataStream:
 
     def _handle_account_update(self, payload: dict):
         if not self._position_cache_ready:
-            return
+            now = time.time()
+            if self.processor is not None and (now - self._last_snapshot_retry_ts >= 30.0):
+                self._last_snapshot_retry_ts = now
+                self._refresh_position_pnl_snapshot()
+            if not self._position_cache_ready:
+                return
         account_info = payload.get("a", {})
         balances = account_info.get("B", [])
 

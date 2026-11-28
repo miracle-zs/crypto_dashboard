@@ -18,6 +18,7 @@ def fetch_income_history(
     max_iterations = 10000  # Safety limit to prevent infinite loops
     iterations = 0
     current_since = since
+    page = 1
 
     while iterations < max_iterations:
         iterations += 1
@@ -26,6 +27,8 @@ def fetch_income_history(
             "endTime": until,
             "limit": 1000,
         }
+        if page > 1:
+            params["page"] = page
         if income_type:
             params["incomeType"] = income_type
         batch = client.signed_get(endpoint, params)
@@ -51,7 +54,7 @@ def fetch_income_history(
                 new_records.append(record)
 
         records.extend(new_records)
-        if len(batch) < 1000 or not new_records:
+        if len(batch) < 1000:
             break
 
         try:
@@ -60,7 +63,13 @@ def fetch_income_history(
             break
         if last_time < current_since:
             break
-        current_since = last_time
+        if last_time == current_since:
+            if not new_records and page > 1:
+                break
+            page += 1
+        else:
+            current_since = last_time
+            page = 1
         time.sleep(0.2)
 
     if iterations >= max_iterations:

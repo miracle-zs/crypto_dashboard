@@ -170,3 +170,26 @@ def test_user_trades_paginates_with_from_id_without_time_params():
 
     assert [row["id"] for row in rows] == [1, 2, 3]
     assert client.calls[1] == {"symbol": "BTCUSDT", "limit": 2, "fromId": 3}
+
+
+def test_fetch_income_history_uses_page_param_when_same_ms_exceeds_limit(monkeypatch):
+    monkeypatch.setattr(_MODULE.time, "sleep", lambda *_: None)
+
+    class FakeClient:
+        def __init__(self):
+            self.calls = []
+
+        def signed_get(self, endpoint, params=None):
+            params = dict(params or {})
+            self.calls.append(params)
+            page = params.get("page", 1)
+            if page == 1:
+                return [{"incomeType": "COMMISSION", "tranId": i, "time": 1500} for i in range(1, 1001)]
+            return [{"incomeType": "COMMISSION", "tranId": 1001, "time": 1500}]
+
+    client = FakeClient()
+    rows = fetch_income_history(client=client, since=1000, until=2000, fail_on_error=True)
+
+    assert len(rows) == 1001
+    assert "page" not in client.calls[0]
+    assert client.calls[-1]["page"] == 2

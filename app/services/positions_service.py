@@ -94,7 +94,7 @@ class PositionsService:
         version = self._get_or_bump_version(payload)
         if since_version is not None:
             requested_version = int(since_version)
-            if requested_version >= version:
+            if requested_version == version:
                 return {
                     "version": version,
                     "incremental": True,
@@ -110,7 +110,7 @@ class PositionsService:
                 "positions": payload.get("positions", []),
                 "summary": payload.get("summary", {}),
             }
-        return payload
+        return {**payload, "version": version}
 
     async def _build_open_positions_payload(self, db, today_snapshot_date: str, now: datetime) -> dict:
         sync_repo = SyncRepository(db)

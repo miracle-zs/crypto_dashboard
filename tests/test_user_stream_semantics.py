@@ -57,3 +57,36 @@ def test_user_stream_preserves_prior_unrealized_pnl_when_positions_not_in_event(
     stream.trade_repo.save_balance_history.assert_called_once_with(
         balance=15700.0, wallet_balance=16000.0
     )
+
+
+def test_user_stream_retries_snapshot_on_account_update_after_open_failure():
+    mock_db = MagicMock()
+    mock_processor = MagicMock()
+    mock_processor.get_real_positions.side_effect = [None, {"BTCUSDT": 1.0}]
+    mock_processor._latest_position_risk = [
+        {"symbol": "BTCUSDT", "positionAmt": "1.0", "positionSide": "BOTH", "unRealizedProfit": "50.0", "entryPrice": "50000.0"}
+    ]
+
+    stream = BinanceUserDataStream(api_key="test_key", db=mock_db, processor=mock_processor)
+    stream.trade_repo = MagicMock()
+
+    # Initial _on_open snapshot fails -> _position_cache_ready stays False
+    stream._on_open(None)
+    assert stream._position_cache_ready is False
+
+    # Next ACCOUNT_UPDATE triggers retry (since _last_snapshot_retry_ts == 0) and recovers
+    msg = json.dumps({
+        "e": "ACCOUNT_UPDATE",
+        "E": 1780000002000,
+        "a": {
+            "m": "ORDER",
+            "B": [{"a": "USDT", "wb": "10000.00", "cw": "10000.00"}],
+            "P": [{"s": "BTCUSDT", "pa": "1.0", "up": "80.00", "ma": "USDT"}],
+        },
+    })
+    stream._on_message(None, msg)
+
+    assert stream._position_cache_ready is True
+    stream.trade_repo.save_balance_history.assert_called_once_with(
+        balance=10080.0, wallet_balance=10000.0
+    )

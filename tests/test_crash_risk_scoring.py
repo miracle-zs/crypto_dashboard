@@ -157,3 +157,68 @@ def test_score_symbol_stays_low_for_flat_structure():
     assert result["stage"] == "观察"
     assert result["drivers"] == []
     assert all(score == 0 for score in result["component_scores"].values())
+
+
+def test_fetch_symbol_inputs_aligns_klines_and_oi_by_timestamp():
+    from app.services.crash_risk_service import CrashRiskService
+
+    class FakeClient:
+        def get_klines_1h(self, symbol, limit=24):
+            # Includes unclosed 3600000 candle not yet present in openInterestHist
+            return [
+                [0, "100", "101", "99", "100", "10"],
+                [3600000, "100", "105", "99", "104", "12"],
+                [7200000, "104", "110", "103", "109", "15"],
+            ]
+
+        def get_open_interest_history_1h(self, symbol, limit=24):
+            return [
+                {"timestamp": 0, "sumOpenInterest": "1000"},
+                {"timestamp": 3600000, "sumOpenInterest": "950"},
+            ]
+
+    service = CrashRiskService(client=FakeClient())
+    inputs = service.fetch_symbol_inputs("BTCUSDT")
+
+    assert inputs["closes"] == [100.0, 104.0]
+    assert inputs["open_interests"] == [1000.0, 950.0]
+
+
+def test_refresh_from_leaderboard_snapshot_persists_partial_results_with_scored_rows(monkeypatch):
+    from app.services.crash_risk_service import CrashRiskService
+
+    saved = []
+
+    class FakeRepo:
+        def __init__(self, db):
+            self.db = db
+
+        def get_candidate_symbols_snapshot_union(self):
+            return {
+                "source": "union",
+                "snapshot_date": "2026-04-10",
+                "snapshot_time": "2026-04-10 08:00:00",
+                "symbols": ["BTCUSDT", "NEWUSDT"],
+            }
+
+        def save_crash_risk_snapshot(self, snapshot):
+            saved.append(snapshot)
+
+    def fake_fetch(self, symbol, **kwargs):
+        if symbol == "NEWUSDT":
+            return {"closes": [], "highs": [], "lows": [], "volumes": [], "open_interests": []}
+        return {
+            "closes": [100.0, 105.0],
+            "highs": [101.0, 106.0],
+            "lows": [99.0, 100.0],
+            "volumes": [10.0, 12.0],
+            "open_interests": [1000.0, 980.0],
+        }
+
+    monkeypatch.setattr(CrashRiskService, "fetch_symbol_inputs", fake_fetch)
+    service = CrashRiskService(repository_cls=FakeRepo)
+    result = service.refresh_from_leaderboard_snapshot(object())
+
+    assert result["status"] == "partial"
+    assert len(saved) == 1
+    assert saved[0]["summary"]["total"] == 2

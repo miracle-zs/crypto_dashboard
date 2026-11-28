@@ -130,22 +130,79 @@ class CrashRiskService:
         klines = self.client.get_klines_1h(symbol, limit=limit) or []
         open_interest_rows = self.client.get_open_interest_history_1h(symbol, limit=limit) or []
 
-        closes: list[float] = []
-        highs: list[float] = []
-        lows: list[float] = []
-        volumes: list[float] = []
+        parsed_klines = []
         for row in klines:
             if not isinstance(row, (list, tuple)) or len(row) < 6:
                 continue
             try:
-                highs.append(float(row[2]))
-                lows.append(float(row[3]))
-                closes.append(float(row[4]))
-                volumes.append(float(row[5]))
+                open_ts = int(row[0])
+            except (TypeError, ValueError):
+                open_ts = None
+            try:
+                parsed_klines.append(
+                    (
+                        open_ts,
+                        float(row[2]),
+                        float(row[3]),
+                        float(row[4]),
+                        float(row[5]),
+                    )
+                )
             except (TypeError, ValueError):
                 continue
 
-        open_interests = self._extract_numeric_series(open_interest_rows)
+        parsed_oi = []
+        for row in open_interest_rows or []:
+            oi_ts = None
+            raw_value = None
+            if isinstance(row, dict):
+                raw_ts = row.get("timestamp")
+                if raw_ts is not None:
+                    try:
+                        oi_ts = int(raw_ts)
+                    except (TypeError, ValueError):
+                        oi_ts = None
+                for candidate in ("sumOpenInterest", "openInterest", "value", "amount"):
+                    raw_value = row.get(candidate)
+                    if raw_value is not None:
+                        break
+            elif isinstance(row, (list, tuple)):
+                if len(row) >= 2:
+                    try:
+                        oi_ts = int(row[0])
+                    except (TypeError, ValueError):
+                        oi_ts = None
+                    raw_value = row[1]
+                elif len(row) == 1:
+                    raw_value = row[0]
+            if raw_value is None:
+                continue
+            try:
+                parsed_oi.append((oi_ts, float(raw_value)))
+            except (TypeError, ValueError):
+                continue
+
+        kline_by_ts = {ts: item for ts, *item in parsed_klines if ts is not None}
+        oi_by_ts = {ts: val for ts, val in parsed_oi if ts is not None}
+        common_ts = sorted(set(kline_by_ts) & set(oi_by_ts))
+
+        if len(common_ts) >= 2:
+            closes = [kline_by_ts[ts][2] for ts in common_ts]
+            highs = [kline_by_ts[ts][0] for ts in common_ts]
+            lows = [kline_by_ts[ts][1] for ts in common_ts]
+            volumes = [kline_by_ts[ts][3] for ts in common_ts]
+            open_interests = [oi_by_ts[ts] for ts in common_ts]
+        else:
+            if oi_by_ts:
+                max_oi_ts = max(oi_by_ts)
+                trimmed_klines = [k for k in parsed_klines if k[0] is None or k[0] <= max_oi_ts]
+                if len(trimmed_klines) >= 2:
+                    parsed_klines = trimmed_klines
+            highs = [k[1] for k in parsed_klines]
+            lows = [k[2] for k in parsed_klines]
+            closes = [k[3] for k in parsed_klines]
+            volumes = [k[4] for k in parsed_klines]
+            open_interests = [val for _ts, val in parsed_oi]
 
         return {
             "closes": closes,
@@ -223,7 +280,8 @@ class CrashRiskService:
             return self.get_latest_crash_risk_snapshot(db)
         try:
             result = self.build_from_leaderboard_snapshot(db)
-            if result and result.get("rows") and result.get("status") != "partial":
+            rows = (result or {}).get("rows") or []
+            if rows and any(row.get("risk_score") is not None for row in rows):
                 repo = self.repository_cls(db)
                 saver = getattr(repo, "save_crash_risk_snapshot", None)
                 if callable(saver):
