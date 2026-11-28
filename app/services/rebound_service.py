@@ -16,10 +16,6 @@ class ReboundService:
         self._cache_ttl_seconds = float(os.getenv("REBOUND_CACHE_TTL_SECONDS", "10") or 10)
 
     @staticmethod
-    def _normalize_symbol(symbol: str) -> str:
-        return normalize_futures_symbol(symbol)
-
-    @staticmethod
     def _with_drawdown_defaults(row: dict) -> dict:
         return {
             **row,
@@ -84,7 +80,7 @@ class ReboundService:
             if not sym:
                 continue
             held_symbols.add(sym)
-            held_symbols.add(self._normalize_symbol(sym))
+            held_symbols.add(normalize_futures_symbol(sym))
 
         enriched_rows = []
         for idx, row in enumerate(snapshot.get("rows", []), start=1):

@@ -28,12 +28,14 @@
             --panel: #fffdf8;
             --panel-strong: #ffffff;
             --text: #111827;
-            --muted: #6b7280;
+            --muted: #4b5563;
             --border: #111827;
             --accent: #ff8a00;
-            --success: #16a34a;
+            --accent-text: #9a3412;
+            --success: #166534;
             --danger: #dc2626;
             --warn: #f97316;
+            --warn-text: #9a3412;
             --shadow: 6px 6px 0 rgba(17, 24, 39, 0.9);
         }
 
@@ -58,6 +60,10 @@
             --border: #1e1e1e;
             --text: #eaeaea;
             --muted: #9ca3af;
+            --accent-text: #fb923c;
+            --success: #4ade80;
+            --danger: #f87171;
+            --warn-text: #fb923c;
             --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
             background-image: radial-gradient(circle at 50% -10%, #141414 0%, #0a0a0a 58%, #050505 100%);
         }
@@ -134,7 +140,7 @@
             height: 6px;
             border-radius: 999px;
             background: var(--accent);
-            box-shadow: 0 0 8px rgba(255, 138, 0, 0.7);
+            border: 1px solid rgba(17, 24, 39, 0.4);
             animation: breathe 2s ease-in-out infinite;
         }
 
@@ -628,11 +634,15 @@
             border-color: var(--border);
         }
 
+        body.dark-mode .panel-tier-main {
+            box-shadow: var(--shadow);
+        }
+
         body.dark-mode .nav-link.active {
             color: #111827;
             background: var(--accent);
             border-color: var(--border);
-            box-shadow: 4px 4px 0 rgba(17, 24, 39, 0.9);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
         }
 
         body.dark-mode .refresh-btn { color: var(--text); background: var(--panel); }
@@ -658,7 +668,7 @@
         .theme-brutal .text-slate-400,
         .theme-brutal .text-slate-500 { color: var(--muted) !important; }
         .theme-brutal .text-teal-200,
-        .theme-brutal .text-teal-300 { color: var(--accent) !important; }
+        .theme-brutal .text-teal-300 { color: var(--accent-text) !important; }
         .theme-brutal .text-emerald-300,
         .theme-brutal .text-emerald-400,
         .theme-brutal .text-green-400,
@@ -669,7 +679,7 @@
         .theme-brutal .text-red-500 { color: var(--danger) !important; }
         .theme-brutal .text-amber-300,
         .theme-brutal .text-amber-400,
-        .theme-brutal .text-yellow-400 { color: var(--accent) !important; }
+        .theme-brutal .text-yellow-400 { color: var(--accent-text) !important; }
         .theme-brutal .bg-gray-900,
         .theme-brutal .bg-gray-800,
         .theme-brutal .bg-slate-800,
@@ -1119,6 +1129,7 @@
 </div>
 </main>
 
+<script src="{{ common_js_url }}" defer></script>
 <script src="{{ leaderboard_js_url }}" defer></script>
 </body>
 </html>

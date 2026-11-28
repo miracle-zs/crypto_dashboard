@@ -236,21 +236,6 @@ class TradeReadRepository:
         conn.close()
         return [dict(row) for row in reversed(rows)]
 
-    def get_transfers(self):
-        conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT *
-            FROM transfers
-            WHERE (type != 'auto') OR (source_uid IS NOT NULL)
-            ORDER BY timestamp ASC
-            """
-        )
-        rows = cursor.fetchall()
-        conn.close()
-        return [dict(row) for row in rows]
-
     def get_transfer_timeline(self):
         conn = self.db._get_connection()
         cursor = conn.cursor()

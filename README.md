@@ -272,10 +272,9 @@ crypto_dashboard/
 │   │   ├── trades_api.py             # 交易明细、全局指标与目标设置
 │   │   └── watchnotes_api.py         # 自选观察标的备忘录
 │   ├── routes/                       # 前端 HTML 页面渲染路由
-│   │   ├── trades.py                 # 交易分析主页 (/)
 │   │   ├── leaderboard.py            # 涨幅榜页面 (/leaderboard)
 │   │   ├── crash_risk.py             # 暴跌雷达页面 (/crash-risk)
-│   │   └── system.py                 # 健康状态与日志 (/logs, /metrics)
+│   │   └── system.py                 # 核心页面路由 (/, /live-monitor, /metrics, /logs)
 │   ├── services/                     # 业务领域服务层
 │   │   ├── positions_service.py      # 持仓计算与读模型编排
 │   │   ├── balance_service.py        # 余额下采样与资金时序

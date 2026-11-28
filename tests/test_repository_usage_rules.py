@@ -120,7 +120,6 @@ def test_services_avoid_direct_db_calls_for_system_watchnotes_and_trades():
         "app/services/trade_query_service.py",
         "app/api/system_api.py",
         "app/routes/system.py",
-        "app/routes/trades.py",
     ]
     forbidden = [
         "db.get_daily_stats",

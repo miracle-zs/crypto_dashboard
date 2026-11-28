@@ -1,53 +1,5 @@
         lucide.createIcons({ attrs: { 'stroke-width': 1.6 } });
 
-        function escapeHtml(value) {
-            if (value === null || value === undefined) return '';
-            return String(value)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
-
-        // ============================================
-        // 0. Accessible Notifications (Toast)
-        // ============================================
-        function showToast(message, type = 'info') {
-            const container = document.getElementById('toast-container');
-            if (!container) {
-                console.warn(`[${type}] ${message}`);
-                return;
-            }
-
-            const toast = document.createElement('div');
-            toast.className = `toast toast-${type}`;
-            if (type === 'error' || type === 'warn') {
-                toast.setAttribute('role', 'alert');
-                toast.setAttribute('aria-live', 'assertive');
-            } else {
-                toast.setAttribute('role', 'status');
-                toast.setAttribute('aria-live', 'polite');
-            }
-
-            let icon = '';
-            if (type === 'success') icon = '<i data-lucide="check-circle" class="w-5 h-5 text-emerald-500"></i>';
-            else if (type === 'error') icon = '<i data-lucide="x-circle" class="w-5 h-5 text-rose-500"></i>';
-            else if (type === 'warn') icon = '<i data-lucide="alert-triangle" class="w-5 h-5 text-amber-500"></i>';
-            else icon = '<i data-lucide="info" class="w-5 h-5 text-cyan-500"></i>';
-
-            toast.innerHTML = `${icon}<span>${escapeHtml(message)}</span>`;
-            container.appendChild(toast);
-            if (window.lucide && typeof lucide.createIcons === 'function') {
-                lucide.createIcons();
-            }
-
-            setTimeout(() => {
-                toast.style.animation = 'toastFadeOut 0.3s forwards';
-                setTimeout(() => toast.remove(), 300);
-            }, 4000);
-        }
-
         // ============================================
         // 1. 数据获取 (Fetch from API)
         // ============================================
@@ -71,23 +23,6 @@
         function formatUsd(value) {
             const amount = Number(value);
             return Number.isFinite(amount) ? usdFormatter.format(amount) : '--';
-        }
-
-        async function adminFetch(url, options = {}) {
-            let token = sessionStorage.getItem('dashboardAdminToken') || '';
-            const send = (value) => fetch(url, {
-                ...options,
-                headers: { ...(options.headers || {}), ...(value ? { 'X-Admin-Token': value } : {}) }
-            });
-            let response = await send(token);
-            if (response.status === 401) {
-                token = window.prompt('请输入管理员 Token') || '';
-                if (token) {
-                    sessionStorage.setItem('dashboardAdminToken', token);
-                    response = await send(token);
-                }
-            }
-            return response;
         }
 
         function toggleTradeLogMobile() {
@@ -342,16 +277,6 @@
             updateTradePagination(latestTrades.length);
             renderSymbolLeaderboard(tradeAggregates.symbol_rank || { winners: [], losers: [] });
             initKpiFocus();
-        }
-
-        function updateLastUpdated() {
-            const el = document.getElementById('last-updated');
-            if (!el) return;
-            const ts = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' });
-            el.innerText = ts;
-            el.classList.remove('update-flash');
-            void el.offsetWidth;
-            el.classList.add('update-flash');
         }
 
         function applyMood(stats) {
@@ -843,7 +768,6 @@
                 }
             }
         }
-        const renderTradesTable = renderTable;
 
         function renderSymbolLeaderboard(symbolRank) {
             const redEl = document.getElementById('redlist');
@@ -1055,37 +979,11 @@
         }
 
         // Theme Handling
-        const btnThemeToggle = document.getElementById('btn-theme-toggle');
-        let isDarkMode = localStorage.getItem('theme') === 'dark';
-
-        function applyTheme(dark, skipFetch = false) {
-            const metaColorScheme = document.querySelector('meta[name="color-scheme"]');
-            if (metaColorScheme) {
-                metaColorScheme.setAttribute('content', dark ? 'dark' : 'light');
+        initThemeToggle({
+            onChange: (_dark, { isInit }) => {
+                if (!isInit) {
+                    // Refresh data to update charts theme
+                    fetchDashboardData();
+                }
             }
-            if (dark) {
-                document.documentElement.classList.add('dark-mode');
-                document.body.classList.add('dark-mode');
-                if (btnThemeToggle) btnThemeToggle.innerHTML = '<i data-lucide="sun" class="w-4 h-4"></i>';
-            } else {
-                document.documentElement.classList.remove('dark-mode');
-                document.body.classList.remove('dark-mode');
-                if (btnThemeToggle) btnThemeToggle.innerHTML = '<i data-lucide="moon" class="w-4 h-4"></i>';
-            }
-            lucide.createIcons();
-            if (!skipFetch) {
-                // Refresh data to update charts theme
-                fetchDashboardData();
-            }
-        }
-
-        if (btnThemeToggle) {
-            btnThemeToggle.addEventListener('click', () => {
-                isDarkMode = !isDarkMode;
-                localStorage.setItem('theme', isDarkMode ? 'dark' : 'light');
-                applyTheme(isDarkMode);
-            });
-        }
-
-        // Initialize Theme (skip redundant fetch since fetchDashboardData is called at startup)
-        applyTheme(isDarkMode, true);
+        });

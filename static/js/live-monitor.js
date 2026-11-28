@@ -1,15 +1,5 @@
         lucide.createIcons({ attrs: { 'stroke-width': 1.6 } });
 
-        function updateLastUpdated() {
-            const el = document.getElementById('last-updated');
-            if (!el) return;
-            const ts = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' });
-            el.innerText = ts;
-            el.classList.remove('update-flash');
-            void el.offsetWidth;
-            el.classList.add('update-flash');
-        }
-
         // -------------------------------------
         // 1. Configuration & State
         // -------------------------------------
@@ -37,7 +27,6 @@
         const btnViewPercent = document.getElementById('btn-view-percent');
         const btnViewBalance = document.getElementById('btn-view-balance');
         const btnToggleMarkers = document.getElementById('btn-toggle-markers');
-        const btnThemeToggle = document.getElementById('btn-theme-toggle');
         const equityDailyTargetInput = document.getElementById('equity-daily-target');
         const watchSymbolInput = document.getElementById('watch-symbol-input');
         const watchAddBtn = document.getElementById('watch-add-btn');
@@ -45,58 +34,10 @@
         const noonLossCheckTimeLabel = monitorConfig.noonLossCheckTimeLabel || '11:50';
         const noonReviewTimeLabel = monitorConfig.noonReviewTimeLabel || '23:02';
 
-        async function adminFetch(url, options = {}) {
-            let token = sessionStorage.getItem('dashboardAdminToken') || '';
-            const send = (value) => fetch(url, {
-                ...options,
-                headers: { ...(options.headers || {}), ...(value ? { 'X-Admin-Token': value } : {}) }
-            });
-            let response = await send(token);
-            if (response.status === 401) {
-                token = window.prompt('请输入管理员 Token') || '';
-                if (token) {
-                    sessionStorage.setItem('dashboardAdminToken', token);
-                    response = await send(token);
-                }
-            }
-            return response;
-        }
-
-        function escapeHtml(value) {
-            if (value === null || value === undefined) return '';
-            return String(value)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
-
         function getDailyTargetValue() {
             const value = Number(equityDailyTargetInput?.value);
             if (!Number.isFinite(value) || value < 0) return 1000;
             return value;
-        }
-
-        // Theme Handling
-        let isDarkMode = localStorage.getItem('theme') === 'dark';
-
-        function applyTheme(dark) {
-            document.documentElement.classList.toggle('dark-mode', Boolean(dark));
-            document.body.classList.toggle('dark-mode', Boolean(dark));
-            const metaColorScheme = document.querySelector('meta[name="color-scheme"]');
-            if (metaColorScheme) {
-                metaColorScheme.setAttribute('content', dark ? 'dark' : 'light');
-            }
-            if (btnThemeToggle) {
-                btnThemeToggle.innerHTML = dark
-                    ? '<i data-lucide="sun" class="w-4 h-4"></i>'
-                    : '<i data-lucide="moon" class="w-4 h-4"></i>';
-            }
-            lucide.createIcons();
-
-            // Update chart themes if they exist
-            updateChartTheme(dark);
         }
 
         function updateChartTheme(dark) {
@@ -114,14 +55,6 @@
                     theme: { mode: themeMode }
                 });
             }
-        }
-
-        if (btnThemeToggle) {
-            btnThemeToggle.addEventListener('click', () => {
-                isDarkMode = !isDarkMode;
-                localStorage.setItem('theme', isDarkMode ? 'dark' : 'light');
-                applyTheme(isDarkMode);
-            });
         }
 
         if (equityDailyTargetInput) {
@@ -144,8 +77,10 @@
             });
         }
 
-        // Initialize Theme
-        applyTheme(isDarkMode);
+        // Theme Handling
+        initThemeToggle({
+            onChange: (dark) => updateChartTheme(dark)
+        });
 
         // Time Range Click Handlers
         timeRangeButtons.forEach(button => {
@@ -221,8 +156,6 @@
         }
 
         async function fetchData() {
-            const startTime = Date.now();
-
             // 首屏关键路径：余额 + 持仓
             await Promise.all([fetchBalance(), fetchOpenPositions()]);
             // 次要面板空闲时再拉
@@ -1057,46 +990,9 @@
             logEl.appendChild(entry);
             logEl.scrollTop = logEl.scrollHeight;
         }
-        const addTerminalLog = logToTerminal;
 
         function showToast(message, type = 'info') {
-            const container = document.getElementById('toast-container');
-            if (!container) return;
-
-            const toast = document.createElement('div');
-            toast.className = `toast toast-${type}`;
-
-            let iconName = 'info';
-            let iconColor = 'text-cyan-500';
-            if (type === 'success') {
-                iconName = 'check-circle';
-                iconColor = 'text-emerald-500';
-            } else if (type === 'error') {
-                iconName = 'x-circle';
-                iconColor = 'text-rose-500';
-            } else if (type === 'warn') {
-                iconName = 'alert-triangle';
-                iconColor = 'text-amber-500';
-            }
-
-            const iconEl = document.createElement('i');
-            iconEl.setAttribute('data-lucide', iconName);
-            iconEl.className = `w-5 h-5 ${iconColor}`;
-
-            const textSpan = document.createElement('span');
-            textSpan.textContent = String(message ?? '');
-
-            toast.appendChild(iconEl);
-            toast.appendChild(textSpan);
-
-            container.appendChild(toast);
-            lucide.createIcons();
-
-            // Auto remove
-            setTimeout(() => {
-                toast.style.animation = 'fadeOut 0.3s forwards';
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
+            window.showToast(message, type);
         }
 
         function formatMinutes(minutes) {

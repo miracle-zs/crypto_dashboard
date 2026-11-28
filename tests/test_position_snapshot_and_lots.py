@@ -1,7 +1,6 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import pytest
 from app.database import Database
 from app.repositories.sync_write_repository import SyncWriteRepository
 

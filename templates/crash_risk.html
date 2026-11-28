@@ -22,12 +22,14 @@
             --panel: #fffdf8;
             --panel-strong: #ffffff;
             --text: #111827;
-            --muted: #6b7280;
+            --muted: #4b5563;
             --border: #111827;
             --accent: #ff8a00;
+            --accent-text: #9a3412;
             --danger: #dc2626;
             --warn: #f97316;
-            --success: #16a34a;
+            --warn-text: #9a3412;
+            --success: #166534;
             --shadow: 6px 6px 0 rgba(17, 24, 39, 0.9);
         }
 
@@ -38,6 +40,10 @@
             --text: #eaeaea;
             --muted: #9ca3af;
             --border: #1e1e1e;
+            --accent-text: #fb923c;
+            --danger: #f87171;
+            --warn-text: #fb923c;
+            --success: #4ade80;
             --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
         }
 
@@ -214,7 +220,7 @@
             height: 6px;
             border-radius: 999px;
             background: var(--accent);
-            box-shadow: 0 0 8px rgba(255, 138, 0, 0.7);
+            border: 1px solid rgba(17, 24, 39, 0.4);
             animation: breathe 2s ease-in-out infinite;
         }
 
@@ -404,19 +410,37 @@
         .score-pill.high,
         .stage-pill.high {
             background: rgba(220, 38, 38, 0.14);
-            color: #dc2626;
+            color: #b91c1c;
         }
 
         .score-pill.warn,
         .stage-pill.warn {
             background: rgba(249, 115, 22, 0.15);
-            color: #c2410c;
+            color: #9a3412;
         }
 
         .score-pill.watch,
         .stage-pill.watch {
             background: rgba(22, 163, 74, 0.12);
-            color: #15803d;
+            color: #166534;
+        }
+
+        body.dark-mode .score-pill,
+        body.dark-mode .stage-pill,
+        body.dark-mode .source-pill {
+            background: rgba(255, 255, 255, 0.06);
+        }
+        body.dark-mode .score-pill.high,
+        body.dark-mode .stage-pill.high {
+            color: #fca5a5;
+        }
+        body.dark-mode .score-pill.warn,
+        body.dark-mode .stage-pill.warn {
+            color: #fdba74;
+        }
+        body.dark-mode .score-pill.watch,
+        body.dark-mode .stage-pill.watch {
+            color: #86efac;
         }
 
         .driver-list {
@@ -736,6 +760,7 @@
         </section>
     </main>
 
+    <script src="{{ common_js_url }}" defer></script>
     <script src="{{ page_js_url }}" defer></script>
 </body>
 </html>

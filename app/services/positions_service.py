@@ -10,8 +10,7 @@ from app.core.async_utils import run_in_thread
 from app.core.read_model import get_read_model
 from app.core.symbols import normalize_futures_symbol
 from app.core.time import UTC8
-from app.logger import logger
-from app.repositories import DailyKlineRepository, SnapshotRepository, SyncRepository
+from app.repositories import SnapshotRepository, SyncRepository
 
 
 class PositionsService:
@@ -35,10 +34,6 @@ class PositionsService:
         days = hours // 24
         hours = hours % 24
         return f"{days}d {hours}h"
-
-    @staticmethod
-    def _normalize_symbol(symbol: str) -> str:
-        return normalize_futures_symbol(symbol)
 
     @staticmethod
     def _parse_local_snapshot_time(value):
@@ -120,7 +115,6 @@ class PositionsService:
     async def _build_open_positions_payload(self, db, today_snapshot_date: str, now: datetime) -> dict:
         sync_repo = SyncRepository(db)
         snapshot_repo = SnapshotRepository(db)
-        daily_kline_repo = DailyKlineRepository(db)
         profit_alert_threshold_pct = float(os.getenv("PROFIT_ALERT_THRESHOLD_PCT", "20") or 20)
         raw_positions, noon_loss_snapshot, noon_review_snapshot = await asyncio.gather(
             run_in_thread(sync_repo.get_open_positions),
@@ -155,6 +149,24 @@ class PositionsService:
             if (noon_review_snapshot and noon_review_ready) else 0.0
         )
 
+        risk_summary = {
+            "recent_loss_count": noon_loss_count,
+            "recent_loss_total_if_stop_now": noon_stop_loss_total,
+            "recent_loss_pct_of_balance": noon_stop_loss_pct,
+            "recent_loss_snapshot_date": today_snapshot_date if noon_loss_snapshot else None,
+            "recent_loss_snapshot_time": noon_snapshot_time,
+            "recent_loss_snapshot_ready": noon_loss_snapshot is not None,
+            "noon_review_snapshot_date": today_snapshot_date if noon_review_ready else None,
+            "noon_review_snapshot_time": noon_review_time,
+            "noon_review_snapshot_ready": noon_review_ready,
+            "noon_review_not_cut_count": noon_review_not_cut_count,
+            "noon_review_noon_cut_loss_total": noon_review_noon_cut_loss_total,
+            "noon_review_hold_loss_total": noon_review_hold_loss_total,
+            "noon_review_delta_loss_total": noon_review_delta_loss_total,
+            "noon_review_pct_of_balance": noon_review_pct_of_balance,
+            "profit_alert_threshold_pct": profit_alert_threshold_pct,
+        }
+
         if not raw_positions:
             return {
                 "as_of": now.isoformat(),
@@ -173,25 +185,11 @@ class PositionsService:
                     "concentration_top1": 0.0,
                     "concentration_top3": 0.0,
                     "concentration_hhi": 0.0,
-                    "recent_loss_count": noon_loss_count,
-                    "recent_loss_total_if_stop_now": noon_stop_loss_total,
-                    "recent_loss_pct_of_balance": noon_stop_loss_pct,
-                    "recent_loss_snapshot_date": today_snapshot_date if noon_loss_snapshot else None,
-                    "recent_loss_snapshot_time": noon_snapshot_time,
-                    "recent_loss_snapshot_ready": noon_loss_snapshot is not None,
-                    "noon_review_snapshot_date": today_snapshot_date if noon_review_ready else None,
-                    "noon_review_snapshot_time": noon_review_time,
-                    "noon_review_snapshot_ready": noon_review_ready,
-                    "noon_review_not_cut_count": noon_review_not_cut_count,
-                    "noon_review_noon_cut_loss_total": noon_review_noon_cut_loss_total,
-                    "noon_review_hold_loss_total": noon_review_hold_loss_total,
-                    "noon_review_delta_loss_total": noon_review_delta_loss_total,
-                    "noon_review_pct_of_balance": noon_review_pct_of_balance,
-                    "profit_alert_threshold_pct": profit_alert_threshold_pct
+                    **risk_summary,
                 }
             }
 
-        symbols_full = [self._normalize_symbol(pos["symbol"]) for pos in raw_positions]
+        symbols_full = [normalize_futures_symbol(pos["symbol"]) for pos in raw_positions]
         from app.services.market_price_service import MarketPriceService
         cached_quotes = {
             symbol: MarketPriceService.get_symbol_cached_price(symbol)
@@ -221,7 +219,7 @@ class PositionsService:
                 entry_amount = entry_price * qty
             entry_time_str = pos.get("entry_time")
 
-            symbol_full = self._normalize_symbol(symbol)
+            symbol_full = normalize_futures_symbol(symbol)
             mark_price, price_timestamp = cached_quotes[symbol_full]
             if mark_price is None or mark_price <= 0:
                 mark_price, price_timestamp = None, None
@@ -326,21 +324,7 @@ class PositionsService:
             "concentration_top1": concentration_top1 if notional_complete else None,
             "concentration_top3": concentration_top3 if notional_complete else None,
             "concentration_hhi": concentration_hhi if notional_complete else None,
-            "recent_loss_count": noon_loss_count,
-            "recent_loss_total_if_stop_now": noon_stop_loss_total,
-            "recent_loss_pct_of_balance": noon_stop_loss_pct,
-            "recent_loss_snapshot_date": today_snapshot_date if noon_loss_snapshot else None,
-            "recent_loss_snapshot_time": noon_snapshot_time,
-            "recent_loss_snapshot_ready": noon_loss_snapshot is not None,
-            "noon_review_snapshot_date": today_snapshot_date if noon_review_ready else None,
-            "noon_review_snapshot_time": noon_review_time,
-            "noon_review_snapshot_ready": noon_review_ready,
-            "noon_review_not_cut_count": noon_review_not_cut_count,
-            "noon_review_noon_cut_loss_total": noon_review_noon_cut_loss_total,
-            "noon_review_hold_loss_total": noon_review_hold_loss_total,
-            "noon_review_delta_loss_total": noon_review_delta_loss_total,
-            "noon_review_pct_of_balance": noon_review_pct_of_balance,
-            "profit_alert_threshold_pct": profit_alert_threshold_pct
+            **risk_summary,
         }
 
         price_timestamps = [row["price_as_of"] for row in positions if row["price_as_of"] is not None]

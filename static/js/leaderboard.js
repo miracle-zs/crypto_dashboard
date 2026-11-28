@@ -1,5 +1,3 @@
-    const themeKey = 'theme';
-    const btnTheme = document.getElementById('btn-theme-toggle');
     const btnRefresh = document.getElementById('btn-refresh');
     const statusText = document.getElementById('status-text');
     const lastUpdated = document.getElementById('last-updated');
@@ -71,37 +69,7 @@
         history: document.getElementById('metric-panel-history'),
     };
 
-    function setTheme(darkMode) {
-        document.documentElement.classList.toggle('dark-mode', darkMode);
-        document.body.classList.toggle('dark-mode', darkMode);
-        const metaColorScheme = document.querySelector('meta[name="color-scheme"]');
-        if (metaColorScheme) {
-            metaColorScheme.content = darkMode ? 'dark' : 'light';
-        }
-        localStorage.setItem(themeKey, darkMode ? 'dark' : 'light');
-        if (btnTheme) {
-            btnTheme.innerHTML = darkMode
-                ? '<i data-lucide="sun" class="w-4 h-4"></i>'
-                : '<i data-lucide="moon" class="w-4 h-4"></i>';
-            lucide.createIcons();
-        }
-    }
-
-    btnTheme?.addEventListener('click', () => {
-        setTheme(!document.body.classList.contains('dark-mode'));
-    });
-
-    setTheme(localStorage.getItem(themeKey) === 'dark');
-
-    function escapeHtml(value) {
-        if (value === null || value === undefined) return '';
-        return String(value)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
-    }
+    initThemeToggle();
 
     function formatVolume(value) {
         const num = Number(value) || 0;
@@ -142,13 +110,6 @@
         if (num < 0) return 'rank-down';
         if (num > 0) return 'rank-up';
         return 'rank-flat';
-    }
-
-    function getDeltaMeta(delta) {
-        if (typeof delta !== 'number') return {text: 'N/A', cls: 'rank-flat'};
-        if (delta > 0) return {text: `↑ +${delta}`, cls: 'rank-up'};
-        if (delta < 0) return {text: `↓ ${delta}`, cls: 'rank-down'};
-        return {text: '→ 0', cls: 'rank-flat'};
     }
 
     function setMobileBoard(board) {

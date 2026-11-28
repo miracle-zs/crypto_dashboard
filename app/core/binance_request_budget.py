@@ -112,14 +112,6 @@ class RollingWeightLimiter:
             self._prune(now)
             return sum(event_weight for _timestamp, event_weight in self._events)
 
-    def reset(self, *, max_weight: int | None = None) -> None:
-        with self._lock:
-            if max_weight is not None:
-                if int(max_weight) <= 0:
-                    raise ValueError("max_weight must be positive")
-                self.max_weight = int(max_weight)
-            self._events.clear()
-
     def set_max_weight(self, max_weight: int) -> None:
         """Change capacity without erasing requests still inside the window."""
         if int(max_weight) <= 0:

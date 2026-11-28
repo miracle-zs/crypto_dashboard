@@ -4,7 +4,6 @@
 import logging
 import os
 from pathlib import Path
-from datetime import datetime
 from logging.handlers import TimedRotatingFileHandler
 
 # 日志目录
@@ -86,10 +85,3 @@ def read_logs(lines: int = 200) -> list:
 
     all_lines = buffer.decode("utf-8", errors="replace").splitlines(keepends=True)
     return list(reversed(all_lines[-lines:]))
-
-
-def clear_logs():
-    """清空日志文件"""
-    with open(LOG_FILE, "w", encoding="utf-8") as f:
-        f.write("")
-    logger.info("日志已清空")

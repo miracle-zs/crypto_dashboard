@@ -1,6 +1,6 @@
 import json
 from datetime import datetime, timedelta, timezone
-from typing import Dict, List
+from typing import Dict
 
 ALLOWED_REBOUND_TABLES = {
     "rebound_7d_snapshots",

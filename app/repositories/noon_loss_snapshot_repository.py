@@ -24,18 +24,7 @@ class NoonLossSnapshotRepository:
             return None
 
     @staticmethod
-    def _row_to_noon_loss_snapshot(row) -> Dict:
-        data = dict(row)
-        rows_json = data.get("rows_json")
-        try:
-            data["rows"] = json.loads(rows_json) if rows_json else []
-        except Exception:
-            data["rows"] = []
-        data.pop("rows_json", None)
-        return data
-
-    @staticmethod
-    def _row_to_noon_loss_review_snapshot(row) -> Dict:
+    def _row_to_snapshot(row) -> Dict:
         data = dict(row)
         rows_json = data.get("rows_json")
         try:
@@ -63,7 +52,7 @@ class NoonLossSnapshotRepository:
             conn.close()
         if not row:
             return None
-        return self._row_to_noon_loss_snapshot(row)
+        return self._row_to_snapshot(row)
 
     def get_noon_loss_review_snapshot_by_date(self, snapshot_date: str):
         conn = self.db._get_connection()
@@ -86,7 +75,7 @@ class NoonLossSnapshotRepository:
             conn.close()
         if not row:
             return None
-        return self._row_to_noon_loss_review_snapshot(row)
+        return self._row_to_snapshot(row)
 
     def list_noon_loss_review_history(self, limit: int = 7) -> List[Dict]:
         conn = self.db._get_connection()

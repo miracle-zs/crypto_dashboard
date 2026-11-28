@@ -1,6 +1,5 @@
 from enum import Enum
 import threading
-import time
 from typing import Optional
 
 from app.binance_client import BinanceFuturesRestClient
@@ -60,12 +59,6 @@ class JobRuntimeController:
             return JobCategory.LIGHT
         return JobCategory.DEFAULT
 
-    def is_heavy_job(self, source: str) -> bool:
-        return self.resolve_category(source) == JobCategory.HEAVY
-
-    def is_light_job(self, source: str) -> bool:
-        return self.resolve_category(source) == JobCategory.LIGHT
-
     def try_acquire(self, source: str, category: Optional[JobCategory] = None) -> bool:
         if self.lock_wait_seconds <= 0:
             return True
@@ -124,11 +117,6 @@ class JobRuntimeController:
                     self._heavy_job_lock.release()
                 except RuntimeError:
                     pass
-
-    @staticmethod
-    def remaining_budget_seconds(started_at: float, total_budget_seconds: float) -> float:
-        elapsed = time.perf_counter() - started_at
-        return max(0.0, float(total_budget_seconds) - elapsed)
 
 
 def try_enter_slot(scheduler, source: str, category: JobCategory) -> bool:

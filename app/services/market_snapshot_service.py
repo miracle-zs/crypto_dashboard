@@ -63,10 +63,6 @@ def _get_usdt_perpetual_symbol_meta(scheduler, *, client=None):
     return symbols
 
 
-def _get_usdt_perpetual_symbols(scheduler):
-    return set(_get_usdt_perpetual_symbol_meta(scheduler).keys())
-
-
 def _is_listing_daily_candle(open_time_ms: int, onboard_date_ms) -> bool:
     try:
         onboard_ts = int(onboard_date_ms)
@@ -446,25 +442,4 @@ def build_all_market_snapshots(scheduler, utc8, *, now_utc: datetime | None = No
         "request_count": len(session.requests),
         "request_weight": session.total_weight,
     }
-
-
-def build_top_gainers_snapshot(scheduler, utc8):
-    """Compatibility entry point backed only by the local daily-kline cache."""
-    now_utc = datetime.now(timezone.utc)
-    market_view = _load_daily_market_view(scheduler, now_utc=now_utc)
-    session = WeightedRequestSession(scheduler.processor.client)
-    ticker_data = session.public_get("/fapi/v1/ticker/24hr")
-    if not ticker_data or not isinstance(ticker_data, list):
-        raise RuntimeError("无法获取 24hr ticker")
-    snapshot = calculate_top_gainers_snapshot(
-        ticker_data=ticker_data,
-        daily_klines_by_symbol=market_view,
-        utc8=utc8,
-        now_utc=now_utc,
-        min_quote_volume=scheduler.leaderboard_min_quote_volume,
-        max_symbols=scheduler.leaderboard_max_symbols,
-        top_n=scheduler.leaderboard_top_n,
-    )
-    snapshot["request_weight"] = session.total_weight
-    return snapshot
 

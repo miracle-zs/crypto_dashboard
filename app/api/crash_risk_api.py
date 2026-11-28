@@ -10,13 +10,9 @@ router = APIRouter()
 service = CrashRiskService()
 
 
-async def _run_snapshot_job(func, db):
-    return await run_in_thread(func, db)
-
-
 @router.get("/api/crash-risk", response_model=CrashRiskResponse)
 async def get_crash_risk(db=Depends(get_db)):
-    return await _run_snapshot_job(service.get_latest_crash_risk_snapshot, db)
+    return await run_in_thread(service.get_latest_crash_risk_snapshot, db)
 
 
 @router.post(
@@ -26,4 +22,4 @@ async def get_crash_risk(db=Depends(get_db)):
     dependencies=[Depends(require_admin_token)],
 )
 async def refresh_crash_risk(db=Depends(get_db)):
-    return await _run_snapshot_job(service.refresh_from_leaderboard_snapshot, db)
+    return await run_in_thread(service.refresh_from_leaderboard_snapshot, db)

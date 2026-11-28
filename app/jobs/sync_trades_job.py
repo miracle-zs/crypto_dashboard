@@ -67,7 +67,6 @@ def run_sync_trades_data_impl(
     symbols_elapsed = 0.0
     analyze_elapsed = 0.0
     save_trades_elapsed = 0.0
-    open_positions_elapsed = 0.0
     risk_check_elapsed = 0.0
     trades_saved = 0
     open_saved = 0
@@ -163,7 +162,6 @@ def run_sync_trades_data_impl(
             f"symbols={symbols_elapsed:.2f}s, "
             f"analyze={analyze_elapsed:.2f}s, "
             f"save={save_trades_elapsed:.2f}s, "
-            f"open_positions={open_positions_elapsed:.2f}s, "
             f"risk_check={risk_check_elapsed:.2f}s, "
             f"total={total_elapsed:.2f}s, "
             f"symbol_count={symbol_count}, "
@@ -193,7 +191,6 @@ def run_sync_trades_data_impl(
             f"symbols={symbols_elapsed:.2f}s, "
             f"analyze={analyze_elapsed:.2f}s, "
             f"save={save_trades_elapsed:.2f}s, "
-            f"open_positions={open_positions_elapsed:.2f}s, "
             f"risk_check={risk_check_elapsed:.2f}s, "
             f"total={total_elapsed:.2f}s"
         )

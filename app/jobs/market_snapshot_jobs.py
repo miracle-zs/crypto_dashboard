@@ -5,7 +5,6 @@ from app.logger import logger
 from app.notifier import send_server_chan_notification
 from app.services.market_snapshot_service import (
     build_all_market_snapshots,
-    build_top_gainers_snapshot,
     update_daily_kline_cache,
 )
 
@@ -66,10 +65,6 @@ def build_and_save_all_market_snapshots_job(scheduler, utc8):
         return {"ok": False, "reason": "exception", "message": str(exc)}
     finally:
         scheduler._release_api_job_slot()
-
-
-def build_top_gainers_snapshot_job(scheduler, utc8):
-    return build_top_gainers_snapshot(scheduler, utc8)
 
 
 def get_top_gainers_snapshot_job(scheduler, *, source: str, utc8):

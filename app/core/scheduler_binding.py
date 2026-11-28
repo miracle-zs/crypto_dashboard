@@ -20,7 +20,6 @@ SCHEDULER_CONFIG_FIELDS = (
     "daily_full_sync_minute",
     "use_time_filter",
     "enable_user_stream",
-    "force_full_sync",
     "enable_leaderboard_alert",
     "leaderboard_top_n",
     "leaderboard_min_quote_volume",

@@ -25,6 +25,7 @@ async def read_leaderboard_page(request: Request):
             "tailwind_css_url": static_asset_url("/static/css/tailwind.css"),
             "lucide_js_url": static_asset_url("/static/vendor/lucide.min.js"),
             "leaderboard_css_url": static_asset_url("/static/dark-unified.css"),
+            "common_js_url": static_asset_url("/static/js/common.js"),
             "leaderboard_js_url": static_asset_url("/static/js/leaderboard.js"),
         },
     )

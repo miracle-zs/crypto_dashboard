@@ -24,9 +24,7 @@ from app.core.trade_position_utils import (
     trim_entries_to_target_qty,
 )
 from app.core.trade_matching import (
-    is_liquidation_order as is_liquidation_order_core,
     match_orders_to_positions as match_orders_to_positions_core,
-    match_position_side as match_position_side_core,
 )
 from app.core.trade_dataframe_utils import merge_same_entry_positions
 from app.services.trade_api_gateway import (
@@ -138,20 +136,6 @@ class TradeDataProcessor:
         self, symbol: str, utc_day_start_ms: int
     ) -> tuple[str, int, Optional[float], float]:
         return fetch_open_price_for_key_service(self, symbol=symbol, utc_day_start_ms=utc_day_start_ms)
-
-    def get_recent_financial_flow(self, start_time: int) -> float:
-        """Calculate the sum of Realized PnL, Commission, and Funding Fees since start_time."""
-        endpoint = "/fapi/v1/income"
-        params = {"startTime": start_time, "limit": 1000}
-        income_data = self.client.signed_get(endpoint, params)
-        if not income_data:
-            return 0.0
-
-        flow = 0.0
-        for item in income_data:
-            if item.get("incomeType") in ("REALIZED_PNL", "COMMISSION", "FUNDING_FEE"):
-                flow += float(item.get("income", 0.0))
-        return flow
 
     def _fetch_income_history(
         self,
@@ -331,10 +315,6 @@ class TradeDataProcessor:
         return summarize_income_records(records, extra_loss_income_types=extra_loss_income_types)
 
     @staticmethod
-    def _is_liquidation_order(order: Dict) -> bool:
-        return is_liquidation_order_core(order)
-
-    @staticmethod
     def match_orders_to_positions(
         orders: List[Dict],
         symbol: str,
@@ -351,10 +331,6 @@ class TradeDataProcessor:
             initial_open_lots=initial_open_lots,
             return_open_lots=return_open_lots,
         )
-
-    @staticmethod
-    def _match_position_side(orders: List[Dict], symbol: str, side: str) -> List[Dict]:
-        return match_position_side_core(orders=orders, symbol=symbol, side=side)
 
     def get_traded_symbols(
         self,

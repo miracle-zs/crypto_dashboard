@@ -36,14 +36,14 @@ def resolve_sync_window(
                 start_dt = datetime.strptime(scheduler.start_date, "%Y-%m-%d").replace(tzinfo=utc8)
                 start_dt = start_dt.replace(hour=23, minute=0, second=0, microsecond=0)
                 since = int(start_dt.timestamp() * 1000)
-                logger.info(f"全量更新模式(FORCE_FULL_SYNC) - 从自定义日期 {scheduler.start_date} 开始")
+                logger.info(f"全量更新模式 - 从自定义日期 {scheduler.start_date} 开始")
             except ValueError as exc:
                 logger.error(f"日期格式错误: {exc}，使用默认DAYS_TO_FETCH")
                 effective_days = min(BINANCE_ORDER_HISTORY_SAFE_LOOKBACK_DAYS, int(scheduler.days_to_fetch))
                 since = int((datetime.now(utc8) - timedelta(days=effective_days)).timestamp() * 1000)
         else:
             effective_days = min(BINANCE_ORDER_HISTORY_SAFE_LOOKBACK_DAYS, int(scheduler.days_to_fetch))
-            logger.warning("FORCE_FULL_SYNC=1 但未设置 START_DATE，回退为 DAYS_TO_FETCH 窗口")
+            logger.warning("全量更新模式未设置 START_DATE，回退为 DAYS_TO_FETCH 窗口")
             since = int((datetime.now(utc8) - timedelta(days=effective_days)).timestamp() * 1000)
     elif last_entry_time:
         try:

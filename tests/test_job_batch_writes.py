@@ -233,3 +233,15 @@ def test_noon_loss_check_uses_batch_mark_price_map(monkeypatch):
     run_noon_loss_check(scheduler)
     assert calls["mark"] == 1
     assert calls["saved"] == 1
+
+
+def test_reentry_alert_respects_enable_flag(monkeypatch):
+    class NeverRiskRepo:
+        def get_open_positions(self):
+            raise AssertionError("should not query positions when reentry alert is disabled")
+
+    scheduler = SimpleNamespace(
+        enable_reentry_alert=False,
+        risk_repo=NeverRiskRepo(),
+    )
+    run_reentry_alert_check(scheduler)

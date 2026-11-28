@@ -33,6 +33,7 @@
         support_fragility: 'Support Fragility',
         trigger_confirmation: 'Trigger Confirm',
     };
+    const componentOrder = Object.keys(componentLabels);
 
     const state = {
         payload: null,
@@ -49,10 +50,6 @@
             body: '请稍后重试。',
         },
     };
-
-    function clamp(num, low, high) {
-        return Math.max(low, Math.min(high, num));
-    }
 
     function formatInteger(value) {
         const num = Number(value);
@@ -77,12 +74,7 @@
     }
 
     function escapeHtml(value) {
-        return formatText(value)
-            .replaceAll('&', '&amp;')
-            .replaceAll('<', '&lt;')
-            .replaceAll('>', '&gt;')
-            .replaceAll('"', '&quot;')
-            .replaceAll("'", '&#39;');
+        return window.escapeHtml(formatText(value));
     }
 
     function stageClass(stage) {
@@ -200,13 +192,6 @@
             });
         }
 
-        const componentOrder = [
-            'oi_divergence',
-            'price_extension',
-            'momentum_fade',
-            'support_fragility',
-            'trigger_confirmation',
-        ];
         componentOrder.forEach((key) => {
             const value = Number(componentScores[key] || 0);
             const chip = document.createElement('span');
@@ -253,13 +238,6 @@
             const tr = document.createElement('tr');
             tr.dataset.symbol = row.symbol || '';
             tr.tabIndex = 0;
-            const orderedComponents = [
-                'oi_divergence',
-                'price_extension',
-                'momentum_fade',
-                'support_fragility',
-                'trigger_confirmation',
-            ];
             tr.innerHTML = `
                 <td class="font-mono">${index + 1}</td>
                 <td class="symbol-cell">${escapeHtml(row.symbol)}</td>
@@ -274,7 +252,7 @@
                 </td>
                 <td>
                     <div class="flex flex-wrap gap-2">
-                        ${orderedComponents
+                        ${componentOrder
                             .filter((key) => Object.prototype.hasOwnProperty.call(row.component_scores || {}, key))
                             .map((key) => {
                                 const value = row.component_scores[key];
@@ -327,24 +305,6 @@
         const message = emptyMessages[kind] || emptyMessages.empty;
         if (els.emptyStateTitle) els.emptyStateTitle.textContent = message.title;
         if (els.emptyStateBody) els.emptyStateBody.textContent = message.body;
-    }
-
-    async function adminFetch(url, options = {}) {
-        let token = sessionStorage.getItem('dashboardAdminToken') || '';
-        const send = (value) => fetch(url, {
-            credentials: 'same-origin',
-            ...options,
-            headers: { ...(options.headers || {}), ...(value ? { 'X-Admin-Token': value } : {}) }
-        });
-        let response = await send(token);
-        if (response.status === 401) {
-            token = window.prompt('请输入管理员 Token') || '';
-            if (token) {
-                sessionStorage.setItem('dashboardAdminToken', token);
-                response = await send(token);
-            }
-        }
-        return response;
     }
 
     async function fetchCrashRisk(url, options = {}) {

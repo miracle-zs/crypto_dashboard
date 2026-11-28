@@ -146,20 +146,6 @@ class RiskRepository:
         conn.commit()
         conn.close()
 
-    def set_position_alerted(self, symbol: str, order_id: int):
-        conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            UPDATE open_positions
-            SET alerted = 1, last_alert_time = CURRENT_TIMESTAMP
-            WHERE symbol = ? AND order_id = ?
-            """,
-            (symbol, order_id),
-        )
-        conn.commit()
-        conn.close()
-
     def set_positions_alerted_batch(self, items):
         if not items:
             return 0
@@ -178,20 +164,6 @@ class RiskRepository:
         conn.close()
         return affected
 
-    def set_position_reentry_alerted(self, symbol: str, order_id: int):
-        conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            UPDATE open_positions
-            SET reentry_alerted = 1, reentry_alert_time = CURRENT_TIMESTAMP
-            WHERE symbol = ? AND order_id = ?
-            """,
-            (symbol, order_id),
-        )
-        conn.commit()
-        conn.close()
-
     def set_positions_reentry_alerted_batch(self, items):
         if not items:
             return 0
@@ -209,20 +181,6 @@ class RiskRepository:
         affected = cursor.rowcount
         conn.close()
         return affected
-
-    def set_position_profit_alerted(self, symbol: str, order_id: int):
-        conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            UPDATE open_positions
-            SET profit_alerted = 1, profit_alert_time = CURRENT_TIMESTAMP
-            WHERE symbol = ? AND order_id = ?
-            """,
-            (symbol, order_id),
-        )
-        conn.commit()
-        conn.close()
 
     def set_positions_profit_alerted_batch(self, items):
         if not items:

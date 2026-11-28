@@ -15,20 +15,12 @@ class LeaderboardService:
         self._cache_ttl_seconds = float(os.getenv("LEADERBOARD_CACHE_TTL_SECONDS", "10") or 10)
 
     @staticmethod
-    def _normalize_symbol(symbol: str) -> str:
-        return normalize_futures_symbol(symbol)
-
-    @staticmethod
     def _with_drawdown_defaults(row: dict) -> dict:
         return {
             **row,
             "drawdown_from_7d_high_pct": row.get("drawdown_from_7d_high_pct"),
             "drawdown_from_window_high_pct": row.get("drawdown_from_window_high_pct"),
         }
-
-    @staticmethod
-    def invalidate_leaderboard_cache() -> None:
-        get_read_model().invalidate(prefix="leaderboard:snapshot:")
 
     async def build_snapshot_response(self, db, date: Optional[str]):
         snapshot_repo = SnapshotRepository(db)
@@ -61,7 +53,7 @@ class LeaderboardService:
 
         if not snapshot:
             leaderboard_hour = int(os.getenv("LEADERBOARD_ALERT_HOUR", "7"))
-            leaderboard_minute = int(os.getenv("LEADERBOARD_ALERT_MINUTE", "40"))
+            leaderboard_minute = int(os.getenv("LEADERBOARD_ALERT_MINUTE", "30"))
             return {
                 "ok": False,
                 "reason": "no_snapshot",
@@ -78,7 +70,7 @@ class LeaderboardService:
             if not sym:
                 continue
             held_symbols.add(sym)
-            held_symbols.add(self._normalize_symbol(sym))
+            held_symbols.add(normalize_futures_symbol(sym))
 
         try:
             snap_date = datetime.strptime(snapshot["snapshot_date"], "%Y-%m-%d").date()

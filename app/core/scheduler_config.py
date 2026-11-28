@@ -63,7 +63,6 @@ class SchedulerConfig:
     daily_full_sync_minute: int
     use_time_filter: bool
     enable_user_stream: bool
-    force_full_sync: bool
     enable_leaderboard_alert: bool
     leaderboard_top_n: int
     leaderboard_min_quote_volume: float
@@ -150,7 +149,6 @@ def load_scheduler_config() -> SchedulerConfig:
         daily_full_sync_minute=daily_full_sync_minute,
         use_time_filter=_env_bool("SYNC_USE_TIME_FILTER", True),
         enable_user_stream=_env_bool("ENABLE_USER_STREAM", False),
-        force_full_sync=_env_bool("FORCE_FULL_SYNC", False),
         enable_leaderboard_alert=_env_bool("ENABLE_LEADERBOARD_ALERT", True),
         leaderboard_top_n=_env_int("LEADERBOARD_TOP_N", 10, minimum=1),
         leaderboard_min_quote_volume=_env_float("LEADERBOARD_MIN_QUOTE_VOLUME", 50_000_000, minimum=0.0),

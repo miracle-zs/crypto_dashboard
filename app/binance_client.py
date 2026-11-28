@@ -68,7 +68,6 @@ class BinanceFuturesRestClient:
         *,
         enabled: bool,
         per_minute: int = 0,
-        path_weights: Optional[Dict[str, int]] = None,
     ):
         with cls._throttle_lock:
             if not enabled:
@@ -84,19 +83,10 @@ class BinanceFuturesRestClient:
                 cls._request_budget_limiter = RollingWeightLimiter(capacity)
             else:
                 cls._request_budget_limiter.set_max_weight(capacity)
-            if path_weights:
-                logger.warning(
-                    "忽略旧版 path_weights 覆盖；请求权重统一按 endpoint + params 计算"
-                )
 
     @classmethod
     def _path_weight(cls, path: str, params: Optional[Dict[str, Any]] = None) -> int:
         return binance_request_weight(path, params)
-
-    @classmethod
-    def request_weight_last_60_seconds(cls) -> int:
-        limiter = cls._request_budget_limiter
-        return limiter.usage() if limiter is not None else 0
 
     def _sign_params(self, params: Dict[str, Any]) -> str:
         query_string = urlencode(params)
@@ -293,15 +283,6 @@ class BinanceFuturesRestClient:
 
     def signed_get(self, path: str, params: Optional[Dict[str, Any]] = None) -> Optional[Any]:
         return self.request("GET", path, params=params, signed=True)
-
-    def signed_post(self, path: str, params: Optional[Dict[str, Any]] = None) -> Optional[Any]:
-        return self.request("POST", path, params=params, signed=True)
-
-    def public_post(self, path: str, params: Optional[Dict[str, Any]] = None) -> Optional[Any]:
-        return self.request("POST", path, params=params, signed=False)
-
-    def public_put(self, path: str, params: Optional[Dict[str, Any]] = None) -> Optional[Any]:
-        return self.request("PUT", path, params=params, signed=False)
 
     def get_klines_1h(self, symbol: str, limit: int = 24):
         return self.public_get(

@@ -1,7 +1,4 @@
 import threading
-import time
-
-import pytest
 
 from app.core.job_runtime import JobRuntimeController
 

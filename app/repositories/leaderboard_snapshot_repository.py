@@ -389,6 +389,17 @@ class LeaderboardSnapshotRepository:
                 result[str(d)] = payload
         return result
 
+    @staticmethod
+    def _decode_daily_metrics_row(row) -> Dict:
+        data = dict(row)
+        for key in ("metric1_json", "metric2_json", "metric3_json"):
+            try:
+                data[key.replace("_json", "")] = json.loads(data.get(key) or "{}")
+            except Exception:
+                data[key.replace("_json", "")] = {}
+            data.pop(key, None)
+        return data
+
     def get_leaderboard_daily_metrics(self, snapshot_date: str):
         conn = self.db._get_connection()
         try:
@@ -407,14 +418,7 @@ class LeaderboardSnapshotRepository:
             conn.close()
         if not row:
             return None
-        data = dict(row)
-        for key in ("metric1_json", "metric2_json", "metric3_json"):
-            try:
-                data[key.replace("_json", "")] = json.loads(data.get(key) or "{}")
-            except Exception:
-                data[key.replace("_json", "")] = {}
-            data.pop(key, None)
-        return data
+        return self._decode_daily_metrics_row(row)
 
     def get_leaderboard_daily_metrics_by_dates(self, dates):
         normalized = [str(d) for d in dates if str(d).strip()]
@@ -438,13 +442,7 @@ class LeaderboardSnapshotRepository:
 
         result: Dict[str, Dict] = {}
         for row in rows:
-            item = dict(row)
-            for key in ("metric1_json", "metric2_json", "metric3_json"):
-                try:
-                    item[key.replace("_json", "")] = json.loads(item.get(key) or "{}")
-                except Exception:
-                    item[key.replace("_json", "")] = {}
-                item.pop(key, None)
+            item = self._decode_daily_metrics_row(row)
             snapshot_date = str(item.get("snapshot_date", ""))
             if snapshot_date:
                 result[snapshot_date] = item

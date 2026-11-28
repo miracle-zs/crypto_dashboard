@@ -2,7 +2,7 @@
 定时任务调度器 - 自动更新交易数据
 """
 from apscheduler.schedulers.background import BackgroundScheduler
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from typing import Optional
 import os
@@ -15,7 +15,7 @@ from app.database import Database
 from app.jobs.alert_jobs import run_profit_alert_check, run_reentry_alert_check
 from app.jobs.noon_loss_job import run_noon_loss_check, run_noon_loss_review
 from app.jobs.risk_jobs import run_long_held_positions_check, run_sleep_risk_check
-from app.jobs.sync_jobs import run_sync_open_positions, run_sync_trades_incremental
+from app.jobs.sync_jobs import run_sync_open_positions
 from app.jobs.sync_trades_job import run_sync_trades_data_impl
 from app.jobs.trades_compensation_jobs import (
     request_trades_compensation_job,
@@ -25,8 +25,6 @@ from app.jobs.trades_compensation_jobs import (
 from app.jobs.context import JobContext
 from app.jobs.market_snapshot_jobs import (
     build_and_save_all_market_snapshots_job,
-    build_top_gainers_snapshot_job,
-    get_top_gainers_snapshot_job,
     refresh_daily_kline_cache_job,
     send_morning_top_gainers_job,
 )
@@ -371,16 +369,6 @@ class TradeDataScheduler:
             return {}
         return MarketPriceService.get_mark_price_map(symbols, self.processor.client)
 
-    @staticmethod
-    def _parse_entry_time_utc8(entry_time_value) -> datetime | None:
-        """解析数据库中的 entry_time（当前按 UTC+8 存储）为 timezone-aware datetime。"""
-        if not entry_time_value:
-            return None
-        try:
-            return datetime.strptime(str(entry_time_value), '%Y-%m-%d %H:%M:%S').replace(tzinfo=UTC8)
-        except ValueError:
-            return None
-
     def check_same_symbol_reentry_alert(self):
         return run_reentry_alert_check(self.job_context)
 
@@ -407,26 +395,11 @@ class TradeDataScheduler:
             send_notification=send_notification,
         )
 
-    def backfill_noon_loss_review(self, snapshot_date: str, send_notification: bool = False):
-        """手动回填指定日期的午间止损复盘结果。"""
-        logger.info(
-            f"开始手动回填午间止损复盘: snapshot_date={snapshot_date}, "
-            f"send_notification={send_notification}"
-        )
-        self.review_noon_loss_at_night(snapshot_date=snapshot_date, send_notification=send_notification)
-
-    def _build_top_gainers_snapshot(self):
-        return build_top_gainers_snapshot_job(self.job_context, UTC8)
-
     def refresh_daily_kline_cache(self):
         return refresh_daily_kline_cache_job(self.job_context)
 
     def build_and_save_all_market_snapshots(self):
         return build_and_save_all_market_snapshots_job(self.job_context, UTC8)
-
-    def get_top_gainers_snapshot(self, source: str = "涨幅榜接口"):
-        """获取涨幅榜快照（带冷却与互斥保护），供API或任务复用。"""
-        return get_top_gainers_snapshot_job(self.job_context, source=source, utc8=UTC8)
 
     def send_morning_top_gainers(self):
         """每天早上发送币安合约涨跌幅榜（按UTC当日开盘到当前涨跌幅）"""

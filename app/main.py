@@ -3,9 +3,7 @@ from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 
 from app.api.balance_api import router as balance_api_router
 from app.api.crash_risk_api import router as crash_risk_api_router
@@ -21,9 +19,7 @@ from app.logger import logger
 from app.routes.crash_risk import router as crash_risk_router
 from app.routes.leaderboard import router as leaderboard_router
 from app.routes.system import router as system_router
-from app.routes.trades import router as trades_router
 from app.scheduler import get_scheduler, should_start_scheduler
-from app.static_assets import static_asset_url
 from app.user_stream import BinanceUserDataStream
 
 load_dotenv()
@@ -31,18 +27,6 @@ load_dotenv()
 scheduler = None
 user_stream = None
 API_METRIC_LOG_ENABLED = os.getenv("ENABLE_API_METRIC_LOG", "0").strip().lower() in ("1", "true", "yes")
-
-
-def _time_label(hour_env: str, minute_env: str, default_hour: int, default_minute: int) -> str:
-    try:
-        hour = int(os.getenv(hour_env, str(default_hour)))
-    except ValueError:
-        hour = default_hour
-    try:
-        minute = int(os.getenv(minute_env, str(default_minute)))
-    except ValueError:
-        minute = default_minute
-    return f"{hour % 24:02d}:{minute % 60:02d}"
 
 
 @asynccontextmanager
@@ -95,7 +79,6 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Zero Gravity Dashboard", lifespan=lifespan)
-templates = Jinja2Templates(directory="templates")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 app.state.scheduler = None
 app.state.context = None
@@ -134,7 +117,6 @@ async def request_metrics_middleware(request: Request, call_next):
             )
 
 app.include_router(system_router)
-app.include_router(trades_router)
 app.include_router(leaderboard_router)
 app.include_router(crash_risk_router)
 app.include_router(system_api_router)
@@ -145,48 +127,3 @@ app.include_router(positions_api_router)
 app.include_router(watchnotes_api_router)
 app.include_router(rebound_api_router)
 app.include_router(balance_api_router)
-
-
-@app.get("/live-monitor", response_class=HTMLResponse)
-async def read_live_monitor(request: Request):
-    return templates.TemplateResponse(
-        request,
-        "live_monitor.html",
-        {
-            "noon_loss_check_time_label": _time_label("NOON_LOSS_CHECK_HOUR", "NOON_LOSS_CHECK_MINUTE", 11, 50),
-            "noon_review_time_label": _time_label("NOON_REVIEW_HOUR", "NOON_REVIEW_MINUTE", 23, 2),
-            "tailwind_css_url": static_asset_url("/static/css/tailwind.css"),
-            "lucide_js_url": static_asset_url("/static/vendor/lucide.min.js"),
-            "apexcharts_js_url": static_asset_url("/static/vendor/apexcharts.min.js"),
-            "dark_css_url": static_asset_url("/static/dark-unified.css"),
-            "page_js_url": static_asset_url("/static/js/live-monitor.js"),
-        },
-    )
-
-
-@app.get("/metrics", response_class=HTMLResponse)
-async def read_metrics(request: Request):
-    return templates.TemplateResponse(
-        request,
-        "metrics.html",
-        {
-            "noon_loss_check_time_label": _time_label("NOON_LOSS_CHECK_HOUR", "NOON_LOSS_CHECK_MINUTE", 11, 50),
-            "tailwind_css_url": static_asset_url("/static/css/tailwind.css"),
-            "lucide_js_url": static_asset_url("/static/vendor/lucide.min.js"),
-            "dark_css_url": static_asset_url("/static/dark-unified.css"),
-            "page_js_url": static_asset_url("/static/js/metrics.js"),
-        },
-    )
-
-
-@app.get("/logs", response_class=HTMLResponse)
-async def read_logs_page(request: Request):
-    return templates.TemplateResponse(
-        request,
-        "logs.html",
-        {
-            "tailwind_css_url": static_asset_url("/static/css/tailwind.css"),
-            "lucide_js_url": static_asset_url("/static/vendor/lucide.min.js"),
-            "dark_css_url": static_asset_url("/static/dark-unified.css"),
-        },
-    )

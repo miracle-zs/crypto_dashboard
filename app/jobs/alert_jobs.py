@@ -9,6 +9,8 @@ UTC8 = ZoneInfo("Asia/Shanghai")
 
 def run_reentry_alert_check(scheduler):
     """同币在 UTC 当天内重复开仓提醒（每笔重复开仓仅提醒一次）。"""
+    if not getattr(scheduler, "enable_reentry_alert", True):
+        return
     try:
         positions = scheduler.risk_repo.get_open_positions()
         if not positions:

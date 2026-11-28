@@ -1,7 +1,7 @@
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timezone, timedelta
-from typing import Dict, List, Optional, Tuple
+from datetime import timezone, timedelta
+from typing import Dict, List, Optional
 
 import pandas as pd
 
@@ -114,7 +114,6 @@ def extract_symbol_closed_positions(
             "last_id": max(trade_ids) if trade_ids else None,
             "last_time_ms": max(trade_times) if trade_times else None,
         }
-        sync_repo = getattr(processor, "sync_repo", None)
         if sync_repo is not None and hasattr(sync_repo, "save_execution_facts"):
             try:
                 sync_repo.save_execution_facts(trades)
@@ -621,6 +620,39 @@ def analyze_orders(
     return df
 
 
+def _build_incomplete_open_position(
+    processor,
+    *,
+    symbol: str,
+    real_net_qty: float,
+) -> List[Dict]:
+    base = symbol[:-4] if symbol.endswith("USDT") else symbol
+    side_str = "LONG" if real_net_qty > 0 else "SHORT"
+    entry_price = None
+    raw_risk = getattr(processor, "_latest_position_risk_map", {})
+    risk_info = raw_risk.get((symbol, side_str)) or raw_risk.get(symbol)
+    if risk_info:
+        try:
+            candidate_price = float(risk_info.get("entryPrice"))
+            entry_price = candidate_price if candidate_price > 0 else None
+        except (ValueError, TypeError):
+            pass
+    entry_amount = entry_price * abs(real_net_qty) if entry_price is not None else None
+    return [
+        {
+            "date": None,
+            "symbol": base,
+            "side": side_str,
+            "entry_time": None,
+            "entry_price": entry_price,
+            "qty": abs(real_net_qty),
+            "entry_amount": entry_amount,
+            "order_id": 0,
+            "is_incomplete": True,
+        }
+    ]
+
+
 def extract_open_positions_for_symbol(
     processor,
     *,
@@ -641,32 +673,11 @@ def extract_open_positions_for_symbol(
     )
     if not orders:
         if abs(real_net_qty) > 0.0001:
-            base = symbol[:-4] if symbol.endswith("USDT") else symbol
-            side_str = "LONG" if real_net_qty > 0 else "SHORT"
-            entry_price = None
-            raw_risk = getattr(processor, "_latest_position_risk_map", {})
-            risk_info = raw_risk.get((symbol, side_str)) or raw_risk.get(symbol)
-            if risk_info:
-                try:
-                    candidate_price = float(risk_info.get("entryPrice"))
-                    entry_price = candidate_price if candidate_price > 0 else None
-                except (ValueError, TypeError):
-                    pass
-            entry_amount = entry_price * abs(real_net_qty) if entry_price is not None else None
-            fallback_pos = [
-                {
-                    "date": None,
-                    "symbol": base,
-                    "side": side_str,
-                    "entry_time": None,
-                    "entry_price": entry_price,
-                    "qty": abs(real_net_qty),
-                    "entry_amount": entry_amount,
-                    "order_id": 0,
-                    "is_incomplete": True,
-                }
-            ]
-            return fallback_pos, time.perf_counter() - started_at
+            return _build_incomplete_open_position(
+                processor,
+                symbol=symbol,
+                real_net_qty=real_net_qty,
+            ), time.perf_counter() - started_at
 
         return [], time.perf_counter() - started_at
 
@@ -754,30 +765,11 @@ def extract_open_positions_for_symbol(
             "is_incomplete": True,
         })
     if not output and abs(real_net_qty) > 0.0001:
-        base = symbol[:-4] if symbol.endswith("USDT") else symbol
-        entry_price = None
-        raw_risk = getattr(processor, "_latest_position_risk_map", {})
-        risk_info = raw_risk.get((symbol, side_str)) or raw_risk.get(symbol)
-        if risk_info:
-            try:
-                candidate_price = float(risk_info.get("entryPrice"))
-                entry_price = candidate_price if candidate_price > 0 else None
-            except (ValueError, TypeError):
-                pass
-        entry_amount = entry_price * abs(real_net_qty) if entry_price is not None else None
-        output = [
-            {
-                "date": None,
-                "symbol": base,
-                "side": side_str,
-                "entry_time": None,
-                "entry_price": entry_price,
-                "qty": abs(real_net_qty),
-                "entry_amount": entry_amount,
-                "order_id": 0,
-                "is_incomplete": True,
-            }
-        ]
+        output = _build_incomplete_open_position(
+            processor,
+            symbol=symbol,
+            real_net_qty=real_net_qty,
+        )
     return output, time.perf_counter() - started_at
 
 

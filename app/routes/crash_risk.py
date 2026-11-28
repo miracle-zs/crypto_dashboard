@@ -16,6 +16,7 @@ async def read_crash_risk_page(request: Request):
         {
             "tailwind_css_url": static_asset_url("/static/css/tailwind.css"),
             "dark_css_url": static_asset_url("/static/dark-unified.css"),
+            "common_js_url": static_asset_url("/static/js/common.js"),
             "page_js_url": static_asset_url("/static/js/crash-risk.js"),
         },
     )

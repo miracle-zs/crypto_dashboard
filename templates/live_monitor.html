@@ -31,12 +31,14 @@
             --panel-strong: #ffffff;
             --border: #111827;
             --text: #111827;
-            --muted: #6b7280;
+            --muted: #4b5563;
             --primary: #111827;
             --accent: #ff8a00;
-            --success: #16a34a;
+            --accent-text: #9a3412;
+            --success: #166534;
             --danger: #dc2626;
             --warn: #f97316;
+            --warn-text: #9a3412;
             --shadow: 6px 6px 0 rgba(17, 24, 39, 0.9);
         }
 
@@ -50,6 +52,10 @@
             --text: #eaeaea;
             --muted: #9ca3af;
             --primary: #eaeaea;
+            --accent-text: #fb923c;
+            --success: #4ade80;
+            --danger: #f87171;
+            --warn-text: #fb923c;
             --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5);
         }
 
@@ -166,7 +172,7 @@
             height: 6px;
             border-radius: 999px;
             background: var(--accent);
-            box-shadow: 0 0 8px rgba(255, 138, 0, 0.7);
+            border: 1px solid rgba(17, 24, 39, 0.4);
             animation: breathe 2s ease-in-out infinite;
         }
         @keyframes breathe {
@@ -326,18 +332,18 @@
             animation: update-glow 0.6s ease;
         }
         @keyframes update-glow {
-            0% { color: var(--muted); text-shadow: none; }
-            50% { color: var(--accent); text-shadow: 0 0 8px rgba(255, 138, 0, 0.5); }
-            100% { color: var(--muted); text-shadow: none; }
+            0% { color: var(--muted); }
+            50% { color: var(--accent-text); }
+            100% { color: var(--muted); }
         }
 
         .pulse-text {
             animation: pulse-glow 2s infinite;
         }
         @keyframes pulse-glow {
-            0% { text-shadow: 0 0 6px rgba(255, 138, 0, 0.2); }
-            50% { text-shadow: 0 0 16px rgba(255, 138, 0, 0.4); }
-            100% { text-shadow: 0 0 6px rgba(255, 138, 0, 0.2); }
+            0% { opacity: 0.88; }
+            50% { opacity: 1; }
+            100% { opacity: 0.88; }
         }
 
         .table-head {
@@ -356,7 +362,7 @@
         .theme-brutal .text-slate-400,
         .theme-brutal .text-slate-500 { color: var(--muted) !important; }
         .theme-brutal .text-teal-200,
-        .theme-brutal .text-teal-300 { color: var(--accent) !important; }
+        .theme-brutal .text-teal-300 { color: var(--accent-text) !important; }
         .theme-brutal .text-emerald-300,
         .theme-brutal .text-emerald-400,
         .theme-brutal .text-green-400,
@@ -367,7 +373,7 @@
         .theme-brutal .text-red-500 { color: var(--danger) !important; }
         .theme-brutal .text-amber-300,
         .theme-brutal .text-amber-400,
-        .theme-brutal .text-yellow-400 { color: var(--accent) !important; }
+        .theme-brutal .text-yellow-400 { color: var(--accent-text) !important; }
         .theme-brutal .bg-gray-900,
         .theme-brutal .bg-gray-800,
         .theme-brutal .bg-slate-800,
@@ -386,7 +392,7 @@
         .theme-brutal .border-emerald-500\/30 { border-color: rgba(22, 163, 74, 0.4) !important; }
         .theme-brutal .border-rose-500\/30 { border-color: rgba(220, 38, 38, 0.4) !important; }
         .theme-brutal .bg-cyan-600,
-        .theme-brutal .bg-cyan-700 { background-color: var(--accent) !important; }
+        .theme-brutal .bg-cyan-700 { background-color: var(--accent) !important; color: #111827 !important; }
         .theme-brutal .border-cyan-500,
         .theme-brutal .border-cyan-400 { border-color: var(--border) !important; }
 
@@ -408,7 +414,7 @@
         }
         .terminal-text::before {
             content: "> ";
-            color: var(--accent);
+            color: var(--accent-text);
         }
         body.mood-down .glass-panel {
             border-color: rgba(17, 24, 39, 0.8);
@@ -465,18 +471,33 @@
         }
         .risk-safe {
             background: rgba(16, 185, 129, 0.15);
-            color: #34d399;
-            border: 1px solid rgba(16, 185, 129, 0.4);
+            color: #166534;
+            border: 1px solid rgba(22, 101, 52, 0.35);
         }
         .risk-caution {
             background: rgba(245, 158, 11, 0.15);
-            color: #fbbf24;
-            border: 1px solid rgba(245, 158, 11, 0.4);
+            color: #9a3412;
+            border: 1px solid rgba(154, 52, 18, 0.35);
         }
         .risk-danger {
             background: rgba(239, 68, 68, 0.15);
+            color: #b91c1c;
+            border: 1px solid rgba(185, 28, 28, 0.35);
+        }
+        html.dark-mode .risk-safe,
+        body.dark-mode .risk-safe {
+            color: #4ade80;
+            border-color: rgba(74, 222, 128, 0.4);
+        }
+        html.dark-mode .risk-caution,
+        body.dark-mode .risk-caution {
+            color: #fbbf24;
+            border-color: rgba(251, 191, 36, 0.4);
+        }
+        html.dark-mode .risk-danger,
+        body.dark-mode .risk-danger {
             color: #f87171;
-            border: 1px solid rgba(239, 68, 68, 0.4);
+            border-color: rgba(248, 113, 113, 0.4);
         }
         /* Toast Notifications */
         #toast-container {
@@ -520,7 +541,7 @@
             from { transform: translateX(100%); opacity: 0; }
             to { transform: translateX(0); opacity: 1; }
         }
-        @keyframes fadeOut {
+        @keyframes toastFadeOut {
             to { opacity: 0; transform: translateY(10px); }
         }
     </style>
@@ -1012,4 +1033,5 @@
             noonReviewTimeLabel: "{{ noon_review_time_label }}",
         };
     </script>
+    <script src="{{ common_js_url }}" defer></script>
     <script src="{{ page_js_url }}" defer></script>
