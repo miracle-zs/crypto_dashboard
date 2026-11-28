@@ -242,7 +242,7 @@
                 <td class="font-mono">${index + 1}</td>
                 <td class="symbol-cell">${escapeHtml(row.symbol)}</td>
                 <td><span class="score-pill ${rowRankClass(row)}">${formatScore(row.risk_score)}</span></td>
-                <td><span class="stage-pill ${stageClass(row.stage)}">${formatStage(row.stage)}</span></td>
+                <td><span class="stage-pill ${stageClass(row.stage)}">${escapeHtml(formatStage(row.stage))}</span></td>
                 <td>
                     <div class="driver-list">
                         ${(Array.isArray(row.drivers) && row.drivers.length
@@ -333,7 +333,14 @@
             return payload;
         } catch (error) {
             console.error('Failed to load crash risk data', error);
+            state.payload = null;
+            state.selectedSymbol = null;
             setRefreshState('Load failed', 'high');
+            renderSnapshotSummary(null);
+            renderSummary(null);
+            if (els.tableShell) {
+                els.tableShell.classList.add('hidden');
+            }
             if (els.emptyState) {
                 els.emptyState.classList.remove('hidden');
                 setEmptyState('error');

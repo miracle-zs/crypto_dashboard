@@ -1,7 +1,9 @@
 import asyncio
+import math
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from pydantic import BaseModel
 
 from app.core.async_utils import run_in_thread
 from app.core.deps import get_db
@@ -11,6 +13,20 @@ from app.services import TradeQueryService
 from app.repositories import SyncRepository, TradeRepository
 
 router = APIRouter()
+
+
+class MonthlyTargetPayload(BaseModel):
+    """JSON body payload for updating the monthly profit target."""
+
+    target: float
+
+
+class SetLongTermPayload(BaseModel):
+    """JSON body payload for toggling a position's long-term flag."""
+
+    symbol: str
+    order_id: int
+    is_long_term: bool
 
 
 def _trade_queries(db) -> TradeQueryService:
@@ -67,25 +83,48 @@ async def get_monthly_progress(db=Depends(get_db)):
 
 @router.post("/api/monthly-target", dependencies=[Depends(require_admin_token)])
 async def set_monthly_target(
-    target: float = Query(..., description="Monthly target amount"),
-    db=Depends(get_db)
+    payload: Optional[MonthlyTargetPayload] = Body(None),
+    target: Optional[float] = Query(None, description="Monthly target amount"),
+    db=Depends(get_db),
 ):
-    if target <= 0:
+    effective_target = payload.target if payload is not None else target
+    if effective_target is None:
+        raise HTTPException(status_code=422, detail="target is required")
+    if not math.isfinite(effective_target) or effective_target <= 0:
         raise HTTPException(status_code=400, detail="目标金额必须大于0")
 
-    return await run_in_thread(_trade_queries(db).set_monthly_target, target)
+    return await run_in_thread(_trade_queries(db).set_monthly_target, effective_target)
 
 
 @router.post("/api/positions/set-long-term", dependencies=[Depends(require_admin_token)])
 async def set_long_term(
-    symbol: str,
-    order_id: int,
-    is_long_term: bool,
-    db=Depends(get_db)
+    payload: Optional[SetLongTermPayload] = Body(None),
+    symbol: Optional[str] = Query(None),
+    order_id: Optional[int] = Query(None),
+    is_long_term: Optional[bool] = Query(None),
+    db=Depends(get_db),
 ):
+    if payload is not None:
+        effective_symbol = payload.symbol
+        effective_order_id = payload.order_id
+        effective_is_long_term = payload.is_long_term
+    else:
+        if symbol is None or order_id is None or is_long_term is None:
+            raise HTTPException(
+                status_code=422,
+                detail="symbol, order_id, and is_long_term are required",
+            )
+        effective_symbol = symbol
+        effective_order_id = order_id
+        effective_is_long_term = is_long_term
+
+    normalized_symbol = effective_symbol.strip()
+    if not normalized_symbol:
+        raise HTTPException(status_code=400, detail="symbol 不能为空")
+
     return await run_in_thread(
         _trade_queries(db).set_position_long_term,
-        symbol,
-        order_id,
-        is_long_term,
+        normalized_symbol,
+        effective_order_id,
+        effective_is_long_term,
     )

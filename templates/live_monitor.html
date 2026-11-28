@@ -395,6 +395,7 @@
         .theme-brutal .bg-cyan-700 { background-color: var(--accent) !important; color: #111827 !important; }
         .theme-brutal .border-cyan-500,
         .theme-brutal .border-cyan-400 { border-color: var(--border) !important; }
+        .theme-brutal .text-\[color\:var\(--text\)\] { color: var(--text); }
 
         body.mood-down::before {
             opacity: 0.25;
@@ -687,14 +688,14 @@
                         </div>
 
                         <div class="flex items-center gap-1 bg-slate-800 rounded p-1">
-                            <label for="equity-daily-target" class="text-[10px] text-black px-1">目标/日</label>
+                            <label for="equity-daily-target" class="text-[10px] text-[color:var(--text)] px-1">目标/日</label>
                             <input
                                 id="equity-daily-target"
                                 type="number"
                                 min="0"
                                 step="100"
                                 value="1000"
-                                class="w-20 px-2 py-1 text-[11px] rounded bg-slate-900 border border-amber-700/60 text-black font-mono text-right focus:outline-none focus:border-amber-400"
+                                class="w-20 px-2 py-1 text-[11px] rounded bg-slate-900 border border-amber-700/60 text-[color:var(--text)] font-mono text-right focus:outline-none focus:border-amber-400"
                             />
                         </div>
 

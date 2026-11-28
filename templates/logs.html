@@ -387,6 +387,12 @@
         .log-debug { color: var(--muted); }
         .log-time { color: var(--muted); }
         .log-level { font-weight: 700; }
+        #levelFilter:focus-visible,
+        #searchInput:focus-visible {
+            outline: 2px solid var(--accent-text);
+            outline-offset: 2px;
+            border-color: var(--accent-text) !important;
+        }
 
     </style>
     <link rel="stylesheet" href="{{ dark_css_url }}">
@@ -439,17 +445,18 @@
             <div class="flex flex-wrap items-center gap-2 md:gap-4">
                 <!-- 筛选 -->
                 <label for="levelFilter" class="sr-only">Filter by Log Level</label>
-                <select id="levelFilter" aria-label="Filter by Log Level" class="bg-gray-900 border border-gray-700 rounded px-3 py-1 text-sm text-gray-300 focus:outline-none focus:border-cyan-500">
+                <select id="levelFilter" aria-label="Filter by Log Level" class="bg-gray-900 border border-gray-700 rounded px-3 py-1 text-sm text-gray-300">
                     <option value="all">All Levels</option>
                     <option value="ERROR">ERROR</option>
                     <option value="WARN">WARNING</option>
                     <option value="INFO">INFO</option>
+                    <option value="DEBUG">DEBUG</option>
                 </select>
 
                 <!-- 搜索 -->
                 <label for="searchInput" class="sr-only">Search Logs</label>
                 <input type="text" id="searchInput" placeholder="Search..." aria-label="Search Logs"
-                    class="bg-gray-900 border border-gray-700 rounded px-3 py-1 text-sm text-gray-300 w-32 md:w-40 focus:outline-none focus:border-cyan-500">
+                    class="bg-gray-900 border border-gray-700 rounded px-3 py-1 text-sm text-gray-300 w-32 md:w-40">
 
                 <!-- 自动刷新 -->
                 <label class="flex items-center gap-1 md:gap-2 text-xs md:text-sm text-gray-400 cursor-pointer">
@@ -502,6 +509,7 @@
         async function fetchLogs() {
             try {
                 const res = await fetch('/api/logs?lines=500');
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const data = await res.json();
                 allLogs = data.logs || [];
                 renderLogs();
@@ -546,7 +554,7 @@
                 // 高亮时间戳
                 const formatted = escapeHtml(line)
                     .replace(/^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})/, '<span class="log-time">$1</span>')
-                    .replace(/\| (INFO|WARN|ERROR|DEBUG)/, '| <span class="log-level">$1</span>');
+                    .replace(/\| (INFO|WARNING|WARN|ERROR|DEBUG)\b/, '| <span class="log-level">$1</span>');
 
                 return `<div class="log-line ${levelClass} px-2 py-1">${formatted}</div>`;
             }).join('');

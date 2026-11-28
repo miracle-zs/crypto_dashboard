@@ -9,19 +9,76 @@
             .replace(/'/g, '&#39;');
     }
 
+    let adminTokenPromptPromise = null;
+
+    async function fetchJson(url, options = {}) {
+        const response = await fetch(url, options);
+        if (!response.ok) {
+            let detail = '';
+            const payload = await response.json().catch(() => null);
+            if (payload && typeof payload === 'object') {
+                if (typeof payload.detail === 'string') {
+                    detail = payload.detail;
+                } else if (Array.isArray(payload.detail)) {
+                    detail = payload.detail
+                        .map((item) => (item && typeof item === 'object' ? (item.msg || JSON.stringify(item)) : String(item)))
+                        .join('; ');
+                } else if (typeof payload.message === 'string') {
+                    detail = payload.message;
+                }
+            }
+            const error = new Error(detail ? `HTTP ${response.status}: ${detail}` : `HTTP ${response.status}`);
+            error.status = response.status;
+            throw error;
+        }
+        return response.json();
+    }
+
+    async function requestAdminToken(failedToken) {
+        if (adminTokenPromptPromise) {
+            return adminTokenPromptPromise;
+        }
+        adminTokenPromptPromise = Promise.resolve()
+            .then(() => {
+                const stored = sessionStorage.getItem('dashboardAdminToken') || '';
+                if (stored && stored !== failedToken) {
+                    return stored;
+                }
+                const entered = window.prompt('请输入管理员 Token');
+                const nextToken = entered ? entered.trim() : '';
+                if (nextToken) {
+                    sessionStorage.setItem('dashboardAdminToken', nextToken);
+                } else {
+                    sessionStorage.removeItem('dashboardAdminToken');
+                }
+                return nextToken;
+            })
+            .finally(() => {
+                adminTokenPromptPromise = null;
+            });
+        return adminTokenPromptPromise;
+    }
+
     async function adminFetch(url, options = {}) {
-        let token = sessionStorage.getItem('dashboardAdminToken') || '';
         const send = (value) => fetch(url, {
             credentials: 'same-origin',
             ...options,
             headers: { ...(options.headers || {}), ...(value ? { 'X-Admin-Token': value } : {}) }
         });
+
+        const token = sessionStorage.getItem('dashboardAdminToken') || '';
         let response = await send(token);
         if (response.status === 401) {
-            token = window.prompt('请输入管理员 Token') || '';
-            if (token) {
-                sessionStorage.setItem('dashboardAdminToken', token);
-                response = await send(token);
+            const nextToken = await requestAdminToken(token);
+            if (!nextToken) {
+                sessionStorage.removeItem('dashboardAdminToken');
+                return response;
+            }
+            response = await send(nextToken);
+            if (response.status === 401) {
+                if ((sessionStorage.getItem('dashboardAdminToken') || '') === nextToken) {
+                    sessionStorage.removeItem('dashboardAdminToken');
+                }
             }
         }
         return response;
@@ -135,6 +192,7 @@
     }
 
     global.escapeHtml = escapeHtml;
+    global.fetchJson = fetchJson;
     global.adminFetch = adminFetch;
     global.showToast = showToast;
     global.updateLastUpdated = updateLastUpdated;

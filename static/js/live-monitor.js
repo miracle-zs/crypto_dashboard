@@ -1,4 +1,16 @@
-        lucide.createIcons({ attrs: { 'stroke-width': 1.6 } });
+(function (global) {
+        'use strict';
+
+        const {
+            escapeHtml,
+            adminFetch,
+            updateLastUpdated,
+            initThemeToggle,
+        } = global;
+
+        if (global.lucide && typeof global.lucide.createIcons === 'function') {
+            global.lucide.createIcons({ attrs: { 'stroke-width': 1.6 } });
+        }
 
         // -------------------------------------
         // 1. Configuration & State
@@ -15,6 +27,8 @@
         let lastRequestedTimeRange = '';
         let balanceRequestSeq = 0;
         let balanceAbortController = null;
+        let openPositionsRequestSeq = 0;
+        let openPositionsAbortController = null;
         let maxDDWindow = null;
         let showMarkers = true;
         let latestOpenPositionsData = null;
@@ -32,7 +46,7 @@
         const equityDailyTargetInput = document.getElementById('equity-daily-target');
         const watchSymbolInput = document.getElementById('watch-symbol-input');
         const watchAddBtn = document.getElementById('watch-add-btn');
-        const monitorConfig = window.MONITOR_CONFIG || {};
+        const monitorConfig = global.MONITOR_CONFIG || {};
         const noonLossCheckTimeLabel = monitorConfig.noonLossCheckTimeLabel || '11:50';
         const noonReviewTimeLabel = monitorConfig.noonReviewTimeLabel || '23:02';
 
@@ -323,11 +337,12 @@
                     }
 
                     // Calmar
-                    const totalReturn = (currentEquity - initialEquity) / initialEquity;
+                    const totalReturn = initialEquity !== 0 ? (currentEquity - initialEquity) / initialEquity : 0;
                     const years = timeSpan / 31536000000;
-                    if (years > 0 && maxDD > 0.0001) {
+                    if (initialEquity !== 0 && years > 0 && maxDD > 0.0001) {
                         const annReturn = totalReturn / years;
-                        calmar = annReturn / (maxDD / 100);
+                        const rawCalmar = annReturn / (maxDD / 100);
+                        calmar = Number.isFinite(rawCalmar) ? rawCalmar : 0;
                     }
                 }
             }
@@ -337,8 +352,10 @@
             const hourlyVol = computeSeriesVolatility(hourlySeries);
 
             // 4. Health Score
-            let score = 100 - (drawdown * 5) - (hourlyVol * 2);
-            score = Math.max(0, Math.min(100, score));
+            const safeDrawdown = Number.isFinite(drawdown) ? drawdown : 0;
+            const safeHourlyVol = Number.isFinite(hourlyVol) ? hourlyVol : 0;
+            let score = 100 - (safeDrawdown * 5) - (safeHourlyVol * 2);
+            score = Number.isFinite(score) ? Math.max(0, Math.min(100, score)) : 0;
 
             updateUI(
                 { initialBalance, currentBalance, peakBalance: peakEquity },
@@ -629,23 +646,32 @@
             }
 
             const seriesData = balanceData.map(d => {
-                let val = d.value;
-                if ((currentView === 'equity' || currentView === 'percent') && d.cumulative_equity !== undefined && d.cumulative_equity !== null) {
-                    val = d.cumulative_equity;
+                let rawVal = d ? d.value : null;
+                if ((currentView === 'equity' || currentView === 'percent') && d && d.cumulative_equity !== undefined && d.cumulative_equity !== null) {
+                    rawVal = d.cumulative_equity;
                 }
+                const numericVal = (rawVal === null || rawVal === undefined) ? NaN : Number(rawVal);
+                if (!Number.isFinite(numericVal)) {
+                    return { x: d ? d.time : null, y: null };
+                }
+                let val = numericVal;
                 // Convert to percentage if percent view
-                if (currentView === 'percent' && initialEquity && initialEquity !== 0) {
-                    val = ((val - initialEquity) / initialEquity) * 100;
+                if (currentView === 'percent') {
+                    val = (initialEquity && initialEquity !== 0)
+                        ? ((val - initialEquity) / initialEquity) * 100
+                        : 0;
                 }
                 return { x: d.time, y: currentView === 'percent' ? Number(val.toFixed(4)) : Number(val.toFixed(2)) };
             });
 
-            const numericSeries = seriesData.map(p => ({ x: p.x, y: Number(p.y) })).filter(p => Number.isFinite(p.y));
+            const numericSeries = seriesData
+                .filter(p => p.y !== null && p.y !== undefined && Number.isFinite(Number(p.y)))
+                .map(p => ({ x: p.x, y: Number(p.y) }));
             const transferMarkersRaw = balanceData.map((d, idx) => {
                 const amount = Number(d.transfer_amount);
                 if (!Number.isFinite(amount) || Math.abs(amount) < 1e-9) return null;
                 const point = seriesData[idx];
-                if (!point || !Number.isFinite(point.y)) return null;
+                if (!point || point.y === null || !Number.isFinite(point.y)) return null;
                 const count = Number(d.transfer_count || 0);
                 return {
                     x: point.x,
@@ -1008,10 +1034,6 @@
             logEl.scrollTop = logEl.scrollHeight;
         }
 
-        function showToast(message, type = 'info') {
-            window.showToast(message, type);
-        }
-
         function formatMinutes(minutes) {
             if (minutes === null || minutes === undefined || !Number.isFinite(minutes)) return '--';
             if (minutes <= 0) return '0m';
@@ -1065,13 +1087,15 @@
 
             const symbol = String(symbolInputEl.value || '').trim().toUpperCase();
             if (!symbol) {
-                showToast('请输入 Symbol', 'warn');
+                global.showToast('请输入 Symbol', 'warn');
                 return;
             }
 
             try {
-                const response = await adminFetch(`/api/watch-notes?symbol=${encodeURIComponent(symbol)}`, {
-                    method: 'POST'
+                const response = await adminFetch('/api/watch-notes', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ symbol })
                 });
                 const payload = await response.json().catch(() => ({}));
                 if (!response.ok) {
@@ -1081,15 +1105,15 @@
                 symbolInputEl.value = '';
                 if (payload.exists_today) {
                     logToTerminal(`${symbol} 今日已存在`, "warn");
-                    showToast(`${symbol} 今日已存在`, 'warn');
+                    global.showToast(`${symbol} 今日已存在`, 'warn');
                 } else {
                     logToTerminal(`已记录观察: ${symbol}`);
-                    showToast(`${symbol} 已加入明日观察`, 'success');
+                    global.showToast(`${symbol} 已加入明日观察`, 'success');
                 }
                 await fetchWatchNotes();
             } catch (error) {
                 logToTerminal(`观察记录失败: ${error.message}`, "error");
-                showToast(`观察记录失败: ${error.message}`, 'error');
+                global.showToast(`观察记录失败: ${error.message}`, 'error');
             }
         }
 
@@ -1109,12 +1133,21 @@
                 }
 
                 logToTerminal(`已删除观察记录 #${safeId}`);
-                showToast('已删除观察记录', 'success');
+                global.showToast('已删除观察记录', 'success');
                 await fetchWatchNotes();
             } catch (error) {
                 logToTerminal(`删除观察记录失败: ${error.message}`, "error");
-                showToast(`删除失败: ${error.message}`, 'error');
+                global.showToast(`删除失败: ${error.message}`, 'error');
             }
+        }
+
+        const watchNotesListEl = document.getElementById('watch-notes-list');
+        if (watchNotesListEl) {
+            watchNotesListEl.addEventListener('click', (event) => {
+                const btn = event.target.closest('button[data-action="delete-watch-note"]');
+                if (!btn) return;
+                deleteWatchNote(btn.dataset.noteId);
+            });
         }
 
         function renderWatchNotes(items) {
@@ -1142,7 +1175,9 @@
                             <div class="text-[10px] text-gray-500">${notedAt}</div>
                         </div>
                         <button
-                            onclick="deleteWatchNote(${id})"
+                            type="button"
+                            data-action="delete-watch-note"
+                            data-note-id="${id}"
                             class="ml-3 px-2 py-1 rounded border border-rose-500/20 text-rose-400 text-[10px] font-bold hover:bg-rose-500/10 transition-colors"
                         >
                             删除
@@ -1310,7 +1345,7 @@
                     `;
 
                 return `
-                    <tr class="hover:bg-white/5 transition-colors ${hasDetails ? 'cursor-pointer' : ''}" ${hasDetails ? `onclick="toggleNoonReviewDetail(decodeURIComponent('${encodeURIComponent(rawDate)}'))"` : ''}>
+                    <tr class="hover:bg-white/5 transition-colors ${hasDetails ? 'cursor-pointer' : ''}" ${hasDetails ? `data-snapshot-date="${escapeHtml(rawDate)}"` : ''}>
                         <td class="px-2 py-2 font-mono text-gray-300">${hasDetails ? `<span class="mr-1 text-gray-500">${caret}</span>` : ''}${snapshotDate}</td>
                         <td class="px-2 py-2 text-right font-mono ${noonLossCount > 0 ? 'text-amber-300' : 'text-emerald-400'}">${noonLossCount}</td>
                         <td class="px-2 py-2 text-right font-mono ${noonCut < 0 ? 'text-rose-300' : 'text-emerald-400'}">${noonCut >= 0 ? '+' : ''}${noonCut.toFixed(2)} U</td>
@@ -1329,18 +1364,39 @@
             }).join('');
         }
 
+        const dailyReviewHistoryBodyEl = document.getElementById('daily-review-history-body');
+        if (dailyReviewHistoryBodyEl) {
+            dailyReviewHistoryBodyEl.addEventListener('click', (event) => {
+                const row = event.target.closest('tr[data-snapshot-date]');
+                if (!row) return;
+                const snapshotDate = row.dataset.snapshotDate;
+                if (snapshotDate) {
+                    toggleNoonReviewDetail(snapshotDate);
+                }
+            });
+        }
+
         async function fetchOpenPositions() {
+            const requestSeq = ++openPositionsRequestSeq;
+            if (openPositionsAbortController) {
+                openPositionsAbortController.abort();
+            }
+            openPositionsAbortController = typeof AbortController === 'function' ? new AbortController() : null;
+
             try {
                 const params = new URLSearchParams();
                 if (latestOpenPositionsVersion !== null) {
                     params.set('since_version', String(latestOpenPositionsVersion));
                 }
                 const suffix = params.toString() ? `?${params.toString()}` : '';
-                const response = await fetch(`/api/open-positions${suffix}`);
+                const fetchOptions = openPositionsAbortController ? { signal: openPositionsAbortController.signal } : {};
+                const response = await fetch(`/api/open-positions${suffix}`, fetchOptions);
                 if (!response.ok) {
                     throw new Error(`HTTP error! status: ${response.status}`);
                 }
                 const data = await response.json();
+                if (requestSeq !== openPositionsRequestSeq) return;
+
                 if (typeof data.version === 'number') {
                     latestOpenPositionsVersion = data.version;
                 }
@@ -1361,10 +1417,11 @@
                 latestOpenPositionsData = data;
                 renderOpenPositions(data);
             } catch (error) {
+                if (error && error.name === 'AbortError') return;
                 console.error("Open positions fetch error:", error);
                 logToTerminal(`持仓获取失败: ${error.message}`, "warn");
                 // Only toast on manual actions or critical failures, avoiding spam on auto-refresh
-                // showToast(`持仓数据更新失败`, 'warn');
+                // global.showToast(`持仓数据更新失败`, 'warn');
             }
         }
 
@@ -1372,16 +1429,23 @@
             openPositionsMobileExpanded = !openPositionsMobileExpanded;
             renderOpenPositions(latestOpenPositionsData || { positions: [], summary: {} });
         }
+        global.toggleOpenPositionsMobile = toggleOpenPositionsMobile;
 
         async function toggleLongTerm(symbol, orderId, isLongTerm) {
             try {
-                const response = await adminFetch(`/api/positions/set-long-term?symbol=${encodeURIComponent(symbol)}&order_id=${Number(orderId) || 0}&is_long_term=${Boolean(isLongTerm)}`, {
-                    method: 'POST'
+                const response = await adminFetch('/api/positions/set-long-term', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        symbol,
+                        order_id: Number(orderId) || 0,
+                        is_long_term: Boolean(isLongTerm),
+                    })
                 });
                 if (response.ok) {
                     const status = isLongTerm ? '长期' : '普通';
                     logToTerminal(`${symbol} 已标记为${status}持仓`);
-                    showToast(`${symbol} 已标记为${status}持仓`, 'success');
+                    global.showToast(`${symbol} 已标记为${status}持仓`, 'success');
                     // 立即局部更新 UI 而不是全量刷新
                     await fetchOpenPositions();
                 } else {
@@ -1389,11 +1453,11 @@
                 }
             } catch (error) {
                 logToTerminal(`设置失败: ${error.message}`, "error");
-                showToast(`设置失败: ${error.message}`, 'error');
+                global.showToast(`设置失败: ${error.message}`, 'error');
                 await fetchOpenPositions(); // 失败则恢复状态
             }
         }
-        window.toggleLongTerm = toggleLongTerm;
+        global.toggleLongTerm = toggleLongTerm;
 
         function handleLongTermChange(event) {
             const target = event.target;
@@ -1869,3 +1933,4 @@
         // --- Start ---
         logToTerminal("监控系统初始化...");
         startUpdateCycle();
+})(window);

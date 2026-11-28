@@ -13,11 +13,11 @@
     const losersTableBody = document.getElementById('losers-body');
     const losersCards = document.getElementById('losers-cards');
     const reboundPanels = {
-        14: {
-            summary: document.getElementById('rebound-14-summary'),
-            window: document.getElementById('rebound-14-window'),
-            body: document.getElementById('rebound-14-body'),
-            cards: document.getElementById('rebound-14-cards'),
+        7: {
+            summary: document.getElementById('rebound-7-summary'),
+            window: document.getElementById('rebound-7-window'),
+            body: document.getElementById('rebound-7-body'),
+            cards: document.getElementById('rebound-7-cards'),
         },
         30: {
             summary: document.getElementById('rebound-30-summary'),
@@ -378,6 +378,7 @@
     async function loadMetricsHistory() {
         try {
             const response = await fetch('/api/leaderboard/metrics-history?limit=30');
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const data = await response.json();
             renderMetricsHistory(Array.isArray(data.rows) ? data.rows : []);
         } catch (err) {
@@ -510,7 +511,11 @@
         reboundCards.innerHTML = '';
 
         rows.forEach((row, idx) => {
-            const reboundPct = Number(row[reboundField]);
+            const isSevenDay = Number(windowDays) === 7;
+            const lowValue = row[lowField] ?? (isSevenDay ? row.low_14d : undefined);
+            const lowAtValue = row[lowAtField] ?? (isSevenDay ? row.low_14d_at_utc : undefined);
+            const reboundRaw = row[reboundField] ?? (isSevenDay ? row.rebound_14d_pct : undefined);
+            const reboundPct = Number(reboundRaw);
             const reboundClass = Number.isFinite(reboundPct)
                 ? (reboundPct >= 0 ? 'rank-up' : 'rank-down')
                 : 'rank-flat';
@@ -519,15 +524,15 @@
             const held = row.is_held ? '<span class="held-badge">已持仓</span>' : '';
             const safeRank = escapeHtml(row.rank || idx + 1);
             const safeSymbol = escapeHtml(row.symbol || '--');
-            const safeLowAt = escapeHtml(row[lowAtField] || '--');
+            const safeLowAt = escapeHtml(lowAtValue || '--');
 
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td class="px-4 py-3 font-mono">${safeRank}</td>
                 <td class="px-4 py-3 font-semibold">${safeSymbol} ${held}</td>
-                <td class="px-4 py-3 text-right font-mono">${formatPrice(row[lowField])}</td>
+                <td class="px-4 py-3 text-right font-mono">${formatPrice(lowValue)}</td>
                 <td class="px-4 py-3 text-right font-mono">${formatPrice(row.current_price)}</td>
-                <td class="px-4 py-3 text-right ${reboundClass} font-bold">${formatChangeOrDash(row[reboundField])}</td>
+                <td class="px-4 py-3 text-right ${reboundClass} font-bold">${formatChangeOrDash(reboundRaw)}</td>
                 <td class="px-4 py-3 text-right font-mono ${dd7Class}">${formatPercent(row.drawdown_from_7d_high_pct)}</td>
                 <td class="px-4 py-3 text-right font-mono ${ddWindowClass}">${formatPercent(row.drawdown_from_window_high_pct)}</td>
                 <td class="px-4 py-3 text-right font-mono">${safeLowAt}</td>
@@ -539,13 +544,13 @@
             card.innerHTML = `
                 <div class="flex justify-between items-center mb-2">
                     <span class="font-mono text-xs">#${safeRank}</span>
-                    <span class="${reboundClass} font-bold">${formatChangeOrDash(row[reboundField])}</span>
+                    <span class="${reboundClass} font-bold">${formatChangeOrDash(reboundRaw)}</span>
                 </div>
                 <div class="font-bold">${safeSymbol} ${held}</div>
                 <div class="mobile-core">
                     <div>
                         <div class="k">${windowDays}D Low</div>
-                        <div class="v">${formatPrice(row[lowField])}</div>
+                        <div class="v">${formatPrice(lowValue)}</div>
                     </div>
                     <div>
                         <div class="k">Current</div>
@@ -553,7 +558,7 @@
                     </div>
                     <div>
                         <div class="k">Rebound</div>
-                        <div class="v ${reboundClass}">${formatChangeOrDash(row[reboundField])}</div>
+                        <div class="v ${reboundClass}">${formatChangeOrDash(reboundRaw)}</div>
                     </div>
                 </div>
                 <details class="mobile-more">
@@ -568,7 +573,8 @@
     }
 
     let leaderboardRequestSeq = 0;
-    const reboundRequestSeq = { 14: 0, 30: 0, 60: 0, 365: 0 };
+    const reboundWindows = [7, 30, 60, 365];
+    const reboundRequestSeq = { 7: 0, 30: 0, 60: 0, 365: 0 };
 
     async function loadReboundSnapshot(windowDays, selectedDate) {
         const panel = reboundPanels[windowDays];
@@ -580,13 +586,14 @@
         const reboundBody = panel.body;
         const reboundCards = panel.cards;
 
-        const windowEndpoint = Number(windowDays) === 14 ? '7d' : `${windowDays}d`;
+        const windowEndpoint = `${windowDays}d`;
         const endpoint = selectedDate
             ? `/api/rebound-${windowEndpoint}?date=${encodeURIComponent(selectedDate)}`
             : `/api/rebound-${windowEndpoint}`;
 
         try {
             const response = await fetch(endpoint);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const data = await response.json();
             if (requestSeq !== reboundRequestSeq[windowDays]) return;
             if (!data.ok) {
@@ -614,6 +621,7 @@
     async function loadSnapshotDates() {
         try {
             const response = await fetch('/api/leaderboard/dates?limit=120');
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const payload = await response.json();
             const dates = Array.isArray(payload.dates) ? payload.dates : [];
             snapshotDateSelect.innerHTML = '<option value="">LATEST</option>';
@@ -628,6 +636,24 @@
         }
     }
 
+    function clearLeaderboardDisplay() {
+        metricTop.textContent = '--';
+        metricDate.textContent = '--';
+        metricTime.textContent = '--';
+        if (snapshotContextMain) snapshotContextMain.textContent = 'Snapshot: --';
+        if (snapshotContextSub) snapshotContextSub.textContent = 'Top -- · Window --';
+        if (gainersTitle) gainersTitle.textContent = 'GAINERS TOP N';
+        if (losersTitle) losersTitle.textContent = 'LOSERS TOP N';
+        tableBody.innerHTML = '';
+        cards.innerHTML = '';
+        losersTableBody.innerHTML = '';
+        losersCards.innerHTML = '';
+        renderLosersReversal(null);
+        renderMetric2(null);
+        renderMetric3(null);
+        renderMetricsHistory([]);
+    }
+
     async function loadLeaderboard() {
         const requestSeq = ++leaderboardRequestSeq;
         btnRefresh.disabled = true;
@@ -638,27 +664,14 @@
                 ? `/api/leaderboard?date=${encodeURIComponent(selectedDate)}`
                 : '/api/leaderboard';
             const response = await fetch(endpoint);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
             const data = await response.json();
             if (requestSeq !== leaderboardRequestSeq) return;
 
             if (!data.ok) {
                 statusText.textContent = `加载失败: ${data.message || data.reason || 'unknown'}`;
-                metricTop.textContent = '--';
-                metricDate.textContent = '--';
-                metricTime.textContent = '--';
-                if (snapshotContextMain) snapshotContextMain.textContent = 'Snapshot: --';
-                if (snapshotContextSub) snapshotContextSub.textContent = 'Top -- · Window --';
-                if (gainersTitle) gainersTitle.textContent = 'GAINERS TOP N';
-                if (losersTitle) losersTitle.textContent = 'LOSERS TOP N';
-                tableBody.innerHTML = '';
-                cards.innerHTML = '';
-                losersTableBody.innerHTML = '';
-                losersCards.innerHTML = '';
-                renderLosersReversal(null);
-                renderMetric2(null);
-                renderMetric3(null);
-                renderMetricsHistory([]);
-                await Promise.all([14, 30, 60, 365].map((d) => loadReboundSnapshot(d, selectedDate)));
+                clearLeaderboardDisplay();
+                await Promise.all(reboundWindows.map((d) => loadReboundSnapshot(d, selectedDate)));
                 return;
             }
 
@@ -692,7 +705,7 @@
             await loadMetricsHistory();
             // 反弹榜为次要区块：主表渲染完成后再懒加载，加快首屏。
             const scheduleRebound = () => Promise.allSettled(
-                [14, 30, 60, 365].map((d) => loadReboundSnapshot(d, selectedDate))
+                reboundWindows.map((d) => loadReboundSnapshot(d, selectedDate))
             );
             if (typeof requestIdleCallback === 'function') {
                 requestIdleCallback(() => scheduleRebound(), { timeout: 1500 });
@@ -702,12 +715,9 @@
         } catch (err) {
             if (requestSeq !== leaderboardRequestSeq) return;
             statusText.textContent = `请求异常: ${err.message || err}`;
-            renderLosersReversal(null);
-            renderMetric2(null);
-            renderMetric3(null);
-            renderMetricsHistory([]);
+            clearLeaderboardDisplay();
             setTimeout(() => Promise.allSettled(
-                [14, 30, 60, 365].map((d) => loadReboundSnapshot(d, selectedDate))
+                reboundWindows.map((d) => loadReboundSnapshot(d, selectedDate))
             ), 0);
         } finally {
             if (requestSeq === leaderboardRequestSeq) {

@@ -446,12 +446,13 @@
             stroke: var(--border);
             stroke-width: 1;
         }
-            fill: rgba(17, 24, 39, 0.25);
-        }
         .highlight { color: var(--success); font-weight: 700; }
         .warn { color: var(--danger); font-weight: 700; }
         .caution { color: var(--warn-text); font-weight: 700; }
         .info { color: var(--accent-text); font-weight: 700; }
+        .formula-purple { color: #6b21a8; font-weight: 700; }
+        body.dark-mode .formula-purple { color: #d8b4fe; }
+        .pattern-meta-badge { background-color: var(--panel-strong); }
         h2, h3 { color: var(--text); letter-spacing: 0.06em; }
         .section-title {
             background: #fff3db;
@@ -546,7 +547,7 @@
 
             <div class="formula-box p-4 rounded mb-4 text-xs md:text-sm">
                 <div class="mb-2 text-gray-500">// 标准公式 (针对单笔交易)</div>
-                <div class="text-purple-300">K% = W - [ (1 - W) / R ]</div>
+                <div class="formula-purple">K% = W - [ (1 - W) / R ]</div>
             </div>
 
             <div class="text-xs space-y-2 bg-purple-900/10 p-4 rounded border border-purple-500/20">
@@ -764,7 +765,7 @@
 
             <div class="flex flex-wrap items-center gap-2 text-[10px] uppercase mb-3">
                 <span class="px-2 py-1 rounded-full border border-red-500/30 text-red-400 bg-red-500/10">反转</span>
-                <span class="px-2 py-1 rounded-full border border-gray-300/40 text-gray-500 bg-white/60">高位形态</span>
+                <span class="px-2 py-1 rounded-full border border-gray-300/40 text-gray-500 pattern-meta-badge">高位形态</span>
             </div>
             <p class="text-sm mb-4">
                 <span class="caution">高位反转信号。</span>价格两次冲高失败，形成明显颈线支撑。
@@ -800,7 +801,7 @@
 
             <div class="flex flex-wrap items-center gap-2 text-[10px] uppercase mb-3">
                 <span class="px-2 py-1 rounded-full border border-red-500/30 text-red-400 bg-red-500/10">反转</span>
-                <span class="px-2 py-1 rounded-full border border-gray-300/40 text-gray-500 bg-white/60">高位形态</span>
+                <span class="px-2 py-1 rounded-full border border-gray-300/40 text-gray-500 pattern-meta-badge">高位形态</span>
             </div>
             <p class="text-sm mb-4">
                 <span class="caution">趋势反转经典形态。</span>右肩弱于头部，颈线承压。
@@ -836,7 +837,7 @@
 
             <div class="flex flex-wrap items-center gap-2 text-[10px] uppercase mb-3">
                 <span class="px-2 py-1 rounded-full border border-red-500/30 text-red-400 bg-red-500/10">反转</span>
-                <span class="px-2 py-1 rounded-full border border-gray-300/40 text-gray-500 bg-white/60">趋势末端</span>
+                <span class="px-2 py-1 rounded-full border border-gray-300/40 text-gray-500 pattern-meta-badge">趋势末端</span>
             </div>
             <p class="text-sm mb-4">
                 <span class="caution">涨不动的上涨。</span>价格抬高但斜率减弱，成交量常缩减。
@@ -873,7 +874,7 @@
 
             <div class="flex flex-wrap items-center gap-2 text-[10px] uppercase mb-3">
                 <span class="px-2 py-1 rounded-full border border-orange-500/30 text-orange-400 bg-orange-500/10">中继</span>
-                <span class="px-2 py-1 rounded-full border border-gray-300/40 text-gray-500 bg-white/60">趋势中</span>
+                <span class="px-2 py-1 rounded-full border border-gray-300/40 text-gray-500 pattern-meta-badge">趋势中</span>
             </div>
             <p class="text-sm mb-4">
                 <span class="caution">下跌中继。</span>先急跌形成旗杆，随后窄幅反弹或横盘。
@@ -910,7 +911,7 @@
 
             <div class="flex flex-wrap items-center gap-2 text-[10px] uppercase mb-3">
                 <span class="px-2 py-1 rounded-full border border-red-500/30 text-red-400 bg-red-500/10">反转</span>
-                <span class="px-2 py-1 rounded-full border border-gray-300/40 text-gray-500 bg-white/60">诱多</span>
+                <span class="px-2 py-1 rounded-full border border-gray-300/40 text-gray-500 pattern-meta-badge">诱多</span>
             </div>
             <p class="text-sm mb-4">
                 <span class="caution">假突破诱多。</span>冲破阻力后快速跌回，形成反向信号。
@@ -946,7 +947,7 @@
 
             <div class="flex flex-wrap items-center gap-2 text-[10px] uppercase mb-3">
                 <span class="px-2 py-1 rounded-full border border-amber-500/30 text-amber-400 bg-amber-500/10">延续</span>
-                <span class="px-2 py-1 rounded-full border border-gray-300/40 text-gray-500 bg-white/60">区间破位</span>
+                <span class="px-2 py-1 rounded-full border border-gray-300/40 text-gray-500 pattern-meta-badge">区间破位</span>
             </div>
             <p class="text-sm mb-4">
                 <span class="caution">支撑失效。</span>长时间横盘后向下破位，趋势开始加速。
@@ -1000,9 +1001,9 @@
 
             <div class="formula-box p-4 rounded mb-4 text-xs md:text-sm">
                 <div class="mb-2 text-gray-500">// Current Drawdown 当前回撤</div>
-                <div class="text-red-300">DD = (Peak_Equity - Current_Equity) / Peak_Equity × 100%</div>
+                <div class="warn">DD = (Peak_Equity - Current_Equity) / Peak_Equity × 100%</div>
                 <div class="mt-3 text-gray-500">// Max DD (Period) 周期最大回撤</div>
-                <div class="text-orange-300">Max_DD = Max(DD) in selected period</div>
+                <div class="caution">Max_DD = Max(DD) in selected period</div>
             </div>
 
             <div class="text-xs space-y-2 bg-red-900/10 p-4 rounded border border-red-500/20">
@@ -1026,7 +1027,7 @@
 
             <div class="formula-box p-4 rounded mb-4 text-xs md:text-sm">
                 <div class="mb-2 text-gray-500">// 计算公式</div>
-                <div class="text-emerald-300">Score = 100 - (Drawdown × 5) - (Volatility × 2)</div>
+                <div class="highlight">Score = 100 - (Drawdown × 5) - (Volatility × 2)</div>
                 <div class="mt-2 text-gray-500">// 结果限制在 0 ~ 100 之间</div>
             </div>
 
@@ -1136,7 +1137,7 @@
 
             <div class="formula-box p-4 rounded mb-4 text-xs md:text-sm">
                 <div class="mb-2 text-gray-500">// 基于最近 60 个数据点 (约1小时)</div>
-                <div class="text-yellow-300">Velocity = (Current - Start) / Time_Span × 60</div>
+                <div class="info">Velocity = (Current - Start) / Time_Span × 60</div>
             </div>
 
             <p class="text-xs text-gray-400">
@@ -1199,7 +1200,7 @@
             <div class="grid gap-3 text-xs md:text-sm">
                 <div class="formula-box p-3 rounded">
                     <div class="font-mono text-teal-300 mb-1">05:00-08:00 (UTC+8) // Entry Window</div>
-                    <div>标的池：当日涨幅榜 Top10 + 14D 反弹榜 Top10 + 昨日Top10今日仍上涨延续池。</div>
+                    <div>标的池：当日涨幅榜 Top10 + 7D 反弹榜 Top10 + 昨日Top10今日仍上涨延续池。</div>
                     <div>每标的固定 3000U，2x 杠杆，逐仓做空。</div>
                 </div>
 

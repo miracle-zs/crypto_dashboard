@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from typing import Optional
+
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from pydantic import BaseModel
 
 from app.core.deps import get_db
 from app.security import require_admin_token
@@ -6,6 +9,12 @@ from app.services import WatchNotesService
 
 router = APIRouter()
 service = WatchNotesService()
+
+
+class WatchNoteCreatePayload(BaseModel):
+    """JSON body payload for creating a watch note."""
+
+    symbol: str
 
 
 @router.get("/api/watch-notes")
@@ -18,10 +27,15 @@ async def get_watch_notes(
 
 @router.post("/api/watch-notes", dependencies=[Depends(require_admin_token)])
 async def create_watch_note(
-    symbol: str = Query(..., description="观察币种"),
-    db=Depends(get_db)
+    payload: Optional[WatchNoteCreatePayload] = Body(None),
+    symbol: Optional[str] = Query(None, description="观察币种"),
+    db=Depends(get_db),
 ):
-    normalized_symbol = (symbol or "").strip().upper()
+    raw_symbol = payload.symbol if payload is not None else symbol
+    if raw_symbol is None:
+        raise HTTPException(status_code=422, detail="symbol is required")
+
+    normalized_symbol = raw_symbol.strip().upper()
     if not normalized_symbol:
         raise HTTPException(status_code=400, detail="symbol 不能为空")
 
