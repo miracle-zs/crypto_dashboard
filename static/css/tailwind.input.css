@@ -215,14 +215,59 @@ body.dark-mode .nav-link.active {
 }
 
 /* Shared Panels & Typography */
-.cyber-panel,
-.glass-panel {
-    background: var(--panel);
-    border: 2px solid var(--border);
-    box-shadow: var(--shadow);
-    border-radius: 0.75rem;
-    position: relative;
-    overflow: hidden;
+@layer components {
+    .cyber-panel,
+    .glass-panel {
+        background: var(--panel);
+        border: 2px solid var(--border);
+        box-shadow: var(--shadow);
+        border-radius: 0.75rem;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .btn-primary,
+    .btn-success,
+    .btn-danger {
+        color: #ffffff;
+        cursor: pointer;
+    }
+
+    .btn-primary {
+        background-color: #0e7490;
+    }
+    .btn-primary:hover:not(:disabled) {
+        background-color: #155e75;
+    }
+
+    .btn-success {
+        background-color: #047857;
+    }
+    .btn-success:hover:not(:disabled) {
+        background-color: #065f46;
+    }
+
+    .btn-danger {
+        background-color: #b91c1c;
+    }
+    .btn-danger:hover:not(:disabled) {
+        background-color: #991b1b;
+    }
+
+    .btn-primary:disabled,
+    .btn-success:disabled,
+    .btn-danger:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+    }
+
+    .skeleton-bar {
+        background-color: var(--skeleton-bg);
+    }
+
+    .progress-track {
+        background-color: var(--track-bg);
+    }
 }
 
 .panel-title {
@@ -347,9 +392,11 @@ body.mood-down::before {
     filter: saturate(0.6);
 }
 
-body.mood-down .cyber-panel,
-body.mood-down .glass-panel {
-    border-color: rgba(17, 24, 39, 0.8);
+@layer components {
+    body.mood-down .cyber-panel,
+    body.mood-down .glass-panel {
+        border-color: rgba(17, 24, 39, 0.8);
+    }
 }
 
 /* Modals & Inputs */
@@ -446,7 +493,7 @@ dialog#targetModal::backdrop {
 }
 
 /* Brutal / Dark Theme Utility Compatibility */
-.theme-brutal .text-white,
+.theme-brutal .text-white:not(.btn-primary):not(.btn-success):not(.btn-danger):not([class*="bg-emerald-"]):not([class*="bg-red-"]):not([class*="bg-cyan-"]),
 .theme-brutal .text-gray-200,
 .theme-brutal .text-slate-300 {
     color: var(--text) !important;
@@ -906,8 +953,8 @@ body.dark-mode .risk-danger {
     display: none;
 }
 
-.metric-tab-panel[hidden],
-.rebound-tab-panel[hidden] {
+.metric-tab-panel[hidden]:not([hidden="until-found"]),
+.rebound-tab-panel[hidden]:not([hidden="until-found"]) {
     display: none;
 }
 

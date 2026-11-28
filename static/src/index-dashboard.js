@@ -42,6 +42,9 @@
     let dashboardPollTimer = null;
     let lastDashboardFetchAt = 0;
     let lastModalTriggerEl = null;
+    let targetInputDirty = false;
+    let targetModalOpenSeq = 0;
+    let isSavingTarget = false;
 
     function toFiniteNumber(value, fallback = 0) {
         if (value === null || value === undefined || value === '') return fallback;
@@ -986,7 +989,7 @@
                             </div>
                         </div>
                         <div class="grid grid-cols-[1fr_auto] items-center gap-2">
-                            <div class="h-1.5 bg-gray-800 rounded-full overflow-hidden">
+                            <div class="h-1.5 progress-track rounded-full overflow-hidden">
                                 <div class="h-full ${positive ? 'bg-emerald-400' : 'bg-red-400'}" style="width: ${barPct}%"></div>
                             </div>
                             <div></div>
@@ -1052,6 +1055,8 @@
         const triggerBtn = document.getElementById('btn-open-target-modal');
         lastModalTriggerEl = document.activeElement instanceof HTMLElement ? document.activeElement : triggerBtn;
         const modal = document.getElementById('targetModal');
+        const requestSeq = ++targetModalOpenSeq;
+        targetInputDirty = false;
         if (modal && typeof modal.showModal === 'function') {
             if (!modal.open) {
                 modal.showModal();
@@ -1060,6 +1065,9 @@
         // 获取当前目标值填入输入框
         fetchJson('/api/monthly-progress')
             .then(data => {
+                if (!modal || !modal.open || requestSeq !== targetModalOpenSeq || targetInputDirty) {
+                    return;
+                }
                 const input = document.getElementById('targetInput');
                 if (input && data && data.target != null && Number.isFinite(Number(data.target))) {
                     input.value = data.target;
@@ -1105,12 +1113,22 @@
     }
 
     async function saveTarget() {
+        if (isSavingTarget) return;
+
         const input = document.getElementById('targetInput');
         const target = parseFloat(input?.value);
 
         if (!Number.isFinite(target) || target <= 0) {
             showToast('请输入有效的目标金额', 'error');
             return;
+        }
+
+        const saveBtn = document.getElementById('btn-save-target-modal');
+        const originalLabel = saveBtn ? saveBtn.textContent : '';
+        isSavingTarget = true;
+        if (saveBtn) {
+            saveBtn.disabled = true;
+            saveBtn.textContent = '保存中...';
         }
 
         try {
@@ -1125,18 +1143,46 @@
                 fetchMonthlyProgress();
                 showToast('月度目标已保存', 'success');
             } else {
-                showToast('保存失败', 'error');
+                let detail = '';
+                const payload = await res.json().catch(() => null);
+                if (payload && typeof payload === 'object') {
+                    if (typeof payload.detail === 'string') {
+                        detail = payload.detail;
+                    } else if (Array.isArray(payload.detail)) {
+                        detail = payload.detail
+                            .map((item) => (item && typeof item === 'object' ? (item.msg || JSON.stringify(item)) : String(item)))
+                            .join('; ');
+                    } else if (typeof payload.message === 'string') {
+                        detail = payload.message;
+                    }
+                }
+                showToast(detail ? `保存失败: ${detail}` : `保存失败 (HTTP ${res.status})`, 'error');
             }
         } catch (error) {
             console.error("Error saving target:", error);
-            showToast('保存失败', 'error');
+            showToast('保存失败，请检查网络或稍后重试', 'error');
+        } finally {
+            isSavingTarget = false;
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.textContent = originalLabel || '保存';
+            }
         }
     }
 
     // Bind UI controls cleanly inside the module
     document.getElementById('btn-open-target-modal')?.addEventListener('click', openTargetModal);
     document.getElementById('btn-close-target-modal')?.addEventListener('click', closeTargetModal);
-    document.getElementById('btn-save-target-modal')?.addEventListener('click', saveTarget);
+    document.getElementById('targetInput')?.addEventListener('input', () => {
+        targetInputDirty = true;
+    });
+    const targetFormElement = targetModalElement?.querySelector('form');
+    if (targetFormElement) {
+        targetFormElement.addEventListener('submit', (event) => {
+            event.preventDefault();
+            saveTarget();
+        });
+    }
     document.getElementById('trade-list-mobile-toggle')?.addEventListener('click', toggleTradeLogMobile);
     document.getElementById('trade-page-prev')?.addEventListener('click', goToPrevTradePage);
     document.getElementById('trade-page-next')?.addEventListener('click', goToNextTradePage);

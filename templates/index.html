@@ -103,7 +103,7 @@
                         <div class="text-l3 font-bold text-gray-400" id="monthly-target">$30,000</div>
                     </div>
                 </div>
-                <div class="w-full bg-gray-800 h-3 rounded-full overflow-hidden">
+                <div class="w-full progress-track h-3 rounded-full overflow-hidden">
                     <div id="monthly-progress-bar" class="h-full rounded-full transition-all duration-500" style="width: 0%; background: linear-gradient(90deg, #10b981, #34d399);"></div>
                 </div>
                 <div class="flex justify-between mt-2 text-xs">
@@ -157,7 +157,7 @@
         <div class="cyber-panel rounded-lg p-4 border-t-2 border-blue-500 panel-reveal kpi-card kpi-small">
             <div class="metric-label">Win Rate <span class="text-gray-600">胜率</span></div>
             <div class="text-l2 font-bold text-white mt-1" id="metric-winrate">--%</div>
-            <div class="w-full bg-gray-800 h-1.5 mt-2 rounded overflow-hidden">
+            <div class="w-full progress-track h-1.5 mt-2 rounded overflow-hidden">
                 <div id="bar-winrate" class="bg-blue-500 h-full" style="width: 0%"></div>
             </div>
         </div>
@@ -200,24 +200,24 @@
                         </thead>
                         <tbody id="trade-table-body" class="divide-y divide-gray-800">
                             <tr class="animate-pulse">
-                                <td class="px-5 py-4"><div class="h-4 bg-gray-800 rounded w-24"></div></td>
-                                <td class="px-5 py-4"><div class="h-4 bg-gray-800 rounded w-16"></div></td>
-                                <td class="px-5 py-4"><div class="h-4 bg-gray-800 rounded w-20"></div></td>
-                                <td class="px-5 py-4"><div class="h-4 bg-gray-800 rounded w-12"></div></td>
-                                <td class="px-5 py-4"><div class="h-4 bg-gray-800 rounded w-32"></div></td>
-                                <td class="px-5 py-4"><div class="h-4 bg-gray-800 rounded w-16 ml-auto"></div></td>
-                                <td class="px-5 py-4"><div class="h-4 bg-gray-800 rounded w-12 ml-auto"></div></td>
-                                <td class="px-5 py-4"><div class="h-4 bg-gray-800 rounded w-12 mx-auto"></div></td>
+                                <td class="px-5 py-4"><div class="h-4 skeleton-bar rounded w-24"></div></td>
+                                <td class="px-5 py-4"><div class="h-4 skeleton-bar rounded w-16"></div></td>
+                                <td class="px-5 py-4"><div class="h-4 skeleton-bar rounded w-20"></div></td>
+                                <td class="px-5 py-4"><div class="h-4 skeleton-bar rounded w-12"></div></td>
+                                <td class="px-5 py-4"><div class="h-4 skeleton-bar rounded w-32"></div></td>
+                                <td class="px-5 py-4"><div class="h-4 skeleton-bar rounded w-16 ml-auto"></div></td>
+                                <td class="px-5 py-4"><div class="h-4 skeleton-bar rounded w-12 ml-auto"></div></td>
+                                <td class="px-5 py-4"><div class="h-4 skeleton-bar rounded w-12 mx-auto"></div></td>
                             </tr>
                             <tr class="animate-pulse">
-                                <td class="px-5 py-4"><div class="h-4 bg-gray-800 rounded w-24"></div></td>
-                                <td class="px-5 py-4"><div class="h-4 bg-gray-800 rounded w-16"></div></td>
-                                <td class="px-5 py-4"><div class="h-4 bg-gray-800 rounded w-20"></div></td>
-                                <td class="px-5 py-4"><div class="h-4 bg-gray-800 rounded w-12"></div></td>
-                                <td class="px-5 py-4"><div class="h-4 bg-gray-800 rounded w-32"></div></td>
-                                <td class="px-5 py-4"><div class="h-4 bg-gray-800 rounded w-16 ml-auto"></div></td>
-                                <td class="px-5 py-4"><div class="h-4 bg-gray-800 rounded w-12 ml-auto"></div></td>
-                                <td class="px-5 py-4"><div class="h-4 bg-gray-800 rounded w-12 mx-auto"></div></td>
+                                <td class="px-5 py-4"><div class="h-4 skeleton-bar rounded w-24"></div></td>
+                                <td class="px-5 py-4"><div class="h-4 skeleton-bar rounded w-16"></div></td>
+                                <td class="px-5 py-4"><div class="h-4 skeleton-bar rounded w-20"></div></td>
+                                <td class="px-5 py-4"><div class="h-4 skeleton-bar rounded w-12"></div></td>
+                                <td class="px-5 py-4"><div class="h-4 skeleton-bar rounded w-32"></div></td>
+                                <td class="px-5 py-4"><div class="h-4 skeleton-bar rounded w-16 ml-auto"></div></td>
+                                <td class="px-5 py-4"><div class="h-4 skeleton-bar rounded w-12 ml-auto"></div></td>
+                                <td class="px-5 py-4"><div class="h-4 skeleton-bar rounded w-12 mx-auto"></div></td>
                             </tr>
                         </tbody>
                     </table>
@@ -227,12 +227,12 @@
                 <div id="trade-list-mobile" class="md:hidden p-4 space-y-3">
                     <div class="mobile-row animate-pulse">
                         <div class="flex justify-between mb-3">
-                            <div class="h-5 bg-gray-700 rounded w-20"></div>
-                            <div class="h-5 bg-gray-700 rounded w-12"></div>
+                            <div class="h-5 skeleton-bar rounded w-20"></div>
+                            <div class="h-5 skeleton-bar rounded w-12"></div>
                         </div>
                         <div class="space-y-2">
-                            <div class="flex justify-between"><div class="h-4 bg-gray-800 rounded w-24"></div><div class="h-4 bg-gray-800 rounded w-16"></div></div>
-                            <div class="flex justify-between"><div class="h-4 bg-gray-800 rounded w-32"></div></div>
+                            <div class="flex justify-between"><div class="h-4 skeleton-bar rounded w-24"></div><div class="h-4 skeleton-bar rounded w-16"></div></div>
+                            <div class="flex justify-between"><div class="h-4 skeleton-bar rounded w-32"></div></div>
                         </div>
                     </div>
                 </div>
@@ -331,7 +331,7 @@
 {% block modals %}
     <!-- Target Setting Modal -->
     <dialog id="targetModal" aria-labelledby="target-modal-title" aria-modal="true" class="cyber-panel rounded-xl p-6 w-80 max-w-[calc(100vw-2rem)] text-white m-auto">
-        <form method="dialog">
+        <form method="dialog" novalidate>
             <h2 id="target-modal-title" class="text-lg font-bold text-white mb-4 flex items-center">
                 <i data-lucide="target" class="mr-2 w-5 h-5 text-emerald-400" aria-hidden="true"></i> 设置月度目标
             </h2>
@@ -346,8 +346,8 @@
                     class="flex-1 trade-page-btn px-4 py-2 rounded-lg text-xs">
                     取消
                 </button>
-                <button id="btn-save-target-modal" type="button" aria-label="保存"
-                    class="flex-1 px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-500 transition-colors font-bold text-xs">
+                <button id="btn-save-target-modal" type="submit" aria-label="保存"
+                    class="flex-1 px-4 py-2 btn-success rounded-lg transition-colors font-bold text-xs">
                     保存
                 </button>
             </div>

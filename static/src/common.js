@@ -170,8 +170,8 @@
         const okBtn = document.createElement('button');
         okBtn.type = 'button';
         okBtn.className = danger
-            ? 'rounded-lg px-4 py-2 text-xs font-bold bg-red-600 text-white hover:bg-red-500 transition-colors'
-            : 'rounded-lg px-4 py-2 text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-500 transition-colors';
+            ? 'btn-danger rounded-lg px-4 py-2 text-xs font-bold transition-colors'
+            : 'btn-success rounded-lg px-4 py-2 text-xs font-bold transition-colors';
         okBtn.textContent = confirmText;
 
         actions.appendChild(cancelBtn);
@@ -258,7 +258,7 @@
 
         const submitBtn = document.createElement('button');
         submitBtn.type = 'submit';
-        submitBtn.className = 'rounded-lg px-4 py-2 text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-500 transition-colors';
+        submitBtn.className = 'btn-success rounded-lg px-4 py-2 text-xs font-bold transition-colors';
         submitBtn.textContent = '确认';
 
         actions.appendChild(cancelBtn);

@@ -316,7 +316,7 @@ export function createPositionsPanel({
                                 <span class="text-white font-mono">${safeSymbol}</span>
                                 <span class="text-gray-400 font-mono">${pct}%</span>
                             </div>
-                            <div class="h-1.5 bg-gray-800 rounded-full overflow-hidden">
+                            <div class="h-1.5 progress-track rounded-full overflow-hidden">
                                 <div class="h-full bg-amber-400" style="width: ${pct}%"></div>
                             </div>
                         </div>

@@ -15,6 +15,8 @@
     --surface-subtle: light-dark(rgba(17, 24, 39, 0.045), rgba(255, 255, 255, 0.04));
     --surface-hover: light-dark(rgba(255, 138, 0, 0.08), rgba(234, 234, 234, 0.06));
     --surface-muted: light-dark(#f1ede4, rgba(255, 255, 255, 0.06));
+    --skeleton-bg: light-dark(rgba(17, 24, 39, 0.12), rgba(255, 255, 255, 0.10));
+    --track-bg: light-dark(rgba(17, 24, 39, 0.14), rgba(255, 255, 255, 0.12));
     --border: light-dark(#111827, #27272a);
     --border-subtle: light-dark(rgba(17, 24, 39, 0.16), rgba(255, 255, 255, 0.12));
     --text: light-dark(#111827, #eaeaea);
@@ -61,6 +63,8 @@ body.light-mode,
     --surface-subtle: rgba(255, 255, 255, 0.04);
     --surface-hover: rgba(234, 234, 234, 0.06);
     --surface-muted: rgba(255, 255, 255, 0.06);
+    --skeleton-bg: rgba(255, 255, 255, 0.10);
+    --track-bg: rgba(255, 255, 255, 0.12);
     --border: #27272a;
     --border-subtle: rgba(255, 255, 255, 0.12);
     --text: #eaeaea;
@@ -137,7 +141,6 @@ body.dark-mode {
     .log-panel
 ) {
     background: rgba(17, 17, 17, 0.92);
-    border-color: var(--border);
 }
 
 /* Focus Visibility & Touch Targets */
