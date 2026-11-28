@@ -118,6 +118,68 @@ class Database:
                     )
                 )
 
+            if not overwrite and upsert_rows:
+                key_pairs = sorted({(row[5], row[18]) for row in upsert_rows if int(row[18]) > 0})
+                existing_by_entry = {}
+                for chunk_start in range(0, len(key_pairs), 400):
+                    pair_chunk = key_pairs[chunk_start:chunk_start + 400]
+                    pair_placeholders = ",".join(["(?, ?)"] * len(pair_chunk))
+                    pair_params = []
+                    for sym_val, oid_val in pair_chunk:
+                        pair_params.extend([sym_val, oid_val])
+                    cursor.execute(
+                        f"""
+                        SELECT id, symbol, entry_order_id, exit_order_id
+                        FROM trades
+                        WHERE (symbol, entry_order_id) IN ({pair_placeholders})
+                        """,
+                        tuple(pair_params),
+                    )
+                    for existing_row in cursor.fetchall():
+                        existing_by_entry.setdefault(
+                            (existing_row["symbol"], int(existing_row["entry_order_id"])),
+                            [],
+                        ).append((int(existing_row["id"]), str(existing_row["exit_order_id"] or "")))
+
+                stale_partial_ids = []
+                filtered_upsert_rows = []
+                for row in upsert_rows:
+                    sym_val = row[5]
+                    entry_oid = int(row[18])
+                    exit_oid = str(row[19])
+                    if entry_oid <= 0:
+                        filtered_upsert_rows.append(row)
+                        continue
+                    incoming_tokens = {tok.strip() for tok in exit_oid.split(",") if tok.strip()}
+                    existing_list = existing_by_entry.get((sym_val, entry_oid), [])
+                    covered_by_merged = False
+                    for existing_id, existing_exit in existing_list:
+                        if existing_exit == exit_oid:
+                            continue
+                        existing_tokens = {tok.strip() for tok in existing_exit.split(",") if tok.strip()}
+                        if not existing_tokens or not incoming_tokens:
+                            continue
+                        if existing_tokens.issubset(incoming_tokens):
+                            stale_partial_ids.append(existing_id)
+                        elif incoming_tokens < existing_tokens:
+                            covered_by_merged = True
+                            break
+                    if not covered_by_merged:
+                        filtered_upsert_rows.append(row)
+
+                for chunk_start in range(0, len(stale_partial_ids), 400):
+                    id_chunk = stale_partial_ids[chunk_start:chunk_start + 400]
+                    id_placeholders = ",".join(["?"] * len(id_chunk))
+                    cursor.execute(
+                        f"DELETE FROM trades WHERE id IN ({id_placeholders})",
+                        tuple(id_chunk),
+                    )
+                upsert_rows = filtered_upsert_rows
+
+            if not upsert_rows:
+                conn.commit()
+                return 0
+
             cursor.executemany(
                 """
                 INSERT INTO trades (

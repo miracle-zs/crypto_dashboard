@@ -124,10 +124,22 @@ def extract_symbol_closed_positions(
         result = ([], time.perf_counter() - started_at)
         return (*result, cursor_update) if return_cursor_update else result
 
+    closed_order_ids: set[int] = set()
+    for t in trades:
+        oid = t.get("orderId")
+        if oid is None:
+            continue
+        try:
+            if abs(float(t.get("realizedPnl") or 0.0)) > 1e-8:
+                closed_order_ids.add(int(oid))
+        except (TypeError, ValueError):
+            continue
+
     def _needs_prior_context(orders_list: List[Dict]) -> bool:
         long_net = 0.0
         short_net = 0.0
         both_net = 0.0
+        has_trade_pnl_info = bool(trades)
         for o in sorted(orders_list, key=lambda x: x.get("updateTime", 0)):
             qty = float(o.get("executedQty", 0.0))
             if qty <= 0:
@@ -135,6 +147,11 @@ def extract_symbol_closed_positions(
             ps = str(o.get("positionSide") or "BOTH").upper()
             side = str(o.get("side", "") or "").upper()
             is_close = bool(o.get("reduceOnly", False)) or bool(o.get("closePosition", False))
+            oid_raw = o.get("orderId")
+            try:
+                order_realized_close = oid_raw is not None and int(oid_raw) in closed_order_ids
+            except (TypeError, ValueError):
+                order_realized_close = False
 
             if ps == "LONG":
                 if side == "BUY":
@@ -152,14 +169,14 @@ def extract_symbol_closed_positions(
                         return True
             elif ps == "BOTH":
                 if side == "BUY":
-                    if is_close and both_net >= -0.0001:
+                    if (is_close or order_realized_close) and both_net >= -0.0001:
                         return True
                     both_net += qty
                 elif side == "SELL":
-                    if is_close and both_net <= 0.0001:
+                    if (is_close or order_realized_close) and both_net <= 0.0001:
                         return True
                     both_net -= qty
-                    if both_net < -0.0001:
+                    if not has_trade_pnl_info and both_net < -0.0001:
                         return True
         return False
 
@@ -172,6 +189,31 @@ def extract_symbol_closed_positions(
             client=worker_client,
             fail_on_error=True,
         )
+        if return_cursor_update:
+            earlier_trades = processor.get_user_trades(
+                symbol,
+                limit=1000,
+                start_time=since,
+                end_time=effective_since,
+                client=worker_client,
+                fail_on_error=True,
+            )
+            if earlier_trades:
+                seen_trade_ids = {t.get("id") for t in trades if t.get("id") is not None}
+                extra_trades = []
+                for t in earlier_trades:
+                    tid = t.get("id")
+                    if tid is None or tid not in seen_trade_ids:
+                        if tid is not None:
+                            seen_trade_ids.add(tid)
+                        extra_trades.append(t)
+                if extra_trades:
+                    trades = extra_trades + trades
+                    if sync_repo is not None and hasattr(sync_repo, "save_execution_facts"):
+                        try:
+                            sync_repo.save_execution_facts(extra_trades)
+                        except Exception as exc:
+                            logger.warning(f"Failed to persist earlier execution facts for {symbol}: {exc}")
         if earlier_orders:
             seen_ids = set()
             combined = []
@@ -234,19 +276,52 @@ def extract_symbol_closed_positions(
         except Exception as exc:
             logger.debug(f"Failed to load open lots for {symbol}: {exc}")
 
+    active_order_cursor = order_cursor
+    if active_order_cursor is None and sync_repo is not None and hasattr(sync_repo, "get_sync_cursor"):
+        try:
+            active_order_cursor = sync_repo.get_sync_cursor("orders", symbol)
+        except Exception:
+            active_order_cursor = None
+
+    orders_for_matching = filled_orders
+    should_save_open_lots = True
     if initial_lots and filled_orders:
         earliest_order_time = min(int(o.get("updateTime", 0)) for o in filled_orders)
-        if any(int(l.get("time_ms", 0)) >= earliest_order_time for l in initial_lots):
+        earliest_lot_time = min(int(l.get("time_ms", 0)) for l in initial_lots)
+        if earliest_lot_time >= earliest_order_time:
+            # All persisted open_lots fall inside the current fetched window; rebuild cleanly from orders.
+            initial_lots = []
+        elif any(int(l.get("time_ms", 0)) >= earliest_order_time for l in initial_lots):
             logger.info(
                 f"[{symbol}] 订单起始时间 ({earliest_order_time}) 早于或重叠已存 open_lots，"
                 "基于历史订单流重新撮合构建"
             )
             initial_lots = [l for l in initial_lots if int(l.get("time_ms", 0)) < earliest_order_time]
 
+        if initial_lots and active_order_cursor and active_order_cursor.get("last_time_ms") is not None:
+            cursor_time_ms = int(active_order_cursor["last_time_ms"])
+            cursor_order_id = active_order_cursor.get("last_id")
+
+            def _is_after_order_cursor(order_row: Dict) -> bool:
+                order_time = int(order_row.get("updateTime", 0))
+                if order_time > cursor_time_ms:
+                    return True
+                if order_time < cursor_time_ms:
+                    return False
+                if cursor_order_id is not None and order_row.get("orderId") is not None:
+                    return int(order_row["orderId"]) > int(cursor_order_id)
+                return False
+
+            # Avoid double-consuming persisted open_lots with orders already processed up to cursor.
+            orders_for_matching = [o for o in filled_orders if _is_after_order_cursor(o)]
+        elif initial_lots and not return_cursor_update:
+            # Validation/full run over a partial history window without cursor advance must not mutate open_lots.
+            should_save_open_lots = False
+
     match_fn = getattr(processor, "match_orders_to_positions", match_orders_to_positions_core)
     try:
         matching_res = match_fn(
-            filled_orders,
+            orders_for_matching,
             symbol,
             fees_map,
             presorted=True,
@@ -255,7 +330,7 @@ def extract_symbol_closed_positions(
         )
     except TypeError:
         matching_res = match_fn(
-            filled_orders,
+            orders_for_matching,
             symbol,
             fees_map,
             presorted=True,
@@ -263,7 +338,7 @@ def extract_symbol_closed_positions(
 
     if isinstance(matching_res, tuple) and len(matching_res) == 2:
         positions, updated_lots = matching_res
-        if sync_repo is not None and hasattr(sync_repo, "save_open_lots"):
+        if should_save_open_lots and sync_repo is not None and hasattr(sync_repo, "save_open_lots"):
             try:
                 sync_repo.save_open_lots(symbol=symbol, lots=updated_lots)
             except Exception as exc:
@@ -730,7 +805,10 @@ def extract_open_positions_for_symbol(
     final_entries = []
     if real_net_qty > 0:
         if one_way_entries:
-            long_entries = [entry for entry in one_way_entries if entry["side"] == "LONG"]
+            long_entries = sorted(
+                long_entries + [entry for entry in one_way_entries if entry["side"] == "LONG"],
+                key=lambda item: item["time"],
+            )
         calculated_qty = sum(entry["qty"] for entry in long_entries)
         if abs(calculated_qty - real_net_qty) > 0.0001:
             logger.warning(f"{symbol} Qty Mismatch: Real={real_net_qty}, Calc={calculated_qty}. Adjusting to Real.")
@@ -739,7 +817,10 @@ def extract_open_positions_for_symbol(
         final_entries = long_entries
     elif real_net_qty < 0:
         if one_way_entries:
-            short_entries = [entry for entry in one_way_entries if entry["side"] == "SHORT"]
+            short_entries = sorted(
+                short_entries + [entry for entry in one_way_entries if entry["side"] == "SHORT"],
+                key=lambda item: item["time"],
+            )
         abs_real_qty = abs(real_net_qty)
         calculated_qty = sum(entry["qty"] for entry in short_entries)
         if abs(calculated_qty - abs_real_qty) > 0.0001:

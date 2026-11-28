@@ -98,3 +98,25 @@ def test_save_trades_overwrite_does_not_delete_other_symbols(tmp_path):
     rows = conn.execute("SELECT symbol, entry_order_id FROM trades ORDER BY symbol").fetchall()
     conn.close()
     assert [(row["symbol"], row["entry_order_id"]) for row in rows] == [("BTC", 7), ("ETH", 3)]
+
+
+def test_save_trades_replaces_stale_partial_exit_when_merged_exit_arrives(tmp_path):
+    db = Database(db_path=str(tmp_path / "save_trades_partial_merge.db"))
+
+    partial_1 = pd.DataFrame([_trade_row("2026-02-21 10:00:00", pnl=40, entry_order_id=100, exit_order_id="201")])
+    assert db.save_trades(partial_1, overwrite=False) == 1
+
+    merged = pd.DataFrame([_trade_row("2026-02-21 10:00:00", pnl=95, entry_order_id=100, exit_order_id="201,202")])
+    assert db.save_trades(merged, overwrite=False) == 1
+
+    # Replaying a single overlapping exit already covered by "201,202" must not duplicate.
+    overlap_single = pd.DataFrame([_trade_row("2026-02-21 10:00:00", pnl=55, entry_order_id=100, exit_order_id="202")])
+    assert db.save_trades(overlap_single, overwrite=False) == 0
+
+    conn = db._get_connection()
+    try:
+        rows = conn.execute("SELECT exit_order_id, pnl_net FROM trades WHERE entry_order_id = 100").fetchall()
+    finally:
+        conn.close()
+
+    assert [(row["exit_order_id"], float(row["pnl_net"])) for row in rows] == [("201,202", 95.0)]

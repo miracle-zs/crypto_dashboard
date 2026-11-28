@@ -169,3 +169,170 @@ def test_open_lots_persistence_in_sync_write_repository():
         assert len(loaded_updated) == 1
         assert loaded_updated[0]["order_id"] == 1002
         assert loaded_updated[0]["remaining_qty"] == 0.8
+
+
+def test_extract_symbol_closed_positions_does_not_double_consume_open_lots_on_overlap():
+    from app.services.trade_etl_service import extract_symbol_closed_positions
+
+    with TemporaryDirectory() as tmp_dir:
+        db = Database(str(Path(tmp_dir) / "etl_overlap.db"))
+        sync_repo = SyncWriteRepository(db)
+
+        # Prior lot opened at t=1_000_000 (qty 10), partially closed at t=2_000_000 (qty 4 -> remaining 6).
+        sync_repo.save_open_lots(
+            "BTCUSDT",
+            [
+                {
+                    "symbol": "BTCUSDT",
+                    "position_side": "BOTH",
+                    "side": "LONG",
+                    "order_id": 100,
+                    "price": 50000.0,
+                    "qty": 10.0,
+                    "remaining_qty": 6.0,
+                    "time_ms": 1_000_000,
+                    "fee_rate": 0.0,
+                }
+            ],
+        )
+
+        # Overlap window [1_400_000, 3_500_000] returns BOTH already-processed exit (t=2_000_000, order 101)
+        # and a new exit (t=3_000_000, order 102, qty 2). Only order 102 should consume remaining=6 -> 4.
+        class _FakeProcessor:
+            def __init__(self):
+                self.sync_repo = sync_repo
+
+            def _create_worker_client(self):
+                return object()
+
+            def get_all_orders(self, symbol, **kwargs):
+                return [
+                    {
+                        "orderId": 101,
+                        "side": "SELL",
+                        "positionSide": "BOTH",
+                        "executedQty": "4.0",
+                        "avgPrice": "51000.0",
+                        "updateTime": 2_000_000,
+                    },
+                    {
+                        "orderId": 102,
+                        "side": "SELL",
+                        "positionSide": "BOTH",
+                        "executedQty": "2.0",
+                        "avgPrice": "52000.0",
+                        "updateTime": 3_000_000,
+                    },
+                ]
+
+            def get_user_trades(self, symbol, **kwargs):
+                return []
+
+            def get_fees_for_symbol(self, symbol, since, until, client=None):
+                return {}
+
+            @staticmethod
+            def match_orders_to_positions(
+                orders, symbol, fees_map=None, presorted=False, initial_open_lots=None, return_open_lots=False
+            ):
+                return match_orders_to_positions(
+                    orders,
+                    symbol,
+                    fees_map=fees_map,
+                    presorted=presorted,
+                    initial_open_lots=initial_open_lots,
+                    return_open_lots=return_open_lots,
+                )
+
+        positions, _elapsed, cursor_update = extract_symbol_closed_positions(
+            _FakeProcessor(),
+            symbol="BTCUSDT",
+            since=1_000_000,
+            until=3_500_000,
+            order_cursor={"last_id": 101, "last_time_ms": 2_000_000},
+            trade_cursor={"last_id": 101, "last_time_ms": 2_000_000},
+            cursor_overlap_minutes=10,
+            return_cursor_update=True,
+        )
+
+        assert len(positions) == 1
+        assert positions[0]["exit_order_id"] == 102
+        assert positions[0]["qty"] == 2.0
+        assert cursor_update["orders"]["last_id"] == 102
+        remaining = sync_repo.get_open_lots("BTCUSDT")
+        assert len(remaining) == 1
+        assert abs(remaining[0]["remaining_qty"] - 4.0) < 1e-6
+
+
+def test_extract_symbol_closed_positions_both_mode_buy_close_triggers_prior_context():
+    from app.services.trade_etl_service import extract_symbol_closed_positions
+
+    calls = []
+
+    class _FakeProcessor:
+        def _create_worker_client(self):
+            return object()
+
+        def get_all_orders(self, symbol, start_time=None, end_time=None, **kwargs):
+            calls.append(("orders", start_time, end_time))
+            if start_time == 1_000_000:
+                return [
+                    {
+                        "orderId": 1,
+                        "side": "SELL",
+                        "positionSide": "BOTH",
+                        "executedQty": "2.0",
+                        "avgPrice": "100.0",
+                        "updateTime": 1_200_000,
+                    }
+                ]
+            # Overlap window [2_000_000, 4_000_000] only has a BUY closing SHORT without reduceOnly flag
+            return [
+                {
+                    "orderId": 2,
+                    "side": "BUY",
+                    "positionSide": "BOTH",
+                    "reduceOnly": False,
+                    "executedQty": "2.0",
+                    "avgPrice": "90.0",
+                    "updateTime": 3_000_000,
+                }
+            ]
+
+        def get_user_trades(self, symbol, start_time=None, end_time=None, **kwargs):
+            calls.append(("trades", start_time, end_time))
+            if start_time == 1_000_000:
+                return [{"id": 10, "orderId": 1, "commission": "-0.1", "realizedPnl": "0"}]
+            return [{"id": 11, "orderId": 2, "commission": "-0.1", "realizedPnl": "20.0"}]
+
+        def get_fees_for_symbol(self, symbol, since, until, client=None):
+            return {}
+
+        @staticmethod
+        def match_orders_to_positions(
+            orders, symbol, fees_map=None, presorted=False, initial_open_lots=None, return_open_lots=False
+        ):
+            return match_orders_to_positions(
+                orders,
+                symbol,
+                fees_map=fees_map,
+                presorted=presorted,
+                initial_open_lots=initial_open_lots,
+                return_open_lots=return_open_lots,
+            )
+
+    positions, _elapsed, _cursor = extract_symbol_closed_positions(
+        _FakeProcessor(),
+        symbol="ETHUSDT",
+        since=1_000_000,
+        until=4_000_000,
+        order_cursor={"last_id": 1, "last_time_ms": 2_600_000},
+        cursor_overlap_minutes=10,
+        return_cursor_update=True,
+    )
+
+    assert ("orders", 1_000_000, 2_000_000) in calls
+    assert ("trades", 1_000_000, 2_000_000) in calls
+    assert len(positions) == 1
+    assert positions[0]["side"] == "SHORT"
+    assert abs(positions[0]["pnl"] - 19.8) < 1e-6
