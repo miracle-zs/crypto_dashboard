@@ -136,3 +136,131 @@ def test_legacy_full_sync_budget_cannot_override_200_hard_cap(monkeypatch):
 
     assert _configure_full_sync_request_budget(200) is True
     assert configured == [{"enabled": True, "per_minute": 200}]
+
+
+def test_full_sync_uses_scoped_limiter_without_mutating_global_budget(monkeypatch):
+    import pandas as pd
+    from app.jobs.sync_trades_job import run_sync_trades_data_impl
+    from app.trade_processor import TradeDataProcessor
+
+    prev_enabled = BinanceFuturesRestClient._request_budget_enabled
+    prev_per_minute = BinanceFuturesRestClient._request_budget_per_minute
+    prev_limiter = BinanceFuturesRestClient._request_budget_limiter
+
+    BinanceFuturesRestClient.configure_global_request_budget(enabled=True, per_minute=250)
+    reconfigured = []
+    monkeypatch.setattr(
+        BinanceFuturesRestClient,
+        "configure_global_request_budget",
+        classmethod(lambda cls, **kwargs: reconfigured.append(kwargs)),
+    )
+    monkeypatch.setenv("FULL_SYNC_REQUEST_BUDGET_ENABLED", "1")
+    monkeypatch.setenv("FULL_SYNC_REQUEST_BUDGET_PER_MINUTE", "900")
+
+    observed = {}
+
+    class _SyncRepo:
+        def update_sync_status(self, **kwargs):
+            return None
+
+        def get_last_entry_time(self):
+            return None
+
+        def get_statistics(self):
+            return {
+                "total_trades": 0,
+                "unique_symbols": 0,
+                "earliest_trade": None,
+                "latest_trade": None,
+            }
+
+        def log_sync_run(self, **kwargs):
+            return None
+
+    class _Scheduler:
+        def __init__(self, processor):
+            self.processor = processor
+            self.sync_repo = _SyncRepo()
+            self.historical_task_weight_budget_per_60s = 200
+            self.background_weight_budget_per_60s = 250
+
+        def _is_leaderboard_guard_window(self):
+            return False
+
+        def _is_api_cooldown_active(self, source=""):
+            return False
+
+        def _try_enter_api_job_slot(self, source="", category=None):
+            return True
+
+        def _release_api_job_slot(self):
+            return None
+
+        def _resolve_sync_window(self, **kwargs):
+            return 1000, 2000, True
+
+        def _fetch_and_analyze_closed_trades(self, **kwargs):
+            worker = self.processor._create_worker_client()
+            observed["processor_limiter"] = self.processor._task_weight_limiter
+            observed["client_limiter"] = self.processor.client._task_limiter
+            observed["worker_limiter"] = worker._task_limiter
+            observed["global_per_minute"] = BinanceFuturesRestClient._request_budget_per_minute
+            return pd.DataFrame(), [], [], 0, 0.0, 0.0, {}, None
+
+        def _persist_closed_trades_and_watermarks(self, **kwargs):
+            return 0.0, 0
+
+        def check_long_held_positions(self):
+            return None
+
+    try:
+        processor = TradeDataProcessor("test-key", "test-secret")
+        scheduler = _Scheduler(processor)
+        result = run_sync_trades_data_impl(scheduler, force_full=True)
+
+        assert result is True
+        assert reconfigured == []
+        assert observed["global_per_minute"] == 250
+        assert observed["processor_limiter"] is not None
+        assert observed["processor_limiter"].max_weight == 200
+        assert observed["client_limiter"] is observed["processor_limiter"]
+        assert observed["worker_limiter"] is observed["processor_limiter"]
+        assert processor._task_weight_limiter is None
+        assert processor.client._task_limiter is None
+    finally:
+        BinanceFuturesRestClient._request_budget_enabled = prev_enabled
+        BinanceFuturesRestClient._request_budget_per_minute = prev_per_minute
+        BinanceFuturesRestClient._request_budget_limiter = prev_limiter
+
+
+def test_client_throttle_acquires_both_global_and_task_limiters(monkeypatch):
+    class _SpyLimiter:
+        def __init__(self):
+            self.acquired = []
+
+        def acquire(self, weight: int):
+            self.acquired.append(weight)
+
+    prev_enabled = BinanceFuturesRestClient._request_budget_enabled
+    prev_per_minute = BinanceFuturesRestClient._request_budget_per_minute
+    prev_limiter = BinanceFuturesRestClient._request_budget_limiter
+    global_spy = _SpyLimiter()
+    task_spy = _SpyLimiter()
+
+    try:
+        BinanceFuturesRestClient._request_budget_enabled = True
+        BinanceFuturesRestClient._request_budget_per_minute = 250
+        BinanceFuturesRestClient._request_budget_limiter = global_spy
+
+        historical_client = BinanceFuturesRestClient("k", "s", min_request_interval=0.0, task_limiter=task_spy)
+        light_client = BinanceFuturesRestClient("k", "s", min_request_interval=0.0)
+
+        historical_client._throttle("/fapi/v1/userTrades")
+        light_client._throttle("/fapi/v3/positionRisk")
+
+        assert global_spy.acquired == [5, 5]
+        assert task_spy.acquired == [5]
+    finally:
+        BinanceFuturesRestClient._request_budget_enabled = prev_enabled
+        BinanceFuturesRestClient._request_budget_per_minute = prev_per_minute
+        BinanceFuturesRestClient._request_budget_limiter = prev_limiter

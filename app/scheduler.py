@@ -190,12 +190,14 @@ class TradeDataScheduler:
                     )
                 if ok is False:
                     job_status = "error"
+                elif ok == "skipped":
+                    job_status = "skipped"
             except Exception:
                 job_status = "error"
                 raise
             finally:
                 log_job_metric(job_name="sync_trades_data", status=job_status, snapshot=metric)
-        return job_status == "success"
+        return job_status != "error"
 
     def _sync_trades_data_impl(
         self,
@@ -297,12 +299,14 @@ class TradeDataScheduler:
                 ok = self.sync_trades_data(force_full=False, emit_metric=False)
                 if ok is False:
                     status = "error"
+                elif ok == "skipped":
+                    status = "skipped"
             except Exception:
                 status = "error"
                 raise
             finally:
                 log_job_metric(job_name="sync_trades_incremental", status=status, snapshot=metric)
-        return status == "success"
+        return status != "error"
 
     def request_trades_compensation(
         self,
@@ -350,12 +354,14 @@ class TradeDataScheduler:
                     )
                 if ok is False:
                     status = "error"
+                elif ok == "skipped":
+                    status = "skipped"
             except Exception:
                 status = "error"
                 raise
             finally:
                 log_job_metric(job_name="sync_trades_full", status=status, snapshot=metric)
-        return status == "success"
+        return status != "error"
 
     def validate_recent_trade_history(self):
         """Validate only the recent 24-48h window; never scan all symbols."""

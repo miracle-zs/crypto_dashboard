@@ -66,6 +66,7 @@ class TradeDataProcessor:
         self.api_key = api_key
         self.api_secret = api_secret
         self.client = BinanceFuturesRestClient(api_key=api_key, api_secret=api_secret)
+        self._task_weight_limiter = None
         self.max_etl_workers = self._load_max_workers()
         self.max_price_workers = self._load_price_workers()
         self.max_open_positions_workers = self._load_open_positions_workers()
@@ -130,7 +131,11 @@ class TradeDataProcessor:
         return min(cap, task_count)
 
     def _create_worker_client(self) -> BinanceFuturesRestClient:
-        return BinanceFuturesRestClient(api_key=self.api_key, api_secret=self.api_secret)
+        return BinanceFuturesRestClient(
+            api_key=self.api_key,
+            api_secret=self.api_secret,
+            task_limiter=getattr(self, "_task_weight_limiter", None),
+        )
 
     def _fetch_open_price_for_key(
         self, symbol: str, utc_day_start_ms: int

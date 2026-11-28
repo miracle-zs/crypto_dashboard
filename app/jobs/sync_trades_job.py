@@ -2,7 +2,7 @@ import time
 import traceback
 import os
 
-from app.binance_client import BinanceFuturesRestClient
+from app.binance_client import BinanceFuturesRestClient, RollingWeightLimiter
 from app.core.job_runtime import JobCategory, try_enter_slot
 from app.logger import logger
 
@@ -18,17 +18,24 @@ def _read_int_env(name: str, default: int, minimum: int = 1) -> int:
         return max(minimum, default)
 
 
-def _configure_full_sync_request_budget(max_weight_per_60s: int = 200) -> bool:
+def _resolve_full_sync_request_budget(max_weight_per_60s: int = 200) -> int | None:
     enabled = str(os.getenv("FULL_SYNC_REQUEST_BUDGET_ENABLED", "1")).strip().lower() in ("1", "true", "yes")
     if not enabled:
-        return False
+        return None
 
     configured_budget = _read_int_env(
         "FULL_SYNC_REQUEST_BUDGET_PER_MINUTE",
         max_weight_per_60s,
         minimum=1,
     )
-    budget_per_minute = min(200, int(max_weight_per_60s), configured_budget)
+    return min(200, int(max_weight_per_60s), configured_budget)
+
+
+def _configure_full_sync_request_budget(max_weight_per_60s: int = 200) -> bool:
+    budget_per_minute = _resolve_full_sync_request_budget(max_weight_per_60s)
+    if budget_per_minute is None:
+        return False
+
     BinanceFuturesRestClient.configure_global_request_budget(
         enabled=True,
         per_minute=budget_per_minute,
@@ -38,6 +45,23 @@ def _configure_full_sync_request_budget(max_weight_per_60s: int = 200) -> bool:
         f"budget={budget_per_minute}/rolling-60s, weights=unified-endpoint-rules"
     )
     return True
+
+
+def _record_skipped_sync(scheduler, *, force_full: bool, reason: str) -> str:
+    sync_repo = getattr(scheduler, "sync_repo", None)
+    if sync_repo is not None and hasattr(sync_repo, "log_sync_run"):
+        sync_repo.log_sync_run(
+            run_type="trades_sync",
+            mode="full" if force_full else "incremental",
+            status="skipped",
+            symbol_count=0,
+            rows_count=0,
+            trades_saved=0,
+            open_saved=0,
+            elapsed_ms=0,
+            error_message=reason,
+        )
+    return "skipped"
 
 
 def run_sync_trades_data_impl(
@@ -50,18 +74,22 @@ def run_sync_trades_data_impl(
     """同步交易数据到数据库（实际执行逻辑）"""
     if not scheduler.processor:
         logger.warning("无法同步: API密钥未配置")
-        return True
+        return _record_skipped_sync(scheduler, force_full=force_full, reason="api_keys_missing")
     if scheduler._is_leaderboard_guard_window():
         logger.info(
             "跳过交易同步: 位于晨间涨幅榜保护窗口内 "
             f"({scheduler.leaderboard_alert_hour:02d}:{scheduler.leaderboard_alert_minute:02d} "
             f"前{scheduler.leaderboard_guard_before_minutes}分钟至后{scheduler.leaderboard_guard_after_minutes}分钟)"
         )
-        return True
+        return _record_skipped_sync(
+            scheduler,
+            force_full=force_full,
+            reason="leaderboard_guard_window",
+        )
     if scheduler._is_api_cooldown_active(source="交易同步"):
-        return True
+        return _record_skipped_sync(scheduler, force_full=force_full, reason="cooldown_active")
     if not try_enter_slot(scheduler, source="交易同步", category=JobCategory.HEAVY):
-        return True
+        return _record_skipped_sync(scheduler, force_full=force_full, reason="lock_busy")
 
     sync_started_at = time.perf_counter()
     symbols_elapsed = 0.0
@@ -71,16 +99,26 @@ def run_sync_trades_data_impl(
     trades_saved = 0
     open_saved = 0
     symbol_count = 0
-    budget_enabled = False
+    scoped_limiter = None
 
     try:
         logger.info("=" * 50)
         run_mode = "全量" if force_full else "近期校验" if validation_lookback_hours else "增量"
         logger.info(f"开始同步交易数据... mode={run_mode}")
         if force_full or validation_lookback_hours is not None:
-            budget_enabled = _configure_full_sync_request_budget(
+            budget_per_minute = _resolve_full_sync_request_budget(
                 scheduler.historical_task_weight_budget_per_60s
             )
+            if budget_per_minute is not None:
+                scoped_limiter = RollingWeightLimiter(budget_per_minute)
+                scheduler.processor._task_weight_limiter = scoped_limiter
+                client = getattr(scheduler.processor, "client", None)
+                if client is not None:
+                    client._task_limiter = scoped_limiter
+                logger.info(
+                    "历史同步作用域请求预算器已启用: "
+                    f"budget={budget_per_minute}/rolling-60s, weights=unified-endpoint-rules"
+                )
 
         # 更新同步状态为进行中
         scheduler.sync_repo.update_sync_status(status="syncing")
@@ -209,10 +247,10 @@ def run_sync_trades_data_impl(
         logger.error(traceback.format_exc())
         return False
     finally:
-        if budget_enabled:
-            BinanceFuturesRestClient.configure_global_request_budget(
-                enabled=True,
-                per_minute=scheduler.background_weight_budget_per_60s,
-            )
-            logger.info("历史任务结束，恢复项目整体滚动请求预算")
+        if scoped_limiter is not None:
+            scheduler.processor._task_weight_limiter = None
+            client = getattr(scheduler.processor, "client", None)
+            if client is not None:
+                client._task_limiter = None
+            logger.info("历史任务结束，已清理作用域滚动请求预算")
         scheduler._release_api_job_slot()

@@ -1458,3 +1458,21 @@
 - **验证结果**：
   - `rtk proxy /Users/zhangshuai/anaconda3/bin/python -m pytest -q`：**295 passed, 7 warnings in 2.82s**。
   - `node -c static/js/*.js`：全部前端脚本语法检查通过。
+
+---
+
+### P2 #10 收尾修复：跳过状态显式落库与历史预算作用域隔离 (2026-11-28)
+- **User**: 继续处理
+- **修复内容**：
+  1. **同步跳过状态显式记录 (`skipped`)**：
+     - [app/jobs/sync_trades_job.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/sync_trades_job.py)：`run_sync_trades_data_impl` 在因缺少 API 密钥 (`api_keys_missing`)、晨间保护窗口 (`leaderboard_guard_window`)、API 冷却 (`cooldown_active`) 或重任务锁忙 (`lock_busy`) 跳过时，通过 `_record_skipped_sync` 向 `sync_repo.log_sync_run` 写入 `status="skipped"` 并返回 `"skipped"`。
+     - [app/scheduler.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/scheduler.py)：`sync_trades_data`、`sync_trades_incremental`、`sync_trades_full` 在收到 `"skipped"` 时通过 `log_job_metric` 记录 `status="skipped"`（不再误记为 `"success"`），同时维持布尔返回值 `status != "error"`（仅报错时返回 `False`）。
+  2. **历史同步权重预算作用域隔离**：
+     - [app/binance_client.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/binance_client.py) 与 [app/trade_processor.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/trade_processor.py)：`BinanceFuturesRestClient` 新增实例级 `task_limiter` 参数，`_throttle()` 同时受全局 250/60s 预算与可选 `task_limiter` 约束；`TradeDataProcessor._create_worker_client()` 继承 `self._task_weight_limiter`。
+     - [app/jobs/sync_trades_job.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/sync_trades_job.py)：全量/近期校验同步改为为 `processor` 及本次 worker client 挂载独立的 `RollingWeightLimiter`（硬上限 200/60s），任务结束在 `finally` 中清空，不再修改类级别全局限流器（防止误降级并发 `LIGHT` 监控任务；保留 `_configure_full_sync_request_budget` 兼容旧接口契约）。
+  3. **回归测试**：
+     - [tests/test_binance_request_budget.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/tests/test_binance_request_budget.py) 新增 `test_full_sync_uses_scoped_limiter_without_mutating_global_budget` 与 `test_client_throttle_acquires_both_global_and_task_limiters`。
+     - [tests/test_performance_metrics_hooks.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/tests/test_performance_metrics_hooks.py) 新增 `test_sync_trades_logs_skipped_when_blocked_by_guards`。
+- **验证结果**：
+  - `rtk proxy /Users/zhangshuai/anaconda3/bin/python -m pytest -q`：**298 passed, 7 warnings in 2.75s**。
+  - `node -c static/js/*.js`：全部前端脚本语法检查通过。

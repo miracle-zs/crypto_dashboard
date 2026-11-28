@@ -43,6 +43,7 @@ class BinanceFuturesRestClient:
         api_secret: Optional[str] = None,
         base_url: Optional[str] = None,
         min_request_interval: Optional[float] = None,
+        task_limiter: Optional[RollingWeightLimiter] = None,
     ):
         self.api_key = api_key or ""
         self.api_secret = api_secret or ""
@@ -55,6 +56,7 @@ class BinanceFuturesRestClient:
         self._recv_window = int(os.getenv("BINANCE_RECV_WINDOW", 10000))
         self._time_offset_ms = 0
         self._last_cooldown_log_ts = 0.0
+        self._task_limiter = task_limiter
         self._session = requests.Session()
 
     def _headers(self) -> Dict[str, str]:
@@ -106,9 +108,13 @@ class BinanceFuturesRestClient:
                 time.sleep(wait_interval)
             self.__class__._global_last_request_ts = time.time()
 
+        weight = self.__class__._path_weight(path, params)
         limiter = self.__class__._request_budget_limiter
         if self.__class__._request_budget_enabled and limiter is not None:
-            limiter.acquire(self.__class__._path_weight(path, params))
+            limiter.acquire(weight)
+        task_limiter = getattr(self, "_task_limiter", None)
+        if task_limiter is not None:
+            task_limiter.acquire(weight)
 
     def _sync_server_time(self) -> bool:
         """Sync local request timestamp offset with Binance server time."""
