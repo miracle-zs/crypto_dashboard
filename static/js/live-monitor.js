@@ -13,6 +13,8 @@
         let currentTimeRange = '1d'; // Default time range
         let currentView = 'equity'; // Default view: 'equity' (cumulative) or 'balance' (actual)
         let lastRequestedTimeRange = '';
+        let balanceRequestSeq = 0;
+        let balanceAbortController = null;
         let maxDDWindow = null;
         let showMarkers = true;
         let latestOpenPositionsData = null;
@@ -168,24 +170,39 @@
         }
 
         async function fetchBalance() {
+            const requestSeq = ++balanceRequestSeq;
+            const requestedRange = currentTimeRange;
+            if (balanceAbortController) {
+                balanceAbortController.abort();
+            }
+            balanceAbortController = typeof AbortController === 'function' ? new AbortController() : null;
             try {
-                const response = await fetch(`/api/balance-history?time_range=${currentTimeRange}`);
+                const fetchOptions = balanceAbortController ? { signal: balanceAbortController.signal } : {};
+                const response = await fetch(`/api/balance-history?time_range=${requestedRange}`, fetchOptions);
                 if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
 
                 const data = await response.json();
+                if (requestSeq !== balanceRequestSeq) return;
                 if (data && data.length > 0) {
                     const latestTime = data[data.length - 1].time;
-                    if (lastRequestedTimeRange !== currentTimeRange || latestTime > lastFetchTime) {
+                    if (lastRequestedTimeRange !== requestedRange || latestTime > lastFetchTime) {
                         lastFetchTime = latestTime;
-                        lastRequestedTimeRange = currentTimeRange;
+                        lastRequestedTimeRange = requestedRange;
                         balanceData = data;
                         logToTerminal(`接收到 ${data.length} 条最新余额数据`);
                         analyzeAndDisplay();
                     }
                 } else {
+                    if (lastRequestedTimeRange !== requestedRange) {
+                        lastRequestedTimeRange = requestedRange;
+                        lastFetchTime = 0;
+                        balanceData = [];
+                        updateChart();
+                    }
                     logToTerminal("未获取到余额数据", "warn");
                 }
             } catch (error) {
+                if (error && error.name === 'AbortError') return;
                 console.error("Fetch balance error:", error);
                 logToTerminal(`余额获取失败: ${error.message}`, "error");
             }

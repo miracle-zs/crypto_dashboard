@@ -10,23 +10,25 @@ class SyncWriteRepository:
 
     def update_sync_status(self, *, status: str, error_message, last_entry_time, total_trades: int):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            UPDATE sync_status
-            SET last_sync_time = CURRENT_TIMESTAMP,
-                last_entry_time = ?,
-                total_trades = ?,
-                status = ?,
-                error_message = ?,
-                updated_at = CURRENT_TIMESTAMP
-            WHERE id = 1
-            """,
-            (last_entry_time, int(total_trades), status, error_message),
-        )
-        conn.commit()
-        conn.close()
-        return None
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                UPDATE sync_status
+                SET last_sync_time = CURRENT_TIMESTAMP,
+                    last_entry_time = ?,
+                    total_trades = ?,
+                    status = ?,
+                    error_message = ?,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = 1
+                """,
+                (last_entry_time, int(total_trades), status, error_message),
+            )
+            conn.commit()
+            return None
+        finally:
+            conn.close()
 
     def update_symbol_sync_success_batch(self, symbols, end_ms: int):
         if not symbols:
@@ -37,23 +39,25 @@ class SyncWriteRepository:
             return 0
 
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.executemany(
-            """
-            INSERT INTO symbol_sync_state (
-                symbol, last_success_end_ms, last_attempt_end_ms, last_error, updated_at
-            ) VALUES (?, ?, ?, NULL, CURRENT_TIMESTAMP)
-            ON CONFLICT(symbol) DO UPDATE SET
-                last_success_end_ms = excluded.last_success_end_ms,
-                last_attempt_end_ms = excluded.last_attempt_end_ms,
-                last_error = NULL,
-                updated_at = CURRENT_TIMESTAMP
-            """,
-            [(symbol, int(end_ms), int(end_ms)) for symbol in unique_symbols],
-        )
-        conn.commit()
-        conn.close()
-        return len(unique_symbols)
+        try:
+            cursor = conn.cursor()
+            cursor.executemany(
+                """
+                INSERT INTO symbol_sync_state (
+                    symbol, last_success_end_ms, last_attempt_end_ms, last_error, updated_at
+                ) VALUES (?, ?, ?, NULL, CURRENT_TIMESTAMP)
+                ON CONFLICT(symbol) DO UPDATE SET
+                    last_success_end_ms = excluded.last_success_end_ms,
+                    last_attempt_end_ms = excluded.last_attempt_end_ms,
+                    last_error = NULL,
+                    updated_at = CURRENT_TIMESTAMP
+                """,
+                [(symbol, int(end_ms), int(end_ms)) for symbol in unique_symbols],
+            )
+            conn.commit()
+            return len(unique_symbols)
+        finally:
+            conn.close()
 
     def update_symbol_sync_failure_batch(self, failures, end_ms: int):
         if not failures:
@@ -74,22 +78,24 @@ class SyncWriteRepository:
             return 0
 
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.executemany(
-            """
-            INSERT INTO symbol_sync_state (
-                symbol, last_attempt_end_ms, last_error, updated_at
-            ) VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-            ON CONFLICT(symbol) DO UPDATE SET
-                last_attempt_end_ms = excluded.last_attempt_end_ms,
-                last_error = excluded.last_error,
-                updated_at = CURRENT_TIMESTAMP
-            """,
-            rows,
-        )
-        conn.commit()
-        conn.close()
-        return len(rows)
+        try:
+            cursor = conn.cursor()
+            cursor.executemany(
+                """
+                INSERT INTO symbol_sync_state (
+                    symbol, last_attempt_end_ms, last_error, updated_at
+                ) VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+                ON CONFLICT(symbol) DO UPDATE SET
+                    last_attempt_end_ms = excluded.last_attempt_end_ms,
+                    last_error = excluded.last_error,
+                    updated_at = CURRENT_TIMESTAMP
+                """,
+                rows,
+            )
+            conn.commit()
+            return len(rows)
+        finally:
+            conn.close()
 
     def upsert_sync_cursors(self, rows):
         normalized = []
@@ -143,190 +149,191 @@ class SyncWriteRepository:
 
     def log_sync_run(self, **kwargs):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            INSERT INTO sync_run_log (
-                run_type,
-                mode,
-                status,
-                symbol_count,
-                rows_count,
-                trades_saved,
-                open_saved,
-                elapsed_ms,
-                error_message
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                kwargs.get("run_type"),
-                kwargs.get("mode"),
-                kwargs.get("status"),
-                int(kwargs.get("symbol_count", 0) or 0),
-                int(kwargs.get("rows_count", 0) or 0),
-                int(kwargs.get("trades_saved", 0) or 0),
-                int(kwargs.get("open_saved", 0) or 0),
-                int(kwargs.get("elapsed_ms", 0) or 0),
-                (kwargs.get("error_message") or "")[:500],
-            ),
-        )
-        conn.commit()
-        conn.close()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                INSERT INTO sync_run_log (
+                    run_type,
+                    mode,
+                    status,
+                    symbol_count,
+                    rows_count,
+                    trades_saved,
+                    open_saved,
+                    elapsed_ms,
+                    error_message
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    kwargs.get("run_type"),
+                    kwargs.get("mode"),
+                    kwargs.get("status"),
+                    int(kwargs.get("symbol_count", 0) or 0),
+                    int(kwargs.get("rows_count", 0) or 0),
+                    int(kwargs.get("trades_saved", 0) or 0),
+                    int(kwargs.get("open_saved", 0) or 0),
+                    int(kwargs.get("elapsed_ms", 0) or 0),
+                    (kwargs.get("error_message") or "")[:500],
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
 
     def save_open_positions(self, rows):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-
-        state_map = {}
         try:
-            cursor.execute("PRAGMA table_info(open_positions)")
-            table_columns = {info[1] for info in cursor.fetchall()}
-            if self._open_positions_state_columns is None:
-                query_cols = ["symbol", "order_id", "alerted"]
-                if "last_alert_time" in table_columns:
-                    query_cols.append("last_alert_time")
-                if "profit_alerted" in table_columns:
-                    query_cols.append("profit_alerted")
-                if "profit_alert_time" in table_columns:
-                    query_cols.append("profit_alert_time")
-                if "reentry_alerted" in table_columns:
-                    query_cols.append("reentry_alerted")
-                if "reentry_alert_time" in table_columns:
-                    query_cols.append("reentry_alert_time")
-                if "is_long_term" in table_columns:
-                    query_cols.append("is_long_term")
-                if "is_incomplete" in table_columns:
-                    query_cols.append("is_incomplete")
-                self._open_positions_state_columns = tuple(query_cols)
+            cursor = conn.cursor()
 
-            query_cols = list(self._open_positions_state_columns or ("symbol", "order_id", "alerted"))
+            state_map = {}
+            try:
+                cursor.execute("PRAGMA table_info(open_positions)")
+                table_columns = {info[1] for info in cursor.fetchall()}
+                if self._open_positions_state_columns is None:
+                    query_cols = ["symbol", "order_id", "alerted"]
+                    if "last_alert_time" in table_columns:
+                        query_cols.append("last_alert_time")
+                    if "profit_alerted" in table_columns:
+                        query_cols.append("profit_alerted")
+                    if "profit_alert_time" in table_columns:
+                        query_cols.append("profit_alert_time")
+                    if "reentry_alerted" in table_columns:
+                        query_cols.append("reentry_alerted")
+                    if "reentry_alert_time" in table_columns:
+                        query_cols.append("reentry_alert_time")
+                    if "is_long_term" in table_columns:
+                        query_cols.append("is_long_term")
+                    if "is_incomplete" in table_columns:
+                        query_cols.append("is_incomplete")
+                    self._open_positions_state_columns = tuple(query_cols)
 
+                query_cols = list(self._open_positions_state_columns or ("symbol", "order_id", "alerted"))
 
-            incoming_symbols = sorted({str(pos.get("symbol", "")) for pos in rows if pos.get("symbol")}) if rows else []
-            if rows and incoming_symbols:
-                placeholders = ",".join("?" for _ in incoming_symbols)
-                cursor.execute(
-                    f"SELECT {', '.join(query_cols)} FROM open_positions WHERE symbol IN ({placeholders})",
-                    tuple(incoming_symbols),
-                )
-            else:
-                cursor.execute("SELECT 1 WHERE 0")
+                incoming_symbols = sorted({str(pos.get("symbol", "")) for pos in rows if pos.get("symbol")}) if rows else []
+                if rows and incoming_symbols:
+                    placeholders = ",".join("?" for _ in incoming_symbols)
+                    cursor.execute(
+                        f"SELECT {', '.join(query_cols)} FROM open_positions WHERE symbol IN ({placeholders})",
+                        tuple(incoming_symbols),
+                    )
+                else:
+                    cursor.execute("SELECT 1 WHERE 0")
 
-            columns = set(query_cols)
-            for row in cursor.fetchall():
-                key = f"{row['symbol']}_{row['order_id']}"
-                state_data = {"alerted": row["alerted"]}
-                if "last_alert_time" in columns:
-                    state_data["last_alert_time"] = row["last_alert_time"]
-                if "profit_alerted" in columns:
-                    state_data["profit_alerted"] = row["profit_alerted"]
-                if "profit_alert_time" in columns:
-                    state_data["profit_alert_time"] = row["profit_alert_time"]
-                if "reentry_alerted" in columns:
-                    state_data["reentry_alerted"] = row["reentry_alerted"]
-                if "reentry_alert_time" in columns:
-                    state_data["reentry_alert_time"] = row["reentry_alert_time"]
-                if "is_long_term" in columns:
-                    state_data["is_long_term"] = row["is_long_term"]
-                state_map[key] = state_data
-        except Exception as exc:
-            conn.close()
-            logger.error(f"加载 open_positions 历史状态失败: {exc}")
-            raise RuntimeError("加载 open_positions 历史状态失败") from exc
+                columns = set(query_cols)
+                for row in cursor.fetchall():
+                    key = f"{row['symbol']}_{row['order_id']}"
+                    state_data = {"alerted": row["alerted"]}
+                    if "last_alert_time" in columns:
+                        state_data["last_alert_time"] = row["last_alert_time"]
+                    if "profit_alerted" in columns:
+                        state_data["profit_alerted"] = row["profit_alerted"]
+                    if "profit_alert_time" in columns:
+                        state_data["profit_alert_time"] = row["profit_alert_time"]
+                    if "reentry_alerted" in columns:
+                        state_data["reentry_alerted"] = row["reentry_alerted"]
+                    if "reentry_alert_time" in columns:
+                        state_data["reentry_alert_time"] = row["reentry_alert_time"]
+                    if "is_long_term" in columns:
+                        state_data["is_long_term"] = row["is_long_term"]
+                    state_map[key] = state_data
+            except Exception as exc:
+                logger.error(f"加载 open_positions 历史状态失败: {exc}")
+                raise RuntimeError("加载 open_positions 历史状态失败") from exc
 
-        if not rows:
-            cursor.execute("DELETE FROM open_positions")
-            conn.commit()
-            conn.close()
-            return 0
-
-        # Normalize incoming rows: if order_id is 0 or missing, assign distinct synthetic negative ID
-        normalized_rows = []
-        zero_order_indices = {}
-        for pos in rows:
-            p = dict(pos)
-            oid = p.get("order_id")
-            if oid is None or int(oid) == 0:
-                sym = str(p.get("symbol", ""))
-                side = str(p.get("side", "")).upper()
-                key = (sym, side)
-                idx = zero_order_indices.get(key, 0) + 1
-                zero_order_indices[key] = idx
-                base_code = 100 if side == "LONG" else (200 if side == "SHORT" else 300)
-                p["order_id"] = -(base_code + idx)
-            else:
-                p["order_id"] = int(oid)
-            normalized_rows.append(p)
-
-        has_incomplete = "is_incomplete" in table_columns
-        insert_rows = []
-        for pos in normalized_rows:
-            key = f"{pos['symbol']}_{pos['order_id']}"
-            saved_state = state_map.get(key, {})
-            row_data = [
-                pos["date"],
-                pos["symbol"],
-                pos["side"],
-                pos["entry_time"],
-                pos["entry_price"],
-                pos["qty"],
-                pos["entry_amount"],
-                pos["order_id"],
-                saved_state.get("alerted", 0),
-                saved_state.get("last_alert_time"),
-                saved_state.get("profit_alerted", 0),
-                saved_state.get("profit_alert_time"),
-                saved_state.get("reentry_alerted", 0),
-                saved_state.get("reentry_alert_time"),
-                saved_state.get("is_long_term", 0),
-            ]
-            if has_incomplete:
-                row_data.append(int(pos.get("is_incomplete", 0)))
-            insert_rows.append(tuple(row_data))
-
-        if insert_rows:
-            col_names = [
-                "date", "symbol", "side", "entry_time", "entry_price", "qty", "entry_amount", "order_id",
-                "alerted", "last_alert_time", "profit_alerted", "profit_alert_time",
-                "reentry_alerted", "reentry_alert_time", "is_long_term",
-            ]
-            if has_incomplete:
-                col_names.append("is_incomplete")
-            placeholders = ", ".join(["?"] * len(col_names))
-            set_clauses = [f"{col} = excluded.{col}" for col in col_names if col not in ("symbol", "order_id")]
-            sql = f"""
-            INSERT INTO open_positions ({", ".join(col_names)})
-            VALUES ({placeholders})
-            ON CONFLICT(symbol, order_id) DO UPDATE SET
-                {", ".join(set_clauses)}
-            """
-            cursor.executemany(sql, insert_rows)
-
-            active_keys = sorted(
-                {
-                    (str(pos["symbol"]), int(pos["order_id"]))
-                    for pos in normalized_rows
-                    if pos.get("symbol") is not None and pos.get("order_id") is not None
-                }
-            )
-            if active_keys:
-                placeholders = ",".join(["(?, ?)"] * len(active_keys))
-                params = []
-                for symbol, order_id in active_keys:
-                    params.extend([symbol, order_id])
-                cursor.execute(
-                    f"""
-                    DELETE FROM open_positions
-                    WHERE (symbol, order_id) NOT IN ({placeholders})
-                    """,
-                    tuple(params),
-                )
-            else:
+            if not rows:
                 cursor.execute("DELETE FROM open_positions")
+                conn.commit()
+                return 0
 
-        conn.commit()
-        conn.close()
-        return len(rows)
+            # Normalize incoming rows: if order_id is 0 or missing, assign distinct synthetic negative ID
+            normalized_rows = []
+            zero_order_indices = {}
+            for pos in rows:
+                p = dict(pos)
+                oid = p.get("order_id")
+                if oid is None or int(oid) == 0:
+                    sym = str(p.get("symbol", ""))
+                    side = str(p.get("side", "")).upper()
+                    key = (sym, side)
+                    idx = zero_order_indices.get(key, 0) + 1
+                    zero_order_indices[key] = idx
+                    base_code = 100 if side == "LONG" else (200 if side == "SHORT" else 300)
+                    p["order_id"] = -(base_code + idx)
+                else:
+                    p["order_id"] = int(oid)
+                normalized_rows.append(p)
+
+            has_incomplete = "is_incomplete" in table_columns
+            insert_rows = []
+            for pos in normalized_rows:
+                key = f"{pos['symbol']}_{pos['order_id']}"
+                saved_state = state_map.get(key, {})
+                row_data = [
+                    pos["date"],
+                    pos["symbol"],
+                    pos["side"],
+                    pos["entry_time"],
+                    pos["entry_price"],
+                    pos["qty"],
+                    pos["entry_amount"],
+                    pos["order_id"],
+                    saved_state.get("alerted", 0),
+                    saved_state.get("last_alert_time"),
+                    saved_state.get("profit_alerted", 0),
+                    saved_state.get("profit_alert_time"),
+                    saved_state.get("reentry_alerted", 0),
+                    saved_state.get("reentry_alert_time"),
+                    saved_state.get("is_long_term", 0),
+                ]
+                if has_incomplete:
+                    row_data.append(int(pos.get("is_incomplete", 0)))
+                insert_rows.append(tuple(row_data))
+
+            if insert_rows:
+                col_names = [
+                    "date", "symbol", "side", "entry_time", "entry_price", "qty", "entry_amount", "order_id",
+                    "alerted", "last_alert_time", "profit_alerted", "profit_alert_time",
+                    "reentry_alerted", "reentry_alert_time", "is_long_term",
+                ]
+                if has_incomplete:
+                    col_names.append("is_incomplete")
+                placeholders = ", ".join(["?"] * len(col_names))
+                set_clauses = [f"{col} = excluded.{col}" for col in col_names if col not in ("symbol", "order_id")]
+                sql = f"""
+                INSERT INTO open_positions ({", ".join(col_names)})
+                VALUES ({placeholders})
+                ON CONFLICT(symbol, order_id) DO UPDATE SET
+                    {", ".join(set_clauses)}
+                """
+                cursor.executemany(sql, insert_rows)
+
+                active_keys = sorted(
+                    {
+                        (str(pos["symbol"]), int(pos["order_id"]))
+                        for pos in normalized_rows
+                        if pos.get("symbol") is not None and pos.get("order_id") is not None
+                    }
+                )
+                if active_keys:
+                    placeholders = ",".join(["(?, ?)"] * len(active_keys))
+                    params = []
+                    for symbol, order_id in active_keys:
+                        params.extend([symbol, order_id])
+                    cursor.execute(
+                        f"""
+                        DELETE FROM open_positions
+                        WHERE (symbol, order_id) NOT IN ({placeholders})
+                        """,
+                        tuple(params),
+                    )
+                else:
+                    cursor.execute("DELETE FROM open_positions")
+
+            conn.commit()
+            return len(rows)
+        finally:
+            conn.close()
 
     def save_position_snapshots(self, snapshot_time: str, positions: list) -> int:
         conn = self.db._get_connection()
@@ -416,28 +423,30 @@ class SyncWriteRepository:
         ts_str = datetime.utcfromtimestamp(event_time / 1000).strftime("%Y-%m-%d %H:%M:%S.%f")
 
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            INSERT OR IGNORE INTO transfers (
-                timestamp, amount, type, description, event_time, asset, income_type, source_uid
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                ts_str,
-                float(kwargs["amount"]),
-                "binance_income",
-                kwargs.get("description"),
-                event_time,
-                str(kwargs.get("asset") or "USDT"),
-                str(kwargs.get("income_type") or "TRANSFER"),
-                kwargs.get("source_uid"),
-            ),
-        )
-        inserted = cursor.rowcount > 0
-        conn.commit()
-        conn.close()
-        return inserted
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                INSERT OR IGNORE INTO transfers (
+                    timestamp, amount, type, description, event_time, asset, income_type, source_uid
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    ts_str,
+                    float(kwargs["amount"]),
+                    "binance_income",
+                    kwargs.get("description"),
+                    event_time,
+                    str(kwargs.get("asset") or "USDT"),
+                    str(kwargs.get("income_type") or "TRANSFER"),
+                    kwargs.get("source_uid"),
+                ),
+            )
+            inserted = cursor.rowcount > 0
+            conn.commit()
+            return inserted
+        finally:
+            conn.close()
 
     def save_execution_facts(self, facts: list, venue: str = "binance_futures") -> int:
         if not facts:

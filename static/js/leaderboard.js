@@ -567,10 +567,14 @@
         });
     }
 
+    let leaderboardRequestSeq = 0;
+    const reboundRequestSeq = { 14: 0, 30: 0, 60: 0, 365: 0 };
+
     async function loadReboundSnapshot(windowDays, selectedDate) {
         const panel = reboundPanels[windowDays];
         if (!panel?.summary || !panel?.window || !panel?.body || !panel?.cards) return;
 
+        const requestSeq = ++reboundRequestSeq[windowDays];
         const reboundSummary = panel.summary;
         const reboundWindow = panel.window;
         const reboundBody = panel.body;
@@ -584,6 +588,7 @@
         try {
             const response = await fetch(endpoint);
             const data = await response.json();
+            if (requestSeq !== reboundRequestSeq[windowDays]) return;
             if (!data.ok) {
                 reboundSummary.textContent = 'Top -- · --';
                 reboundWindow.textContent = data.message || `暂无${windowDays}D反弹快照`;
@@ -598,6 +603,7 @@
             reboundWindow.textContent = `Window ${data.window_start_utc || '--'} UTC → snapshot`;
             renderReboundRows(windowDays, Array.isArray(data.rows) ? data.rows : []);
         } catch (err) {
+            if (requestSeq !== reboundRequestSeq[windowDays]) return;
             reboundSummary.textContent = 'Top -- · --';
             reboundWindow.textContent = `加载失败: ${err.message || err}`;
             reboundBody.innerHTML = '';
@@ -623,6 +629,7 @@
     }
 
     async function loadLeaderboard() {
+        const requestSeq = ++leaderboardRequestSeq;
         btnRefresh.disabled = true;
         statusText.textContent = '正在读取快照...';
         const selectedDate = snapshotDateSelect.value;
@@ -632,6 +639,7 @@
                 : '/api/leaderboard';
             const response = await fetch(endpoint);
             const data = await response.json();
+            if (requestSeq !== leaderboardRequestSeq) return;
 
             if (!data.ok) {
                 statusText.textContent = `加载失败: ${data.message || data.reason || 'unknown'}`;
@@ -692,6 +700,7 @@
                 setTimeout(scheduleRebound, 0);
             }
         } catch (err) {
+            if (requestSeq !== leaderboardRequestSeq) return;
             statusText.textContent = `请求异常: ${err.message || err}`;
             renderLosersReversal(null);
             renderMetric2(null);
@@ -701,8 +710,10 @@
                 [14, 30, 60, 365].map((d) => loadReboundSnapshot(d, selectedDate))
             ), 0);
         } finally {
-            btnRefresh.disabled = false;
-            lucide.createIcons();
+            if (requestSeq === leaderboardRequestSeq) {
+                btnRefresh.disabled = false;
+                lucide.createIcons();
+            }
         }
     }
 

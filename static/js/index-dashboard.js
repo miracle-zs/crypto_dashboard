@@ -114,7 +114,6 @@
                         showToast("System Warning: API Keys not configured in .env file", "warn");
                         warnedConfig = true;
                     }
-                    return;
                 }
 
                 // Process data

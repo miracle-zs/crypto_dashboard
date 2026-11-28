@@ -29,35 +29,37 @@ class TradeReadRepository:
 
     def get_trade_summary(self):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT
-                id,
-                total_pnl,
-                total_fees,
-                win_rate,
-                win_count,
-                loss_count,
-                total_trades,
-                equity_curve,
-                current_streak,
-                best_win_streak,
-                worst_loss_streak,
-                max_single_loss,
-                max_drawdown,
-                profit_factor,
-                kelly_criterion,
-                sqn,
-                expected_value,
-                risk_reward_ratio,
-                updated_at
-            FROM trade_summary
-            WHERE id = 1
-            """
-        )
-        row = cursor.fetchone()
-        conn.close()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT
+                    id,
+                    total_pnl,
+                    total_fees,
+                    win_rate,
+                    win_count,
+                    loss_count,
+                    total_trades,
+                    equity_curve,
+                    current_streak,
+                    best_win_streak,
+                    worst_loss_streak,
+                    max_single_loss,
+                    max_drawdown,
+                    profit_factor,
+                    kelly_criterion,
+                    sqn,
+                    expected_value,
+                    risk_reward_ratio,
+                    updated_at
+                FROM trade_summary
+                WHERE id = 1
+                """
+            )
+            row = cursor.fetchone()
+        finally:
+            conn.close()
 
         if not row:
             return None
@@ -79,19 +81,21 @@ class TradeReadRepository:
 
     def get_statistics(self):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT
-                COUNT(*) AS total_trades,
-                MIN(entry_time) AS earliest_trade,
-                MAX(entry_time) AS latest_trade,
-                COUNT(DISTINCT symbol) AS unique_symbols
-            FROM trades
-            """
-        )
-        row = cursor.fetchone()
-        conn.close()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT
+                    COUNT(*) AS total_trades,
+                    MIN(entry_time) AS earliest_trade,
+                    MAX(entry_time) AS latest_trade,
+                    COUNT(DISTINCT symbol) AS unique_symbols
+                FROM trades
+                """
+            )
+            row = cursor.fetchone()
+        finally:
+            conn.close()
 
         return {
             "total_trades": int(row["total_trades"] or 0) if row else 0,
@@ -102,48 +106,52 @@ class TradeReadRepository:
 
     def get_cached_total_trades(self):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute("SELECT total_trades FROM sync_status WHERE id = 1")
-        row = cursor.fetchone()
-        conn.close()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("SELECT total_trades FROM sync_status WHERE id = 1")
+            row = cursor.fetchone()
+        finally:
+            conn.close()
         if not row or row["total_trades"] is None:
             return None
         return int(row["total_trades"])
 
     def get_all_trades(self, limit: int = None, offset: int = 0):
         conn = self.db._get_connection()
-        base_select = """
-            SELECT no, date, entry_time, exit_time, holding_time, symbol, side,
-                   price_change_pct, entry_amount, entry_price, exit_price, qty,
-                   fees, pnl_net, close_type, return_rate, open_price,
-                   pnl_before_fees, entry_order_id, exit_order_id
-        """
-        params = []
-        if limit is not None:
-            query = f"""
-                SELECT *
-                FROM (
-                    {base_select}
-                    FROM trades
-                    ORDER BY entry_time DESC
-                    LIMIT ?
-                """
-            params.append(int(limit))
-            if offset > 0:
-                query += " OFFSET ?"
-                params.append(int(offset))
-            query += """
-                ) recent
-                ORDER BY entry_time ASC
+        try:
+            base_select = """
+                SELECT no, date, entry_time, exit_time, holding_time, symbol, side,
+                       price_change_pct, entry_amount, entry_price, exit_price, qty,
+                       fees, pnl_net, close_type, return_rate, open_price,
+                       pnl_before_fees, entry_order_id, exit_order_id
             """
-        elif offset > 0:
-            query = f"{base_select} FROM trades ORDER BY entry_time ASC LIMIT -1 OFFSET ?"
-            params.append(int(offset))
-        else:
-            query = f"{base_select} FROM trades ORDER BY entry_time ASC"
+            params = []
+            if limit is not None:
+                query = f"""
+                    SELECT *
+                    FROM (
+                        {base_select}
+                        FROM trades
+                        ORDER BY entry_time DESC
+                        LIMIT ?
+                    """
+                params.append(int(limit))
+                if offset > 0:
+                    query += " OFFSET ?"
+                    params.append(int(offset))
+                query += """
+                    ) recent
+                    ORDER BY entry_time ASC
+                """
+            elif offset > 0:
+                query = f"{base_select} FROM trades ORDER BY entry_time ASC LIMIT -1 OFFSET ?"
+                params.append(int(offset))
+            else:
+                query = f"{base_select} FROM trades ORDER BY entry_time ASC"
 
-        df = pd.read_sql_query(query, conn, params=params)
-        conn.close()
+            df = pd.read_sql_query(query, conn, params=params)
+        finally:
+            conn.close()
         if not df.empty:
             df.columns = [
                 "No",
@@ -182,121 +190,126 @@ class TradeReadRepository:
         max_points = kwargs.get("max_points", 1000)
 
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        where_clauses = ["1=1"]
-        params = []
+        try:
+            cursor = conn.cursor()
+            where_clauses = ["1=1"]
+            params = []
 
-        if start_time:
-            where_clauses.append("timestamp >= ?")
-            params.append(
-                start_time.strftime("%Y-%m-%d %H:%M:%S")
-                if hasattr(start_time, "strftime")
-                else str(start_time).replace("T", " ")
-            )
-        if end_time:
-            where_clauses.append("timestamp <= ?")
-            params.append(
-                end_time.strftime("%Y-%m-%d %H:%M:%S")
-                if hasattr(end_time, "strftime")
-                else str(end_time).replace("T", " ")
-            )
+            if start_time:
+                where_clauses.append("timestamp >= ?")
+                params.append(
+                    start_time.strftime("%Y-%m-%d %H:%M:%S")
+                    if hasattr(start_time, "strftime")
+                    else str(start_time).replace("T", " ")
+                )
+            if end_time:
+                where_clauses.append("timestamp <= ?")
+                params.append(
+                    end_time.strftime("%Y-%m-%d %H:%M:%S")
+                    if hasattr(end_time, "strftime")
+                    else str(end_time).replace("T", " ")
+                )
 
-        where_sql = " AND ".join(where_clauses)
+            where_sql = " AND ".join(where_clauses)
 
-        # Check total count to decide if SQL downsampling is needed
-        if max_points and max_points > 0 and not limit:
-            cursor.execute(f"SELECT COUNT(*) FROM balance_history WHERE {where_sql}", tuple(params))
-            total_count = cursor.fetchone()[0] or 0
+            # Check total count to decide if SQL downsampling is needed
+            if max_points and max_points > 0 and not limit:
+                cursor.execute(f"SELECT COUNT(*) FROM balance_history WHERE {where_sql}", tuple(params))
+                total_count = cursor.fetchone()[0] or 0
 
-            if total_count > max_points * 1.5:
-                step = max(1, round(total_count / max_points))
-                query = f"""
-                    SELECT timestamp, balance, wallet_balance FROM (
-                        SELECT timestamp, balance, wallet_balance,
-                               ROW_NUMBER() OVER (ORDER BY timestamp ASC) as rn
-                        FROM balance_history
-                        WHERE {where_sql}
-                    ) WHERE (rn % ?) = 1 OR rn = ?
-                    ORDER BY timestamp ASC
-                """
-                downsample_params = list(params) + [step, total_count]
-                cursor.execute(query, downsample_params)
-                rows = cursor.fetchall()
-                conn.close()
-                return [dict(row) for row in rows]
+                if total_count > max_points * 1.5:
+                    step = max(1, round(total_count / max_points))
+                    query = f"""
+                        SELECT timestamp, balance, wallet_balance FROM (
+                            SELECT timestamp, balance, wallet_balance,
+                                   ROW_NUMBER() OVER (ORDER BY timestamp ASC) as rn
+                            FROM balance_history
+                            WHERE {where_sql}
+                        ) WHERE (rn % ?) = 1 OR rn = ?
+                        ORDER BY timestamp ASC
+                    """
+                    downsample_params = list(params) + [step, total_count]
+                    cursor.execute(query, downsample_params)
+                    rows = cursor.fetchall()
+                    return [dict(row) for row in rows]
 
-        query = f"SELECT timestamp, balance, wallet_balance FROM balance_history WHERE {where_sql}"
-        query += " ORDER BY timestamp DESC"
-        if limit:
-            query += " LIMIT ?"
-            params.append(limit)
+            query = f"SELECT timestamp, balance, wallet_balance FROM balance_history WHERE {where_sql}"
+            query += " ORDER BY timestamp DESC"
+            if limit:
+                query += " LIMIT ?"
+                params.append(limit)
 
-        cursor.execute(query, params)
-        rows = cursor.fetchall()
-        conn.close()
-        return [dict(row) for row in reversed(rows)]
+            cursor.execute(query, params)
+            rows = cursor.fetchall()
+            return [dict(row) for row in reversed(rows)]
+        finally:
+            conn.close()
 
     def get_transfer_timeline(self):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT timestamp, amount
-            FROM transfers
-            WHERE (type != 'auto') OR (source_uid IS NOT NULL)
-            ORDER BY timestamp ASC
-            """
-        )
-        rows = cursor.fetchall()
-        conn.close()
-        return [dict(row) for row in rows]
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT timestamp, amount
+                FROM transfers
+                WHERE (type != 'auto') OR (source_uid IS NOT NULL)
+                ORDER BY timestamp ASC
+                """
+            )
+            rows = cursor.fetchall()
+            return [dict(row) for row in rows]
+        finally:
+            conn.close()
 
     def get_daily_stats(self):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT
-                date,
-                SUM(trade_count) as trade_count,
-                SUM(closed_trade_count) as closed_trade_count,
-                SUM(open_position_count) as open_position_count,
-                SUM(total_amount) as total_amount,
-                SUM(total_pnl) as total_pnl,
-                SUM(win_count) as win_count,
-                SUM(loss_count) as loss_count
-            FROM (
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
                 SELECT
                     date,
-                    COUNT(*) as trade_count,
-                    COUNT(*) as closed_trade_count,
-                    0 as open_position_count,
-                    SUM(entry_amount) as total_amount,
-                    SUM(pnl_net) as total_pnl,
-                    SUM(CASE WHEN pnl_net > 0 THEN 1 ELSE 0 END) as win_count,
-                    SUM(CASE WHEN pnl_net < 0 THEN 1 ELSE 0 END) as loss_count
-                FROM trades
+                    SUM(trade_count) as trade_count,
+                    SUM(closed_trade_count) as closed_trade_count,
+                    SUM(open_position_count) as open_position_count,
+                    SUM(total_amount) as total_amount,
+                    SUM(total_pnl) as total_pnl,
+                    SUM(win_count) as win_count,
+                    SUM(loss_count) as loss_count
+                FROM (
+                    SELECT
+                        date,
+                        COUNT(*) as trade_count,
+                        COUNT(*) as closed_trade_count,
+                        0 as open_position_count,
+                        SUM(entry_amount) as total_amount,
+                        SUM(pnl_net) as total_pnl,
+                        SUM(CASE WHEN pnl_net > 0 THEN 1 ELSE 0 END) as win_count,
+                        SUM(CASE WHEN pnl_net < 0 THEN 1 ELSE 0 END) as loss_count
+                    FROM trades
+                    GROUP BY date
+                    UNION ALL
+                    SELECT
+                        date,
+                        COUNT(*) as trade_count,
+                        0 as closed_trade_count,
+                        COUNT(*) as open_position_count,
+                        SUM(entry_amount) as total_amount,
+                        0 as total_pnl,
+                        0 as win_count,
+                        0 as loss_count
+                    FROM open_positions
+                    WHERE date IS NOT NULL
+                    GROUP BY date
+                )
                 GROUP BY date
-                UNION ALL
-                SELECT
-                    date,
-                    COUNT(*) as trade_count,
-                    0 as closed_trade_count,
-                    COUNT(*) as open_position_count,
-                    SUM(entry_amount) as total_amount,
-                    0 as total_pnl,
-                    0 as win_count,
-                    0 as loss_count
-                FROM open_positions
-                WHERE date IS NOT NULL
-                GROUP BY date
+                ORDER BY date DESC
+                """
             )
-            GROUP BY date
-            ORDER BY date DESC
-            """
-        )
-        rows = cursor.fetchall()
-        conn.close()
+            rows = cursor.fetchall()
+        finally:
+            conn.close()
 
         results = []
         for row in rows:
@@ -321,29 +334,33 @@ class TradeReadRepository:
 
     def get_monthly_target(self):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute("SELECT monthly_target FROM user_settings WHERE id = 1")
-        row = cursor.fetchone()
-        conn.close()
-        return row["monthly_target"] if row else 30000
+        try:
+            cursor = conn.cursor()
+            cursor.execute("SELECT monthly_target FROM user_settings WHERE id = 1")
+            row = cursor.fetchone()
+            return row["monthly_target"] if row else 30000
+        finally:
+            conn.close()
 
     def get_monthly_pnl(self):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        utc8 = timezone(timedelta(hours=8))
-        now = datetime.now(utc8)
-        month_start = now.strftime("%Y%m01")
-        cursor.execute(
-            """
-            SELECT COALESCE(SUM(pnl_net), 0) as monthly_pnl
-            FROM trades
-            WHERE date >= ?
-            """,
-            (month_start,),
-        )
-        row = cursor.fetchone()
-        conn.close()
-        return float(row["monthly_pnl"]) if row else 0.0
+        try:
+            cursor = conn.cursor()
+            utc8 = timezone(timedelta(hours=8))
+            now = datetime.now(utc8)
+            month_start = now.strftime("%Y%m01")
+            cursor.execute(
+                """
+                SELECT COALESCE(SUM(pnl_net), 0) as monthly_pnl
+                FROM trades
+                WHERE date >= ?
+                """,
+                (month_start,),
+            )
+            row = cursor.fetchone()
+            return float(row["monthly_pnl"]) if row else 0.0
+        finally:
+            conn.close()
 
     def get_trade_aggregates(self, window: str = "all"):
         return fetch_trade_aggregates(self.db, window=window)

@@ -1432,3 +1432,29 @@
 2. **测试验证**：
    - 全套 283 个用例全部通过（283 passed, 0 failed, 100% 通过率），耗时 2.78s。
    - 前端所有 JavaScript 文件均通过 `node -c` 语法严格检查。
+
+
+---
+
+### 全系统深度审计与四阶段修复归档 (2026-11-28)
+- **User**: 看看整个系统还有没有逻辑问题 / 下一步
+- **修复成果**：
+  1. **Stage 1（补偿上下文与误触发同步）**：
+     - [app/jobs/context.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/context.py) 与 [app/scheduler.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/scheduler.py) 共享同一 `_compensation_lock` 与 `_pending_compensation_since_ms`，消除状态分裂。
+     - [app/jobs/sync_jobs.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/sync_jobs.py) 为不完整持仓（`order_id <= 0`）使用 `("INCOMPLETE", symbol, side)` 跟踪键，消除每 5 分钟误触发补偿的循环。
+     - [app/jobs/trades_compensation_jobs.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/jobs/trades_compensation_jobs.py) 传递 `order_cursors`/`trade_cursors`、`return_cursor_updates=True` 并同步 `sync_status.total_trades`，避免 `/api/summary` 高频全量重算。
+  2. **Stage 2（增量撮合水位隔离与部分平仓去重）**：
+     - [app/services/trade_etl_service.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/services/trade_etl_service.py) 修复重叠窗口及校验/全量运行对 `open_lots` 的二次扣减，增强单向持仓（`BOTH`）基于 `realizedPnl` 的平空检测并补拉 `earlier_trades`，修复单双向混用覆盖 `long_entries`/`short_entries`。
+     - [app/database.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/database.py) 在非覆盖 `save_trades` 路径清理被合并行（如 `"201,202"`）覆盖的旧部分平仓行（如 `"201"`），并跳过已合并范围的重复回放。
+  3. **Stage 3（接口版本、风控与流恢复）**：
+     - [app/services/positions_service.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/services/positions_service.py) 将 `since_version` 比较改为严格相等并在全量响应返回 `version`，避免服务重启后前端停更。
+     - [app/services/crash_risk_service.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/services/crash_risk_service.py) 按时间戳对齐 1h K 线与 OI 序列（自动排除未闭合 K 线与错位点），并保持 `partial` 时保留上次完整快照的契约。
+     - [app/user_stream.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/user_stream.py) 在首连快照失败后支持按 30 秒节流在 `ACCOUNT_UPDATE` 中自愈重试。
+     - [app/services/trade_api_gateway.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/services/trade_api_gateway.py) 支持同毫秒超千条 `income` 流水的 `page` 翻页。
+  4. **Stage 4（前端竞态与 SQLite 连接异常安全）**：
+     - [static/js/index-dashboard.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/js/index-dashboard.js) 在 `configured=false` 时继续渲染本地 SQLite 历史数据。
+     - [static/js/live-monitor.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/js/live-monitor.js) 与 [static/js/leaderboard.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/js/leaderboard.js) 增加请求序号 / `AbortController` 防乱序覆盖，并处理空区间状态清理。
+     - [app/repositories/](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/trade_read_repository.py)（`trade_read`、`trade_write`、`sync_read`、`sync_write`、`sync`、`risk`、`watchnotes`、`open_positions_query`）全面补全 `try...finally: conn.close()`。
+- **验证结果**：
+  - `rtk proxy /Users/zhangshuai/anaconda3/bin/python -m pytest -q`：**295 passed, 7 warnings in 2.82s**。
+  - `node -c static/js/*.js`：全部前端脚本语法检查通过。

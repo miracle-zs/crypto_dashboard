@@ -12,10 +12,12 @@ class SyncRepository(SyncReadRepository, SyncWriteRepository):
 
     def update_sync_status(self, **kwargs):
         conn = self.db._get_connection()
-        cursor = conn.cursor()
-        cursor.execute("SELECT COUNT(*) FROM trades")
-        total_trades = int(cursor.fetchone()[0] or 0)
-        conn.close()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("SELECT COUNT(*) FROM trades")
+            total_trades = int(cursor.fetchone()[0] or 0)
+        finally:
+            conn.close()
         return SyncWriteRepository.update_sync_status(
             self,
             status=kwargs.get("status", "idle"),
