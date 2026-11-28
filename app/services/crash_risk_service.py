@@ -280,8 +280,7 @@ class CrashRiskService:
             return self.get_latest_crash_risk_snapshot(db)
         try:
             result = self.build_from_leaderboard_snapshot(db)
-            rows = (result or {}).get("rows") or []
-            if rows and any(row.get("risk_score") is not None for row in rows):
+            if result and result.get("rows") and result.get("status") != "partial":
                 repo = self.repository_cls(db)
                 saver = getattr(repo, "save_crash_risk_snapshot", None)
                 if callable(saver):

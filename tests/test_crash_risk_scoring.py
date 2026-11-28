@@ -184,7 +184,7 @@ def test_fetch_symbol_inputs_aligns_klines_and_oi_by_timestamp():
     assert inputs["open_interests"] == [1000.0, 950.0]
 
 
-def test_refresh_from_leaderboard_snapshot_persists_partial_results_with_scored_rows(monkeypatch):
+def test_refresh_from_leaderboard_snapshot_preserves_previous_snapshot_when_partial(monkeypatch):
     from app.services.crash_risk_service import CrashRiskService
 
     saved = []
@@ -220,5 +220,4 @@ def test_refresh_from_leaderboard_snapshot_persists_partial_results_with_scored_
     result = service.refresh_from_leaderboard_snapshot(object())
 
     assert result["status"] == "partial"
-    assert len(saved) == 1
-    assert saved[0]["summary"]["total"] == 2
+    assert saved == []
