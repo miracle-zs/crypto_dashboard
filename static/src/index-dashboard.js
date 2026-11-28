@@ -37,14 +37,74 @@
     let totalTradePages = 1;
     let dashboardRequestSeq = 0;
     let dashboardAbortController = null;
+    let dashboardInFlight = false;
     let tradePageRequestSeq = 0;
     let tradePageAbortController = null;
+    let hasLoadedTrades = false;
+    let tradesLoadError = null;
+    let monthlyProgressRequestSeq = 0;
+    let monthlyProgressAbortController = null;
     let dashboardPollTimer = null;
     let lastDashboardFetchAt = 0;
     let lastModalTriggerEl = null;
     let targetInputDirty = false;
     let targetModalOpenSeq = 0;
     let isSavingTarget = false;
+
+    function createInlineErrorBox(message, retryLabel, onRetry) {
+        const box = document.createElement('div');
+        box.className = 'inline-error-box flex items-center justify-between gap-3 rounded-lg px-3.5 py-2.5 text-xs';
+        box.setAttribute('role', 'alert');
+
+        const msgSpan = document.createElement('span');
+        msgSpan.textContent = message;
+
+        const retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'btn-retry shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold';
+        retryBtn.textContent = retryLabel || '重试';
+        retryBtn.addEventListener('click', onRetry);
+
+        box.appendChild(msgSpan);
+        box.appendChild(retryBtn);
+        return box;
+    }
+
+    function setDashboardError(message) {
+        const banner = document.getElementById('dashboard-error-banner');
+        if (!banner) return;
+        if (!message) {
+            banner.replaceChildren();
+            banner.classList.add('hidden');
+            return;
+        }
+        banner.replaceChildren(createInlineErrorBox(message, '重试', () => fetchDashboardData()));
+        banner.classList.remove('hidden');
+    }
+
+    function renderTradesError(message) {
+        const tbody = document.getElementById('trade-table-body');
+        const mobileContainer = document.getElementById('trade-list-mobile');
+        const mobileToggleWrap = document.getElementById('trade-list-mobile-toggle-wrap');
+
+        if (tbody) {
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = 8;
+            td.className = 'px-4 py-6';
+            td.appendChild(createInlineErrorBox(message, '重试', () => fetchTradesPage({ suppressOutOfRangeAlert: false })));
+            tr.appendChild(td);
+            tbody.replaceChildren(tr);
+        }
+        if (mobileContainer) {
+            mobileContainer.replaceChildren(
+                createInlineErrorBox(message, '重试', () => fetchTradesPage({ suppressOutOfRangeAlert: false }))
+            );
+        }
+        if (mobileToggleWrap) {
+            mobileToggleWrap.classList.add('hidden');
+        }
+    }
 
     function toFiniteNumber(value, fallback = 0) {
         if (value === null || value === undefined || value === '') return fallback;
@@ -126,11 +186,20 @@
         if (tradePageAbortController) {
             tradePageAbortController.abort();
         }
-        tradePageAbortController = typeof AbortController === 'function' ? new AbortController() : null;
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        tradePageAbortController = controller;
+
+        if (options.signal && controller) {
+            if (options.signal.aborted) {
+                controller.abort();
+                return;
+            }
+            options.signal.addEventListener('abort', () => controller.abort(), { once: true });
+        }
 
         try {
             const tradesUrl = `/api/trades?limit=${TRADE_PAGE_SIZE + 1}&offset=${tradePageOffset}`;
-            const fetchOptions = tradePageAbortController ? { signal: tradePageAbortController.signal } : {};
+            const fetchOptions = controller ? { signal: controller.signal } : {};
             const tradesRaw = await fetchJson(tradesUrl, fetchOptions);
             if (requestSeq !== tradePageRequestSeq) return;
 
@@ -148,36 +217,49 @@
                     showToast("页码超出范围，已返回最近可用页。", "warn");
                 }
                 if (attemptedOffset !== tradePageOffset) {
-                    return fetchTradesPage({ suppressOutOfRangeAlert: true });
+                    return fetchTradesPage({ suppressOutOfRangeAlert: true, signal: options.signal });
                 }
             }
             if (tradesData.length > 0 || tradePageOffset === 0) {
                 lastValidTradePageOffset = tradePageOffset;
             }
 
+            hasLoadedTrades = true;
+            tradesLoadError = null;
             latestTrades = tradesData;
             renderTable(latestTrades);
             updateTradePagination(latestTrades.length);
         } catch (error) {
             if (error && error.name === 'AbortError') return;
+            if (requestSeq !== tradePageRequestSeq) return;
             console.error("Error fetching trades page:", error);
+            if (hasLoadedTrades) {
+                tradePageOffset = lastValidTradePageOffset;
+                updateTradePagination(latestTrades.length);
+            }
+            if (!hasLoadedTrades || latestTrades.length === 0) {
+                tradesLoadError = '交易记录加载失败，请稍后重试';
+                renderTradesError(tradesLoadError);
+            }
             showToast("交易记录加载失败，请稍后重试", "error");
         }
     }
 
     async function fetchDashboardData() {
+        clearDashboardPollTimer();
         const requestSeq = ++dashboardRequestSeq;
         if (dashboardAbortController) {
             dashboardAbortController.abort();
         }
         dashboardAbortController = typeof AbortController === 'function' ? new AbortController() : null;
+        dashboardInFlight = true;
 
-        const tradesPromise = fetchTradesPage({ suppressOutOfRangeAlert: true });
+        const fetchOptions = dashboardAbortController ? { signal: dashboardAbortController.signal } : {};
+        const tradesPromise = fetchTradesPage({ suppressOutOfRangeAlert: true, signal: fetchOptions.signal });
 
         try {
-            const fetchOptions = dashboardAbortController ? { signal: dashboardAbortController.signal } : {};
             // Parallel fetching for performance
-            const [status, summaryData, aggregatesData, dailyStatsData] = await Promise.all([
+            const [statusRes, summaryRes, aggregatesRes, dailyStatsRes] = await Promise.allSettled([
                 fetchJson('/api/status', fetchOptions),
                 fetchJson('/api/summary', fetchOptions),
                 fetchJson('/api/trades-aggregates', fetchOptions),
@@ -185,49 +267,107 @@
             ]);
             if (requestSeq !== dashboardRequestSeq) return;
 
-            if (status && status.configured === false) {
+            const coreResults = [statusRes, summaryRes, aggregatesRes, dailyStatsRes];
+            if (coreResults.some((r) => r.status === 'rejected' && r.reason && r.reason.name === 'AbortError')) {
+                return;
+            }
+
+            if (statusRes.status === 'fulfilled' && statusRes.value && statusRes.value.configured === false) {
                 if (!warnedConfig) {
                     showToast("System Warning: API Keys not configured in .env file", "warn");
                     warnedConfig = true;
                 }
             }
 
-            updateUI(summaryData, dailyStatsData, aggregatesData);
-            loadAccountBalance();
-            loadFundingSummary();
-            await tradesPromise;
+            if (summaryRes.status === 'rejected') {
+                console.error("Error fetching summary:", summaryRes.reason);
+                if (typeof global.setConnectionStatus === 'function') {
+                    global.setConnectionStatus('degraded', 'SYNC ERR');
+                }
+                setDashboardError('核心仪表盘数据加载失败，请稍后重试');
+                showToast("仪表盘数据加载失败，请稍后重试", "error");
+            } else {
+                const aggregatesData = aggregatesRes.status === 'fulfilled' ? aggregatesRes.value : {};
+                const dailyStatsData = dailyStatsRes.status === 'fulfilled' ? dailyStatsRes.value : [];
+                updateUI(summaryRes.value, dailyStatsData, aggregatesData);
+
+                if (aggregatesRes.status === 'rejected' || dailyStatsRes.status === 'rejected') {
+                    if (aggregatesRes.status === 'rejected') {
+                        console.error("Error fetching trade aggregates:", aggregatesRes.reason);
+                    }
+                    if (dailyStatsRes.status === 'rejected') {
+                        console.error("Error fetching daily stats:", dailyStatsRes.reason);
+                    }
+                    if (typeof global.setConnectionStatus === 'function') {
+                        global.setConnectionStatus('degraded', 'SYNC ERR');
+                    }
+                    setDashboardError('部分统计数据加载失败，请重试刷新');
+                } else {
+                    setDashboardError(null);
+                    if (typeof global.setConnectionStatus === 'function') {
+                        global.setConnectionStatus('online');
+                    }
+                }
+            }
+
+            await Promise.allSettled([
+                loadAccountBalance(fetchOptions, requestSeq),
+                loadFundingSummary(fetchOptions, requestSeq),
+                fetchMonthlyProgress({ signal: fetchOptions.signal }),
+                tradesPromise,
+            ]);
             if (requestSeq !== dashboardRequestSeq) return;
-            lastDashboardFetchAt = Date.now();
-            updateLastUpdated();
+
+            if (summaryRes.status === 'fulfilled') {
+                lastDashboardFetchAt = Date.now();
+                updateLastUpdated();
+            }
         } catch (error) {
             if (error && error.name === 'AbortError') return;
             console.error("Error fetching data:", error);
+            if (typeof global.setConnectionStatus === 'function') {
+                global.setConnectionStatus('degraded', 'SYNC ERR');
+            }
+            setDashboardError('仪表盘数据加载失败，请稍后重试');
             showToast("仪表盘数据加载失败，请稍后重试", "error");
+        } finally {
+            if (requestSeq === dashboardRequestSeq) {
+                dashboardInFlight = false;
+                scheduleDashboardPoll(DASHBOARD_UPDATE_INTERVAL);
+            }
         }
     }
 
-    async function loadAccountBalance() {
+    async function loadAccountBalance(fetchOptions = {}, requestSeq = dashboardRequestSeq) {
         const balanceEl = document.getElementById('disp-balance');
         if (!balanceEl) return;
 
         try {
-            const history = await fetchJson('/api/balance-history?time_range=1h', { cache: 'no-store' });
+            let history = await fetchJson('/api/balance-history?time_range=1h', { ...fetchOptions, cache: 'no-store' });
+            if (requestSeq !== dashboardRequestSeq) return;
+            if (!Array.isArray(history) || history.length === 0) {
+                history = await fetchJson('/api/balance-history?time_range=1d', { ...fetchOptions, cache: 'no-store' });
+                if (requestSeq !== dashboardRequestSeq) return;
+            }
             const latest = Array.isArray(history) && history.length
                 ? history[history.length - 1]
                 : null;
             balanceEl.textContent = latest ? formatUsd(latest.value) : '--';
         } catch (error) {
+            if (error && error.name === 'AbortError') return;
+            if (requestSeq !== dashboardRequestSeq) return;
             console.error('Error fetching account balance:', error);
             balanceEl.textContent = '--';
         }
     }
 
-    async function loadFundingSummary() {
+    async function loadFundingSummary(fetchOptions = {}, requestSeq = dashboardRequestSeq) {
         const amountEl = document.getElementById('disp-funding');
         const rangeEl = document.getElementById('funding-range');
         if (!amountEl || !rangeEl) return;
         try {
-            const data = await fetchJson('/api/funding-summary');
+            const data = await fetchJson('/api/funding-summary', fetchOptions);
+            if (requestSeq !== dashboardRequestSeq) return;
             if (!data || !data.record_count || data.amount == null || !Number.isFinite(Number(data.amount))) {
                 amountEl.textContent = '--';
                 rangeEl.textContent = '暂无已记录流水；不代表资金费为零。';
@@ -235,9 +375,18 @@
             }
             const amount = Number(data.amount);
             amountEl.textContent = `${amount > 0 ? '+' : ''}${amount.toLocaleString(undefined, { maximumFractionDigits: 2 })} USDT`;
-            const date = ms => new Date(ms).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' });
-            rangeEl.textContent = `已记录 ${data.record_count} 笔 · ${date(data.first_record_ms)}–${date(data.last_record_ms)}`;
+            const firstMs = Number(data.first_record_ms);
+            const lastMs = Number(data.last_record_ms);
+            const hasValidRange = data.first_record_ms != null && data.last_record_ms != null
+                && Number.isFinite(firstMs) && firstMs > 0
+                && Number.isFinite(lastMs) && lastMs > 0;
+            const formatRangeDate = (ms) => new Date(ms).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' });
+            rangeEl.textContent = hasValidRange
+                ? `已记录 ${data.record_count} 笔 · ${formatRangeDate(firstMs)}–${formatRangeDate(lastMs)}`
+                : `已记录 ${data.record_count} 笔`;
         } catch (error) {
+            if (error && error.name === 'AbortError') return;
+            if (requestSeq !== dashboardRequestSeq) return;
             amountEl.textContent = '--';
             rangeEl.textContent = '资金费读取失败';
         }
@@ -331,8 +480,13 @@
         const currentStreak = toFiniteNumber(safeStats.current_streak, 0);
         const streakEl = document.getElementById('metric-streak');
         if (streakEl) {
-            streakEl.textContent = currentStreak > 0 ? `+${currentStreak} W` : `${currentStreak} L`;
-            streakEl.className = `text-l3 font-bold mt-1 ${currentStreak > 0 ? 'text-green-400' : 'text-red-500'}`;
+            if (totalTrades === 0 || currentStreak === 0) {
+                streakEl.textContent = '--';
+                streakEl.className = 'text-l3 font-bold text-gray-500 mt-1';
+            } else {
+                streakEl.textContent = currentStreak > 0 ? `+${currentStreak} W` : `${currentStreak} L`;
+                streakEl.className = `text-l3 font-bold mt-1 ${currentStreak > 0 ? 'text-green-400' : 'text-red-500'}`;
+            }
         }
 
         const bestEl = document.getElementById('metric-streak-best');
@@ -378,26 +532,55 @@
     let dailyTradesChartInstance = null;
 
     function updateDashboardChartsTheme(dark) {
+        if (typeof ApexCharts !== 'function') return;
         const mode = dark ? 'dark' : 'light';
-        const borderColor = dark ? '#334155' : '#cbd5e1';
-        const labelColor = dark ? '#a1a1aa' : '#4b5563';
-        const themeUpdate = {
+        const borderColor = dark ? '#334155' : '#e2e8f0';
+        const axisLabelColor = dark ? '#94a3b8' : '#64748b';
+        const legendLabelColor = dark ? '#94a3b8' : '#4b5563';
+        const baseThemeUpdate = {
             theme: { mode },
             grid: { borderColor },
             tooltip: { theme: mode },
-            legend: { labels: { colors: labelColor } },
+            legend: { labels: { colors: legendLabelColor } },
+            xaxis: { labels: { style: { colors: axisLabelColor } } },
         };
-        [equityChartInstance, durationChartInstance, hourlyChartInstance, dailyTradesChartInstance]
-            .forEach((instance) => {
-                if (instance) {
-                    instance.updateOptions(themeUpdate);
-                }
+
+        if (equityChartInstance) {
+            equityChartInstance.updateOptions({
+                ...baseThemeUpdate,
+                yaxis: { labels: { style: { colors: axisLabelColor } } },
             });
+        }
+        if (durationChartInstance) {
+            durationChartInstance.updateOptions({
+                ...baseThemeUpdate,
+                xaxis: {
+                    labels: { style: { colors: axisLabelColor } },
+                    title: { style: { color: dark ? '#94a3b8' : '#475569' } },
+                },
+                yaxis: { labels: { style: { colors: axisLabelColor } } },
+            });
+        }
+        if (hourlyChartInstance) {
+            hourlyChartInstance.updateOptions({
+                ...baseThemeUpdate,
+                yaxis: { labels: { style: { colors: axisLabelColor } } },
+            });
+        }
+        if (dailyTradesChartInstance) {
+            dailyTradesChartInstance.updateOptions({
+                ...baseThemeUpdate,
+                yaxis: [
+                    { labels: { style: { colors: axisLabelColor } } },
+                    { labels: { style: { colors: axisLabelColor } } },
+                ],
+            });
+        }
     }
 
     function renderChart(dataPointsRaw) {
         const container = document.querySelector("#equityChart");
-        if (!container) return;
+        if (!container || typeof ApexCharts !== 'function') return;
         const dataPoints = Array.isArray(dataPointsRaw)
             ? dataPointsRaw.map((v) => toFiniteNumber(v, 0))
             : [];
@@ -412,6 +595,7 @@
         }
 
         const isDark = document.body.classList.contains('dark-mode');
+        const axisLabelColor = isDark ? '#94a3b8' : '#64748b';
         const options = {
             chart: {
                 type: 'area',
@@ -437,13 +621,13 @@
             grid: { borderColor: isDark ? '#334155' : '#e2e8f0', strokeDashArray: 4 },
             xaxis: {
                 categories: categories,
-                labels: { style: { colors: '#64748b' }, show: false }, // Hide labels if too many
+                labels: { style: { colors: axisLabelColor }, show: false }, // Hide labels if too many
                 axisBorder: { show: false },
                 axisTicks: { show: false }
             },
             yaxis: {
                 labels: {
-                    style: { colors: '#64748b' },
+                    style: { colors: axisLabelColor },
                     formatter: (value) => {
                         const n = Number(value);
                         return Number.isFinite(n) ? "$" + (n / 1000).toFixed(1) + "k" : "--";
@@ -459,7 +643,7 @@
 
     function renderDurationChart(durationPointsRaw) {
         const container = document.querySelector("#durationChart");
-        if (!container) return;
+        if (!container || typeof ApexCharts !== 'function') return;
         const durationPoints = Array.isArray(durationPointsRaw) ? durationPointsRaw : [];
         const wins = [];
         const losses = [];
@@ -490,6 +674,7 @@
         }
 
         const isDark = document.body.classList.contains('dark-mode');
+        const axisLabelColor = isDark ? '#94a3b8' : '#64748b';
         const options = {
             chart: {
                 type: 'scatter',
@@ -515,17 +700,17 @@
                 type: 'numeric',
                 tickAmount: 10,
                 labels: {
-                    style: { colors: '#64748b' },
+                    style: { colors: axisLabelColor },
                     formatter: (val) => {
                         const n = Number(val);
                         if (!Number.isFinite(n)) return '';
                         return n < 60 ? n.toFixed(0) + 'm' : (n / 60).toFixed(1) + 'h';
                     }
                 },
-                title: { text: 'Duration', style: { color: '#475569', fontSize: '11px' } }
+                title: { text: 'Duration', style: { color: isDark ? '#94a3b8' : '#475569', fontSize: '11px' } }
             },
             yaxis: {
-                labels: { style: { colors: '#64748b' } },
+                labels: { style: { colors: axisLabelColor } },
             },
             markers: { size: 4, strokeWidth: 0, hover: { size: 6 } },
             tooltip: {
@@ -536,12 +721,12 @@
                     const safeSymbol = escapeHtml(data.symbol || '--');
                     const safeTime = escapeHtml(data.time || '--');
                     const pnlVal = Number(data.y);
-                    const safePnl = Number.isFinite(pnlVal) ? pnlVal : '--';
+                    const formattedPnl = formatUsd(pnlVal, 2);
                     return `
-                        <div class="px-2 py-1 bg-slate-800 border border-gray-700 text-xs">
-                            <div class="font-bold text-white">${safeSymbol}</div>
-                            <div class="text-gray-400">Time: ${safeTime}</div>
-                            <div class="${pnlVal >= 0 ? 'text-green-400' : 'text-red-400'}">PnL: $${safePnl}</div>
+                        <div class="chart-tooltip-card px-2.5 py-1.5 rounded text-xs">
+                            <div class="font-bold">${safeSymbol}</div>
+                            <div class="muted-copy">Time: ${safeTime}</div>
+                            <div class="${Number.isFinite(pnlVal) && pnlVal >= 0 ? 'text-emerald-400' : 'text-red-400'} font-mono">PnL: ${escapeHtml(formattedPnl)}</div>
                         </div>
                     `;
                 }
@@ -554,7 +739,7 @@
 
     function renderHourlyChart(hourlyPnlRaw) {
         const container = document.querySelector("#hourlyChart");
-        if (!container) return;
+        if (!container || typeof ApexCharts !== 'function') return;
         const source = Array.isArray(hourlyPnlRaw) ? hourlyPnlRaw : [];
         const hourlyPnL = Array.from({ length: 24 }, (_, i) => toFiniteNumber(source[i], 0));
 
@@ -567,6 +752,7 @@
         }
 
         const isDark = document.body.classList.contains('dark-mode');
+        const axisLabelColor = isDark ? '#94a3b8' : '#64748b';
         // 2. Configure Chart
         const options = {
             chart: {
@@ -609,7 +795,7 @@
             xaxis: {
                 categories: Array.from({ length: 24 }, (_, i) => i),
                 labels: {
-                    style: { colors: '#64748b', fontSize: '11px' },
+                    style: { colors: axisLabelColor, fontSize: '11px' },
                     // Show every 4th hour to avoid clutter (0, 4, 8...)
                     formatter: function(val) {
                         return val % 4 === 0 ? val + 'h' : '';
@@ -620,7 +806,7 @@
             },
             yaxis: {
                 labels: {
-                    style: { colors: '#64748b', fontSize: '11px' },
+                    style: { colors: axisLabelColor, fontSize: '11px' },
                     formatter: (val) => {
                         const n = Number(val);
                         if (!Number.isFinite(n)) return '--';
@@ -647,11 +833,11 @@
 
     function renderDailyTradesChart(dailyStats) {
         const container = document.querySelector("#dailyTradesChart");
-        if (!container) return;
-        if (!Array.isArray(dailyStats) || dailyStats.length === 0) return;
+        if (!container || typeof ApexCharts !== 'function') return;
+        const safeStats = Array.isArray(dailyStats) ? dailyStats : [];
 
         // 按日期正序排列（API返回的是倒序）
-        const sortedData = [...dailyStats].reverse();
+        const sortedData = [...safeStats].reverse();
 
         // 只显示最近14天
         const recentData = sortedData.slice(-14);
@@ -680,6 +866,7 @@
         }
 
         const isDark = document.body.classList.contains('dark-mode');
+        const axisLabelColor = isDark ? '#94a3b8' : '#64748b';
         const options = {
             chart: {
                 type: 'line',
@@ -734,7 +921,7 @@
             xaxis: {
                 categories: dates,
                 labels: {
-                    style: { colors: '#64748b', fontSize: '9px' },
+                    style: { colors: axisLabelColor, fontSize: '9px' },
                     rotate: -45,
                     rotateAlways: true
                 },
@@ -748,7 +935,7 @@
                         style: { color: '#0ea5e9', fontSize: '11px' }
                     },
                     labels: {
-                        style: { colors: '#64748b', fontSize: '11px' },
+                        style: { colors: axisLabelColor, fontSize: '11px' },
                         formatter: (val) => {
                             const n = Number(val);
                             return Number.isFinite(n) ? n.toFixed(0) : '--';
@@ -762,7 +949,7 @@
                         style: { color: '#f59e0b', fontSize: '11px' }
                     },
                     labels: {
-                        style: { colors: '#64748b', fontSize: '11px' },
+                        style: { colors: axisLabelColor, fontSize: '11px' },
                         formatter: (val) => {
                             const n = Number(val);
                             if (!Number.isFinite(n)) return '--';
@@ -776,7 +963,7 @@
                 position: 'top',
                 horizontalAlign: 'right',
                 fontSize: '11px',
-                labels: { colors: isDark ? '#a1a1aa' : '#4b5563' },
+                labels: { colors: isDark ? '#94a3b8' : '#4b5563' },
                 markers: { width: 8, height: 8 }
             }
         };
@@ -1006,12 +1193,64 @@
     // ============================================
     // 5. 月度目标进度
     // ============================================
-    async function fetchMonthlyProgress() {
+    function setMonthlyProgressError(message) {
+        const errEl = document.getElementById('monthly-progress-error');
+        if (!errEl) return;
+        if (!message) {
+            errEl.replaceChildren();
+            errEl.classList.add('hidden');
+            return;
+        }
+        errEl.replaceChildren(createInlineErrorBox(message, '重试', () => fetchMonthlyProgress()));
+        errEl.classList.remove('hidden');
+    }
+
+    function showMonthlyProgressError(message) {
+        const currentEl = document.getElementById('monthly-current');
+        const targetEl = document.getElementById('monthly-target');
+        const progressBar = document.getElementById('monthly-progress-bar');
+        const progressPct = document.getElementById('monthly-progress-pct');
+        const remainingEl = document.getElementById('monthly-remaining');
+        if (currentEl) {
+            currentEl.textContent = '--';
+            currentEl.className = 'text-l2 font-bold text-gray-400';
+        }
+        if (targetEl) targetEl.textContent = '--';
+        if (progressBar) progressBar.style.width = '0%';
+        if (progressPct) {
+            progressPct.textContent = '--';
+            progressPct.className = 'text-gray-400 font-bold';
+        }
+        if (remainingEl) remainingEl.textContent = '--';
+        setMonthlyProgressError(message);
+    }
+
+    async function fetchMonthlyProgress(options = {}) {
+        const requestSeq = ++monthlyProgressRequestSeq;
+        if (monthlyProgressAbortController) {
+            monthlyProgressAbortController.abort();
+        }
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        monthlyProgressAbortController = controller;
+
+        if (options.signal && controller) {
+            if (options.signal.aborted) {
+                controller.abort();
+                return;
+            }
+            options.signal.addEventListener('abort', () => controller.abort(), { once: true });
+        }
+
         try {
-            const data = await fetchJson('/api/monthly-progress');
+            const fetchOptions = controller ? { signal: controller.signal } : {};
+            const data = await fetchJson('/api/monthly-progress', fetchOptions);
+            if (requestSeq !== monthlyProgressRequestSeq) return;
             updateMonthlyProgress(data);
         } catch (error) {
+            if (error && error.name === 'AbortError') return;
+            if (requestSeq !== monthlyProgressRequestSeq) return;
             console.error("Error fetching monthly progress:", error);
+            showMonthlyProgressError('月度目标加载失败');
         }
     }
 
@@ -1023,6 +1262,8 @@
         const progressPct = document.getElementById('monthly-progress-pct');
         const remainingEl = document.getElementById('monthly-remaining');
         if (!currentEl || !targetEl || !progressBar || !progressPct || !remainingEl) return;
+
+        setMonthlyProgressError(null);
 
         const current = toFiniteNumber(data.current, 0);
         const target = toFiniteNumber(data.target, 0);
@@ -1036,12 +1277,12 @@
         targetEl.textContent = formatUsd(target, 0);
         progressBar.style.width = `${progress}%`;
         progressPct.textContent = formatPct(progress, 1);
+        progressPct.className = progress >= 100 ? 'text-yellow-400 font-bold' : 'text-emerald-400 font-bold';
         remainingEl.textContent = formatUsd(remaining, 0);
 
         // 根据进度改变颜色
         if (progress >= 100) {
             progressBar.style.background = 'linear-gradient(90deg, #10b981, #34d399, #fbbf24)';
-            progressPct.className = 'text-yellow-400';
         } else if (progress >= 75) {
             progressBar.style.background = 'linear-gradient(90deg, #10b981, #34d399)';
         } else if (progress >= 50) {
@@ -1206,12 +1447,11 @@
 
     function scheduleDashboardPoll(delay = DASHBOARD_UPDATE_INTERVAL) {
         clearDashboardPollTimer();
-        if (document.hidden) return;
-        dashboardPollTimer = setTimeout(async () => {
+        if (document.hidden || dashboardInFlight) return;
+        dashboardPollTimer = setTimeout(() => {
             dashboardPollTimer = null;
-            if (document.hidden) return;
-            await fetchDashboardData();
-            scheduleDashboardPoll(DASHBOARD_UPDATE_INTERVAL);
+            if (document.hidden || dashboardInFlight) return;
+            fetchDashboardData();
         }, delay);
     }
 
@@ -1220,28 +1460,31 @@
             clearDashboardPollTimer();
             return;
         }
+        if (dashboardInFlight) {
+            clearDashboardPollTimer();
+            return;
+        }
         const elapsed = Date.now() - lastDashboardFetchAt;
         if (lastDashboardFetchAt === 0 || elapsed >= DASHBOARD_UPDATE_INTERVAL) {
             clearDashboardPollTimer();
-            fetchDashboardData().finally(() => {
-                scheduleDashboardPoll(DASHBOARD_UPDATE_INTERVAL);
-            });
+            fetchDashboardData();
         } else {
             scheduleDashboardPoll(Math.max(1000, DASHBOARD_UPDATE_INTERVAL - elapsed));
         }
     }
 
     watchDesktopViewport(() => {
-        renderTable(latestTrades);
+        if (tradesLoadError && latestTrades.length === 0) {
+            renderTradesError(tradesLoadError);
+        } else {
+            renderTable(latestTrades);
+        }
     });
 
     document.addEventListener('visibilitychange', handleDashboardVisibilityChange);
 
     // 启动
-    fetchDashboardData().finally(() => {
-        scheduleDashboardPoll(DASHBOARD_UPDATE_INTERVAL);
-    });
-    fetchMonthlyProgress();
+    fetchDashboardData();
 
     // Theme Handling
     initThemeToggle({

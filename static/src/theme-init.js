@@ -12,11 +12,8 @@
             meta.setAttribute('content', 'light dark');
         }
 
-        if (isDark) {
-            document.documentElement.classList.add('dark-mode');
-        } else {
-            document.documentElement.classList.remove('dark-mode');
-        }
+        document.documentElement.classList.toggle('dark-mode', isDark);
+        document.documentElement.classList.toggle('light-mode', !isDark && stored === 'light');
     } catch (_err) {
         // Ignore storage errors in restricted contexts
     }

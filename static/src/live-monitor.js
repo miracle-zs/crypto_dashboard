@@ -8,8 +8,10 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
 
     const {
         escapeHtml,
+        fetchJson,
         adminFetch,
         updateLastUpdated,
+        setConnectionStatus,
         initThemeToggle,
         formatUsd,
         formatPct: sharedFormatPct,
@@ -40,10 +42,29 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
     let balanceAbortController = null;
     let maxDDWindow = null;
     let showMarkers = true;
-    let secondaryPanelsLoaded = false;
+    let secondaryPanelsInFlight = false;
+    let chartRenderTimer = null;
     let updateTimer = null;
     let lastSuccessfulFetch = 0;
     let pollInFlight = false;
+
+    function safeStorageGet(key) {
+        try {
+            return global.localStorage ? global.localStorage.getItem(key) : null;
+        } catch (_err) {
+            return null;
+        }
+    }
+
+    function safeStorageSet(key, value) {
+        try {
+            if (global.localStorage) {
+                global.localStorage.setItem(key, value);
+            }
+        } catch (_err) {
+            // Ignore restricted storage contexts (e.g. private browsing / sandboxed iframes).
+        }
+    }
 
     const timeRangeButtons = document.querySelectorAll('.time-range-btn');
     const btnViewEquity = document.getElementById('btn-view-equity');
@@ -83,6 +104,7 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
 
     const positionsPanel = createPositionsPanel({
         escapeHtml,
+        fetchJson,
         adminFetch,
         createIconsIn,
         htmlToFragment,
@@ -98,6 +120,7 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
 
     const reviewAndWatch = createReviewAndWatch({
         escapeHtml,
+        fetchJson,
         adminFetch,
         createIconsIn,
         htmlToFragment,
@@ -115,6 +138,18 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
             showMarkers,
             maxDDWindow,
         });
+    }
+
+    function scheduleChartRender(delay = 150) {
+        if (chartRenderTimer !== null) {
+            clearTimeout(chartRenderTimer);
+            chartRenderTimer = null;
+        }
+        charts.fadeChart();
+        chartRenderTimer = setTimeout(() => {
+            chartRenderTimer = null;
+            renderChartNow();
+        }, delay);
     }
 
     function updateLeverage(openData) {
@@ -324,11 +359,8 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         balanceAbortController = typeof AbortController === 'function' ? new AbortController() : null;
         try {
             const fetchOptions = balanceAbortController ? { signal: balanceAbortController.signal } : {};
-            const response = await fetch(`/api/balance-history?time_range=${requestedRange}`, fetchOptions);
-            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-
-            const data = await response.json();
-            if (requestSeq !== balanceRequestSeq) return false;
+            const data = await fetchJson(`/api/balance-history?time_range=${requestedRange}`, fetchOptions);
+            if (requestSeq !== balanceRequestSeq) return { ok: false, aborted: true };
             if (data && data.length > 0) {
                 const latestTime = data[data.length - 1].time;
                 if (lastRequestedTimeRange !== requestedRange || latestTime > lastFetchTime) {
@@ -347,34 +379,49 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
                 }
                 logToTerminal('未获取到余额数据', 'warn');
             }
-            return true;
+            return { ok: true, aborted: false };
         } catch (error) {
-            if (error && error.name === 'AbortError') return false;
+            if (error && error.name === 'AbortError') return { ok: false, aborted: true };
             console.error('Fetch balance error:', error);
             logToTerminal(`余额获取失败: ${error.message}`, 'error');
-            return false;
+            return { ok: false, aborted: false };
         }
     }
 
-    function ensureSecondaryPanels() {
-        if (secondaryPanelsLoaded) return;
-        secondaryPanelsLoaded = true;
-        Promise.allSettled([reviewAndWatch.fetchWatchNotes(), reviewAndWatch.fetchNoonReviewHistory()]);
+    async function ensureSecondaryPanels() {
+        const loadState = reviewAndWatch.getLoadState();
+        if ((loadState.watchNotesLoaded && loadState.reviewHistoryLoaded) || secondaryPanelsInFlight) {
+            return;
+        }
+        secondaryPanelsInFlight = true;
+        try {
+            const tasks = [];
+            if (!loadState.watchNotesLoaded) {
+                tasks.push(reviewAndWatch.fetchWatchNotes());
+            }
+            if (!loadState.reviewHistoryLoaded) {
+                tasks.push(reviewAndWatch.fetchNoonReviewHistory());
+            }
+            await Promise.allSettled(tasks);
+        } finally {
+            secondaryPanelsInFlight = false;
+        }
     }
 
     async function fetchData() {
-        const [balanceOk, positionsOk] = await Promise.all([
+        const [balanceResult, positionsOk] = await Promise.all([
             fetchBalance(),
             positionsPanel.fetchOpenPositions(),
         ]);
-        const coreOk = Boolean(balanceOk && positionsOk);
+        const coreOk = Boolean(balanceResult.ok && positionsOk);
+        const coreAborted = Boolean(balanceResult.aborted);
         if (typeof requestIdleCallback === 'function') {
-            requestIdleCallback(() => ensureSecondaryPanels(), { timeout: 2000 });
+            requestIdleCallback(() => { ensureSecondaryPanels(); }, { timeout: 2000 });
         } else {
-            setTimeout(ensureSecondaryPanels, 0);
+            setTimeout(() => { ensureSecondaryPanels(); }, 0);
         }
         if (coreOk) updateLastUpdated();
-        return coreOk;
+        return { coreOk, coreAborted };
     }
 
     function updateMarkerToggle() {
@@ -389,8 +436,7 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         btnViewPercent.setAttribute('aria-pressed', String(view === 'percent'));
         btnViewBalance.setAttribute('aria-pressed', String(view === 'balance'));
 
-        charts.fadeChart();
-        setTimeout(renderChartNow, 150);
+        scheduleChartRender(150);
     }
 
     function clearUpdateTimer() {
@@ -417,11 +463,17 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         pollInFlight = true;
         clearUpdateTimer();
         try {
-            const coreOk = await fetchData();
-            if (coreOk) lastSuccessfulFetch = Date.now();
+            const { coreOk, coreAborted } = await fetchData();
+            if (coreOk) {
+                lastSuccessfulFetch = Date.now();
+                setConnectionStatus?.('online');
+            } else if (!coreAborted) {
+                setConnectionStatus?.('degraded', 'SYNC ERR');
+            }
         } catch (error) {
             console.error('Polling cycle error:', error);
             logToTerminal(`轮询异常: ${error.message}`, 'error');
+            setConnectionStatus?.('degraded', 'SYNC ERR');
         } finally {
             pollInFlight = false;
             scheduleNextFetch(getPollingInterval());
@@ -442,21 +494,27 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
     }
 
     if (equityDailyTargetInput) {
-        const savedTarget = localStorage.getItem(EQUITY_DAILY_TARGET_KEY);
+        const savedTarget = safeStorageGet(EQUITY_DAILY_TARGET_KEY);
         if (savedTarget !== null && savedTarget !== '') {
             const parsed = Number(savedTarget);
             if (Number.isFinite(parsed) && parsed >= 0) {
                 equityDailyTargetInput.value = String(parsed);
             }
         }
-        const onTargetChanged = () => {
-            localStorage.setItem(EQUITY_DAILY_TARGET_KEY, String(getDailyTargetValue()));
-            charts.fadeChart();
-            setTimeout(renderChartNow, 120);
+        let lastAppliedTarget = getDailyTargetValue();
+        const applyTargetChanged = () => {
+            const nextTarget = getDailyTargetValue();
+            safeStorageSet(EQUITY_DAILY_TARGET_KEY, String(nextTarget));
+            if (nextTarget === lastAppliedTarget) return;
+            lastAppliedTarget = nextTarget;
+            scheduleChartRender(120);
         };
-        equityDailyTargetInput.addEventListener('change', onTargetChanged);
-        equityDailyTargetInput.addEventListener('keyup', (event) => {
-            if (event.key === 'Enter') onTargetChanged();
+        equityDailyTargetInput.addEventListener('change', applyTargetChanged);
+        equityDailyTargetInput.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                applyTargetChanged();
+            }
         });
     }
 
@@ -471,8 +529,13 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
             timeRangeButtons.forEach((btn) => {
                 btn.setAttribute('aria-pressed', String(btn === button));
             });
-            fetchBalance().then((ok) => {
-                if (ok) updateLastUpdated();
+            fetchBalance().then(({ ok, aborted }) => {
+                if (ok) {
+                    updateLastUpdated();
+                    setConnectionStatus?.('online');
+                } else if (!aborted) {
+                    setConnectionStatus?.('degraded', 'SYNC ERR');
+                }
             });
         });
     });
@@ -485,8 +548,7 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         btnToggleMarkers.addEventListener('click', () => {
             showMarkers = !showMarkers;
             updateMarkerToggle();
-            charts.fadeChart();
-            setTimeout(renderChartNow, 150);
+            scheduleChartRender(150);
         });
         updateMarkerToggle();
     }
@@ -495,8 +557,7 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
     reviewAndWatch.bindEvents();
 
     watchDesktopViewport(() => {
-        const latestPositions = positionsPanel.getLatestData();
-        if (latestPositions) positionsPanel.renderOpenPositions(latestPositions);
+        positionsPanel.rerender();
         reviewAndWatch.renderIfHasRows();
     });
 

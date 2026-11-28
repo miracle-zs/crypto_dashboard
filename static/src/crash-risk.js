@@ -51,6 +51,8 @@
         selectedSymbol: null,
         loading: false,
     };
+    let crashRiskRequestSeq = 0;
+    let crashRiskAbortController = null;
     const emptyMessages = {
         empty: {
             title: '暂无风险数据',
@@ -103,12 +105,20 @@
         return 'watch';
     }
 
+    const REFRESH_DOT_TONE_COLOR = {
+        high: 'var(--danger)',
+        warn: 'var(--warn)',
+        neutral: 'var(--muted)',
+        watch: 'var(--success)',
+    };
+
     function setRefreshState(text, tone = 'watch') {
         if (!els.refreshState) return;
         clearNode(els.refreshState);
         const dot = document.createElement('span');
         dot.className = 'status-dot';
         dot.setAttribute('aria-hidden', 'true');
+        dot.style.background = REFRESH_DOT_TONE_COLOR[tone] || 'var(--muted)';
         const label = document.createElement('span');
         label.textContent = text;
         els.refreshState.appendChild(dot);
@@ -247,10 +257,21 @@
             : window.innerWidth >= 768;
     }
 
-    function selectCrashRiskRow(row, rank, payload) {
+    function selectCrashRiskRow(row, rank, payload, options = {}) {
         state.selectedSymbol = row.symbol || null;
         highlightSelectedRow();
         renderDetail(row, rank, payload);
+        if (options.scrollIntoView && window.innerWidth < 1180) {
+            const detailShell = document.querySelector('.detail-shell');
+            if (detailShell && typeof detailShell.scrollIntoView === 'function') {
+                const prefersReducedMotion = typeof window.matchMedia === 'function'
+                    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                detailShell.scrollIntoView({
+                    behavior: prefersReducedMotion ? 'auto' : 'smooth',
+                    block: 'start',
+                });
+            }
+        }
     }
 
     function summarizeFactors(componentScores) {
@@ -280,6 +301,9 @@
         }
         if (els.emptyState) {
             els.emptyState.classList.toggle('hidden', rows.length !== 0);
+            if (rows.length === 0) {
+                setEmptyState('empty');
+            }
         }
 
         const desktop = isDesktopViewport();
@@ -293,11 +317,14 @@
                 ? `${visibleDrivers.map((driver) => `<span class="driver-chip">${escapeHtml(driver)}</span>`).join('')}${extraDriversCount > 0 ? `<span class="component-chip">+${extraDriversCount}</span>` : ''}`
                 : '<span class="driver-chip">No major driver</span>';
             const factorSummaryHtml = summarizeFactors(row.component_scores);
+            const isSelected = Boolean(row.symbol && row.symbol === state.selectedSymbol);
 
             if (desktop && els.tableBody) {
                 const tr = document.createElement('tr');
                 tr.dataset.symbol = row.symbol || '';
                 tr.tabIndex = 0;
+                tr.setAttribute('role', 'button');
+                tr.setAttribute('aria-selected', String(isSelected));
                 tr.innerHTML = `
                     <td class="font-mono">${index + 1}</td>
                     <td class="symbol-cell">${escapeHtml(row.symbol)}</td>
@@ -311,7 +338,7 @@
                     </td>
                 `;
 
-                tr.addEventListener('click', () => selectCrashRiskRow(row, index + 1, payload));
+                tr.addEventListener('click', () => selectCrashRiskRow(row, index + 1, payload, { scrollIntoView: true }));
                 tr.addEventListener('keydown', (event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault();
@@ -319,7 +346,7 @@
                     }
                 });
 
-                if (row.symbol && row.symbol === state.selectedSymbol) {
+                if (isSelected) {
                     tr.classList.add('selected');
                 }
                 fragment.appendChild(tr);
@@ -328,6 +355,8 @@
                 card.className = 'mobile-row cursor-pointer';
                 card.dataset.symbol = row.symbol || '';
                 card.tabIndex = 0;
+                card.setAttribute('role', 'button');
+                card.setAttribute('aria-selected', String(isSelected));
                 card.innerHTML = `
                     <div class="flex justify-between items-center gap-2 mb-2">
                         <div class="flex items-center gap-2">
@@ -343,7 +372,7 @@
                     <div class="mt-2">${factorSummaryHtml}</div>
                 `;
 
-                card.addEventListener('click', () => selectCrashRiskRow(row, index + 1, payload));
+                card.addEventListener('click', () => selectCrashRiskRow(row, index + 1, payload, { scrollIntoView: true }));
                 card.addEventListener('keydown', (event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault();
@@ -351,7 +380,7 @@
                     }
                 });
 
-                if (row.symbol && row.symbol === state.selectedSymbol) {
+                if (isSelected) {
                     card.classList.add('selected');
                 }
                 fragment.appendChild(card);
@@ -377,54 +406,154 @@
     function highlightSelectedRow() {
         if (els.tableBody) {
             Array.from(els.tableBody.querySelectorAll('tr')).forEach((tr) => {
-                tr.classList.toggle('selected', tr.dataset.symbol === state.selectedSymbol);
+                const isSelected = Boolean(state.selectedSymbol && tr.dataset.symbol === state.selectedSymbol);
+                tr.classList.toggle('selected', isSelected);
+                tr.setAttribute('aria-selected', String(isSelected));
             });
         }
         if (els.cards) {
             Array.from(els.cards.querySelectorAll('[data-symbol]')).forEach((card) => {
-                card.classList.toggle('selected', card.dataset.symbol === state.selectedSymbol);
+                const isSelected = Boolean(state.selectedSymbol && card.dataset.symbol === state.selectedSymbol);
+                card.classList.toggle('selected', isSelected);
+                card.setAttribute('aria-selected', String(isSelected));
             });
         }
     }
 
-    function setEmptyState(kind = 'empty') {
+    function setEmptyState(kind = 'empty', customBody = null) {
         const message = emptyMessages[kind] || emptyMessages.empty;
         if (els.emptyStateTitle) els.emptyStateTitle.textContent = message.title;
-        if (els.emptyStateBody) els.emptyStateBody.textContent = message.body;
+        if (els.emptyStateBody) els.emptyStateBody.textContent = customBody || message.body;
+    }
+
+    async function extractResponseError(response) {
+        let detail = '';
+        const payload = await response.json().catch(() => null);
+        if (payload && typeof payload === 'object') {
+            if (typeof payload.detail === 'string') {
+                detail = payload.detail;
+            } else if (Array.isArray(payload.detail)) {
+                detail = payload.detail
+                    .map((item) => (item && typeof item === 'object' ? (item.msg || JSON.stringify(item)) : String(item)))
+                    .join('; ');
+            } else if (typeof payload.message === 'string') {
+                detail = payload.message;
+            }
+        }
+        const error = new Error(detail ? `HTTP ${response.status}: ${detail}` : `HTTP ${response.status}`);
+        error.status = response.status;
+        return error;
     }
 
     async function fetchCrashRisk(url, options = {}) {
-        const fetchFn = (options.method === 'POST' || options.admin) ? adminFetch : fetch;
-        const response = await fetchFn(url, {
-            credentials: 'same-origin',
-            ...options,
-            method: options.method || 'GET',
-        });
-        if (!response.ok) {
-            throw new Error(`Request failed: ${response.status}`);
+        const isAdminRequest = options.method === 'POST' || options.admin;
+        if (!isAdminRequest && typeof window.fetchJson === 'function') {
+            return window.fetchJson(url, {
+                credentials: 'same-origin',
+                timeoutMs: 15000,
+                ...options,
+                method: options.method || 'GET',
+            });
         }
-        return response.json();
+
+        const timeoutMs = Number.isFinite(options.timeoutMs)
+            ? options.timeoutMs
+            : (isAdminRequest ? 45000 : 15000);
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        const parentSignal = options.signal;
+        let onParentAbort = null;
+        let timeoutId = null;
+
+        if (controller && parentSignal) {
+            if (parentSignal.aborted) {
+                controller.abort(parentSignal.reason);
+            } else {
+                onParentAbort = () => controller.abort(parentSignal.reason);
+                parentSignal.addEventListener('abort', onParentAbort, { once: true });
+            }
+        }
+        if (controller && timeoutMs > 0) {
+            timeoutId = setTimeout(() => controller.abort(new Error('Request timeout')), timeoutMs);
+        }
+
+        try {
+            const fetchFn = isAdminRequest && typeof window.adminFetch === 'function'
+                ? window.adminFetch
+                : fetch;
+            const requestOptions = {
+                credentials: 'same-origin',
+                ...options,
+                method: options.method || 'GET',
+            };
+            delete requestOptions.timeoutMs;
+            if (controller) {
+                requestOptions.signal = controller.signal;
+            }
+            const response = await fetchFn(url, requestOptions);
+            if (!response.ok) {
+                throw await extractResponseError(response);
+            }
+            return await response.json();
+        } finally {
+            if (timeoutId !== null) clearTimeout(timeoutId);
+            if (parentSignal && onParentAbort) {
+                parentSignal.removeEventListener('abort', onParentAbort);
+            }
+        }
     }
 
     async function loadCrashRisk(url = '/api/crash-risk', options = {}) {
+        const requestSeq = ++crashRiskRequestSeq;
+        if (crashRiskAbortController) {
+            crashRiskAbortController.abort();
+        }
+        crashRiskAbortController = typeof AbortController === 'function' ? new AbortController() : null;
+
+        const isRefresh = options.method === 'POST';
         setLoading(true);
-        setRefreshState('Loading', 'warn');
+        setRefreshState(isRefresh ? 'Refreshing' : 'Loading', 'warn');
         try {
-            const payload = await fetchCrashRisk(url, options);
+            const requestOptions = crashRiskAbortController
+                ? { ...options, signal: crashRiskAbortController.signal }
+                : { ...options };
+            const payload = await fetchCrashRisk(url, requestOptions);
+            if (requestSeq !== crashRiskRequestSeq) return state.payload;
+
             state.payload = payload;
             renderSnapshotSummary(payload);
             renderSummary(payload);
             renderRows(payload);
             if (typeof window.updateLastUpdated === 'function') {
-                window.updateLastUpdated();
+                window.updateLastUpdated(payload?.as_of || '--');
             }
-            setRefreshState(payload.status === 'partial' ? '数据不足（未保存）' : 'Ready', payload.status === 'partial' ? 'warn' : 'watch');
+            const rows = Array.isArray(payload?.rows) ? payload.rows : [];
+            if (payload?.status === 'partial') {
+                setRefreshState('数据不足（未保存）', 'warn');
+            } else if (rows.length === 0) {
+                setRefreshState('Empty', 'neutral');
+            } else {
+                setRefreshState(isRefresh ? 'Updated' : 'Ready', 'watch');
+            }
             return payload;
         } catch (error) {
+            if (error && error.name === 'AbortError' && requestSeq !== crashRiskRequestSeq) {
+                return state.payload;
+            }
+            if (requestSeq !== crashRiskRequestSeq) return state.payload;
+
             console.error('Failed to load crash risk data', error);
+            const errMsg = error && error.message ? error.message : '请求失败';
+            setRefreshState(isRefresh ? 'Refresh failed' : 'Load failed', 'high');
+            if (typeof window.showToast === 'function') {
+                window.showToast(errMsg, 'error');
+            }
+
+            if (state.payload) {
+                return state.payload;
+            }
+
             state.payload = null;
             state.selectedSymbol = null;
-            setRefreshState('Load failed', 'high');
             renderSnapshotSummary(null);
             renderSummary(null);
             if (els.tableShell) {
@@ -432,27 +561,21 @@
             }
             if (els.emptyState) {
                 els.emptyState.classList.remove('hidden');
-                setEmptyState('error');
+                setEmptyState('error', errMsg);
             }
             clearNode(els.tableBody);
             clearNode(els.cards);
             renderDetail(null, 0, null);
             throw error;
         } finally {
-            setLoading(false);
+            if (requestSeq === crashRiskRequestSeq) {
+                setLoading(false);
+            }
         }
     }
 
     async function refreshCrashRisk() {
-        try {
-            setRefreshState('Refreshing', 'warn');
-            const payload = await loadCrashRisk('/api/crash-risk/refresh', {method: 'POST'});
-            setRefreshState(payload.status === 'partial' ? '数据不足（未保存）' : 'Updated', payload.status === 'partial' ? 'warn' : 'watch');
-            return payload;
-        } catch (error) {
-            setRefreshState('Refresh failed', 'high');
-            throw error;
-        }
+        return loadCrashRisk('/api/crash-risk/refresh', { method: 'POST' });
     }
 
     if (els.refreshBtn) {

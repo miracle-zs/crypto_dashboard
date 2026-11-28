@@ -9,7 +9,7 @@
         global.initThemeToggle();
     }
     const lastUpdatedEl = document.getElementById('last-updated');
-    if (lastUpdatedEl) {
-        lastUpdatedEl.textContent = 'Reference';
+    if (lastUpdatedEl && (!lastUpdatedEl.textContent || lastUpdatedEl.textContent.trim() === '--')) {
+        lastUpdatedEl.textContent = '量化准则 v1';
     }
 })(window);

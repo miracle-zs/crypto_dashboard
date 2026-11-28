@@ -30,21 +30,210 @@ const chartTooltipFormatter = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Shanghai',
 });
 
+const chartShanghaiHmFormatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Shanghai',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+});
+
+function isShanghaiMidnight(timestamp) {
+    const parts = chartShanghaiHmFormatter.formatToParts(timestamp);
+    let hour = '';
+    let minute = '';
+    for (const part of parts) {
+        if (part.type === 'hour') hour = part.value;
+        else if (part.type === 'minute') minute = part.value;
+    }
+    return (hour === '00' || hour === '24') && minute === '00';
+}
+
+function getAnnotationPillPalette(isDark) {
+    if (isDark) {
+        return {
+            base: { border: '#64748b', color: '#e2e8f0', bg: '#1e293b' },
+            now: { border: '#0ea5e9', color: '#bae6fd', bg: '#0c4a6e' },
+            peak: { border: '#f59e0b', color: '#fde68a', bg: '#78350f' },
+            deposit: { border: '#22c55e', color: '#bbf7d0', bg: '#14532d' },
+            withdraw: { border: '#ef4444', color: '#fecaca', bg: '#7f1d1d' },
+            maxdd: { border: '#dc2626', color: '#fecaca', bg: '#7f1d1d' },
+        };
+    }
+    return {
+        base: { border: '#94a3b8', color: '#0f172a', bg: '#e2e8f0' },
+        now: { border: '#0284c7', color: '#0c4a6e', bg: '#e0f2fe' },
+        peak: { border: '#d97706', color: '#78350f', bg: '#fef3c7' },
+        deposit: { border: '#16a34a', color: '#14532d', bg: '#dcfce7' },
+        withdraw: { border: '#dc2626', color: '#7f1d1d', bg: '#fee2e2' },
+        maxdd: { border: '#dc2626', color: '#7f1d1d', bg: '#fee2e2' },
+    };
+}
+
 export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
     let chart = null;
     let volSparkChart = null;
+    let activeTimeRange = '1d';
+    let fadeTimer = null;
+    let latestAnnotationState = null;
+    let latestYAxisFormatter = (val) => {
+        const num = Number(val);
+        return Number.isFinite(num) ? `$${num.toLocaleString()}` : '--';
+    };
+
+    const formatXAxisLabel = (_value, timestamp) => {
+        const ts = Number(timestamp);
+        if (!Number.isFinite(ts)) return '';
+        if (['1w', '1m', '1y'].includes(activeTimeRange)) {
+            return chartDateTimeFormatter.format(ts);
+        }
+        if (isShanghaiMidnight(ts)) {
+            return chartDateFormatter.format(ts);
+        }
+        return chartTimeFormatter.format(ts);
+    };
+
+    function buildFinalAnnotations(state, isDark) {
+        if (!state || !state.showMarkers) {
+            return { xaxis: [], yaxis: [], points: [] };
+        }
+        const palette = getAnnotationPillPalette(isDark);
+        const {
+            ddAnnotation,
+            baselineValue,
+            currentView,
+            formatValue,
+            formatTransferMoney,
+            lastPoint,
+            peakPoint,
+            nowOffsetX,
+            nowOffsetY,
+            peakOffsetX,
+            peakOffsetY,
+            transferMarkers,
+            ddMidX,
+            yMax,
+        } = state;
+
+        const annotations = { xaxis: ddAnnotation.xaxis || [], yaxis: [], points: [] };
+
+        if (baselineValue !== null && Number.isFinite(baselineValue)) {
+            const baseLabel = currentView === 'percent' ? 'BASE 0.00%' : `BASE ${formatValue(baselineValue)}`;
+            annotations.yaxis.push({
+                y: baselineValue,
+                borderColor: palette.base.border,
+                strokeDashArray: 4,
+                label: {
+                    text: baseLabel,
+                    style: { color: palette.base.color, background: palette.base.bg, fontSize: '10px', fontWeight: 700 },
+                    offsetX: -12,
+                },
+            });
+        }
+
+        if (lastPoint) {
+            annotations.points.push({
+                x: lastPoint.x,
+                y: lastPoint.y,
+                marker: { size: 4, fillColor: '#0ea5e9', strokeColor: '#0ea5e9' },
+                label: {
+                    text: `NOW ${formatValue(lastPoint.y)}`,
+                    borderColor: palette.now.border,
+                    style: { color: palette.now.color, background: palette.now.bg, fontSize: '10px', fontWeight: 700 },
+                    offsetY: nowOffsetY,
+                    offsetX: nowOffsetX,
+                },
+            });
+        }
+
+        if (peakPoint && (!lastPoint || peakPoint.x !== lastPoint.x)) {
+            annotations.points.push({
+                x: peakPoint.x,
+                y: peakPoint.y,
+                marker: { size: 4, fillColor: '#f59e0b', strokeColor: '#f59e0b' },
+                label: {
+                    text: `PEAK ${formatValue(peakPoint.y)}`,
+                    borderColor: palette.peak.border,
+                    style: { color: palette.peak.color, background: palette.peak.bg, fontSize: '10px', fontWeight: 700 },
+                    offsetY: peakOffsetY,
+                    offsetX: peakOffsetX,
+                },
+            });
+        }
+
+        for (const transfer of transferMarkers) {
+            const isDeposit = transfer.amount > 0;
+            const sign = isDeposit ? '+' : '-';
+            const pill = isDeposit ? palette.deposit : palette.withdraw;
+            const label = `${isDeposit ? 'IN' : 'OUT'} ${sign}${formatTransferMoney(transfer.amount)}${transfer.count > 1 ? ` x${transfer.count}` : ''}`;
+            annotations.points.push({
+                x: transfer.x,
+                y: transfer.y,
+                marker: {
+                    size: 3,
+                    fillColor: isDeposit ? '#22c55e' : '#ef4444',
+                    strokeColor: isDeposit ? '#22c55e' : '#ef4444',
+                },
+                label: {
+                    text: label,
+                    borderColor: pill.border,
+                    style: {
+                        color: pill.color,
+                        background: pill.bg,
+                        fontSize: '10px',
+                        fontWeight: 700,
+                    },
+                    offsetY: isDeposit ? 14 : -14,
+                },
+            });
+        }
+
+        if (ddMidX !== null && yMax !== null) {
+            annotations.points.push({
+                x: ddMidX,
+                y: yMax,
+                marker: { size: 0, strokeWidth: 0, fillColor: 'transparent' },
+                label: {
+                    text: 'MAX_DD',
+                    borderColor: palette.maxdd.border,
+                    style: { color: palette.maxdd.color, background: palette.maxdd.bg, fontSize: '10px', fontWeight: 700 },
+                    offsetY: 8,
+                },
+            });
+        }
+
+        return annotations;
+    }
 
     function updateChartsTheme(dark) {
-        const themeMode = dark ? 'dark' : 'light';
-        const gridColor = dark ? '#334155' : '#cbd5e1';
-        const legendColor = dark ? '#a1a1aa' : '#4b5563';
+        if (typeof window.ApexCharts !== 'function') return;
+        const isDark = Boolean(dark);
+        const themeMode = isDark ? 'dark' : 'light';
+        const gridColor = isDark ? '#334155' : '#cbd5e1';
+        const legendColor = isDark ? '#a1a1aa' : '#4b5563';
+        const axisLabelColor = isDark ? '#94a3b8' : '#64748b';
 
         if (chart) {
-            chart.updateOptions({
+            const updatePayload = {
                 theme: { mode: themeMode },
                 grid: { borderColor: gridColor },
                 legend: { labels: { colors: legendColor } },
-            });
+                xaxis: {
+                    labels: {
+                        style: { colors: axisLabelColor, fontSize: '10px' },
+                        formatter: formatXAxisLabel,
+                    },
+                },
+                yaxis: {
+                    labels: {
+                        formatter: latestYAxisFormatter,
+                        style: { colors: axisLabelColor, fontSize: '10px' },
+                    },
+                },
+            };
+            if (latestAnnotationState) {
+                updatePayload.annotations = buildFinalAnnotations(latestAnnotationState, isDark);
+            }
+            chart.updateOptions(updatePayload);
         }
         if (volSparkChart) {
             volSparkChart.updateOptions({
@@ -58,6 +247,7 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
         if (!container) return;
 
         if (!volSparkChart) {
+            if (typeof window.ApexCharts !== 'function') return;
             const isDark = document.documentElement.classList.contains('dark-mode');
             const options = {
                 chart: {
@@ -73,14 +263,23 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
                 tooltip: {
                     enabled: true,
                     x: {
-                        formatter: (value) => chartDateTimeFormatter.format(value),
+                        formatter: (value) => {
+                            const ts = Number(value);
+                            return Number.isFinite(ts) ? chartDateTimeFormatter.format(ts) : '--';
+                        },
                     },
-                    y: { formatter: (val) => `${parseFloat(val).toFixed(2)}%` },
+                    y: {
+                        formatter: (val) => {
+                            const num = Number(val);
+                            return Number.isFinite(num) ? `${num.toFixed(2)}%` : '--';
+                        },
+                    },
                 },
             };
             volSparkChart = new window.ApexCharts(container, options);
             volSparkChart.render();
         } else {
+            if (typeof window.ApexCharts !== 'function') return;
             volSparkChart.updateSeries([{ name: 'Volatility', data: seriesData || [] }]);
         }
     }
@@ -109,6 +308,13 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
     }
 
     function updateEquityChart({ balanceData, currentView, currentTimeRange, showMarkers, maxDDWindow }) {
+        activeTimeRange = currentTimeRange || '1d';
+
+        const container = document.querySelector('#chart-container');
+        if (!container) return;
+        if (!chart && typeof window.ApexCharts !== 'function') return;
+        if (chart && typeof window.ApexCharts !== 'function') return;
+
         let initialEquity = null;
         if (balanceData.length > 0) {
             const first = balanceData[0];
@@ -201,16 +407,21 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
         } : { xaxis: [] };
 
         const formatValue = (val) => {
+            const num = Number(val);
+            if (!Number.isFinite(num)) return '--';
             if (currentView === 'percent') {
-                if (val > 0) return `+${val.toFixed(2)}%`;
-                if (val < 0) return `${val.toFixed(2)}%`;
+                if (num > 0) return `+${num.toFixed(2)}%`;
+                if (num < 0) return `${num.toFixed(2)}%`;
                 return '0.00%';
             }
-            return `$${Number(val).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+            return `$${num.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
         };
-        const formatTransferMoney = (val) => (
-            `$${Math.abs(Number(val)).toLocaleString(undefined, { maximumFractionDigits: 2 })}`
-        );
+        const formatTransferMoney = (val) => {
+            const num = Number(val);
+            return Number.isFinite(num)
+                ? `$${Math.abs(num).toLocaleString(undefined, { maximumFractionDigits: 2 })}`
+                : '--';
+        };
 
         const lastPoint = numericSeries.length ? numericSeries[numericSeries.length - 1] : null;
         const peakPoint = numericSeries.reduce((max, p) => (max === null || p.y > max.y ? p : max), null);
@@ -256,99 +467,42 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
         }
 
         const ddMidX = maxDDWindow ? (maxDDWindow.start + (maxDDWindow.end - maxDDWindow.start) / 2) : null;
-        const annotations = { xaxis: ddAnnotation.xaxis || [], yaxis: [], points: [] };
+        latestAnnotationState = {
+            showMarkers,
+            ddAnnotation,
+            baselineValue,
+            currentView,
+            formatValue,
+            formatTransferMoney,
+            lastPoint,
+            peakPoint,
+            nowOffsetX,
+            nowOffsetY,
+            peakOffsetX,
+            peakOffsetY,
+            transferMarkers,
+            ddMidX,
+            yMax,
+        };
 
-        if (baselineValue !== null && Number.isFinite(baselineValue)) {
-            const baseLabel = currentView === 'percent' ? 'BASE 0.00%' : `BASE ${formatValue(baselineValue)}`;
-            annotations.yaxis.push({
-                y: baselineValue,
-                borderColor: '#94a3b8',
-                strokeDashArray: 4,
-                label: {
-                    text: baseLabel,
-                    style: { color: '#0f172a', background: '#e2e8f0', fontSize: '10px', fontWeight: 700 },
-                    offsetX: -12,
-                },
-            });
-        }
+        const isDark = document.documentElement.classList.contains('dark-mode');
+        const axisLabelColor = isDark ? '#94a3b8' : '#64748b';
+        const finalAnnotations = buildFinalAnnotations(latestAnnotationState, isDark);
 
-        if (lastPoint) {
-            annotations.points.push({
-                x: lastPoint.x,
-                y: lastPoint.y,
-                marker: { size: 4, fillColor: '#0ea5e9', strokeColor: '#0ea5e9' },
-                label: {
-                    text: `NOW ${formatValue(lastPoint.y)}`,
-                    borderColor: '#0ea5e9',
-                    style: { color: '#0f172a', background: '#bae6fd', fontSize: '10px', fontWeight: 700 },
-                    offsetY: nowOffsetY,
-                    offsetX: nowOffsetX,
-                },
-            });
-        }
-
-        if (peakPoint && (!lastPoint || peakPoint.x !== lastPoint.x)) {
-            annotations.points.push({
-                x: peakPoint.x,
-                y: peakPoint.y,
-                marker: { size: 4, fillColor: '#f59e0b', strokeColor: '#f59e0b' },
-                label: {
-                    text: `PEAK ${formatValue(peakPoint.y)}`,
-                    borderColor: '#f59e0b',
-                    style: { color: '#0f172a', background: '#fde68a', fontSize: '10px', fontWeight: 700 },
-                    offsetY: peakOffsetY,
-                    offsetX: peakOffsetX,
-                },
-            });
-        }
-
-        for (const transfer of transferMarkers) {
-            const isDeposit = transfer.amount > 0;
-            const sign = isDeposit ? '+' : '-';
-            const label = `${isDeposit ? 'IN' : 'OUT'} ${sign}${formatTransferMoney(transfer.amount)}${transfer.count > 1 ? ` x${transfer.count}` : ''}`;
-            annotations.points.push({
-                x: transfer.x,
-                y: transfer.y,
-                marker: {
-                    size: 3,
-                    fillColor: isDeposit ? '#22c55e' : '#ef4444',
-                    strokeColor: isDeposit ? '#22c55e' : '#ef4444',
-                },
-                label: {
-                    text: label,
-                    borderColor: isDeposit ? '#16a34a' : '#dc2626',
-                    style: {
-                        color: '#0f172a',
-                        background: isDeposit ? '#bbf7d0' : '#fecaca',
-                        fontSize: '10px',
-                        fontWeight: 700,
-                    },
-                    offsetY: isDeposit ? 14 : -14,
-                },
-            });
-        }
-
-        if (ddMidX !== null && yMax !== null) {
-            annotations.points.push({
-                x: ddMidX,
-                y: yMax,
-                marker: { size: 0, strokeWidth: 0, fillColor: 'transparent' },
-                label: {
-                    text: 'MAX_DD',
-                    borderColor: '#dc2626',
-                    style: { color: '#111827', background: '#fecaca', fontSize: '10px', fontWeight: 700 },
-                    offsetY: 8,
-                },
-            });
-        }
-
-        const finalAnnotations = showMarkers ? annotations : { xaxis: [], yaxis: [], points: [] };
         const yAxisFormatter = currentView === 'percent'
-            ? ((val) => `${val >= 0 ? '+' : ''}${parseFloat(val).toFixed(2)}%`)
-            : ((val) => `$${parseFloat(val).toLocaleString()}`);
+            ? ((val) => {
+                const num = Number(val);
+                if (!Number.isFinite(num)) return '--';
+                return `${num >= 0 ? '+' : ''}${num.toFixed(2)}%`;
+            })
+            : ((val) => {
+                const num = Number(val);
+                if (!Number.isFinite(num)) return '--';
+                return `$${num.toLocaleString()}`;
+            });
+        latestYAxisFormatter = yAxisFormatter;
 
         if (!chart) {
-            const isDark = document.documentElement.classList.contains('dark-mode');
             const themeMode = isDark ? 'dark' : 'light';
             const gridColor = isDark ? '#334155' : '#cbd5e1';
 
@@ -359,20 +513,11 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
                 xaxis: {
                     type: 'datetime',
                     labels: {
-                        style: { colors: '#64748b', fontSize: '10px' },
-                        formatter: (_value, timestamp) => {
-                            const d = new Date(timestamp);
-                            if (['1w', '1m', '1y'].includes(currentTimeRange)) {
-                                return chartDateTimeFormatter.format(timestamp);
-                            }
-                            if (d.getHours() === 0 && d.getMinutes() === 0) {
-                                return chartDateFormatter.format(timestamp);
-                            }
-                            return chartTimeFormatter.format(timestamp);
-                        },
+                        style: { colors: axisLabelColor, fontSize: '10px' },
+                        formatter: formatXAxisLabel,
                     },
                 },
-                yaxis: { labels: { formatter: yAxisFormatter, style: { colors: '#64748b', fontSize: '10px' } } },
+                yaxis: { labels: { formatter: yAxisFormatter, style: { colors: axisLabelColor, fontSize: '10px' } } },
                 stroke: {
                     curve: 'smooth',
                     width: showIdeal ? [2, 3] : [2],
@@ -396,15 +541,26 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
                     labels: { colors: isDark ? '#a1a1aa' : '#4b5563' },
                 },
                 tooltip: {
-                    x: { formatter: (value) => chartTooltipFormatter.format(value) },
+                    x: {
+                        formatter: (value) => {
+                            const ts = Number(value);
+                            return Number.isFinite(ts) ? chartTooltipFormatter.format(ts) : '--';
+                        },
+                    },
                 },
             };
-            chart = new window.ApexCharts(document.querySelector('#chart-container'), options);
+            chart = new window.ApexCharts(container, options);
             chart.render();
         } else {
             chart.updateOptions({
                 series: chartSeries,
-                yaxis: { labels: { formatter: yAxisFormatter, style: { colors: '#64748b', fontSize: '10px' } } },
+                xaxis: {
+                    labels: {
+                        style: { colors: axisLabelColor, fontSize: '10px' },
+                        formatter: formatXAxisLabel,
+                    },
+                },
+                yaxis: { labels: { formatter: yAxisFormatter, style: { colors: axisLabelColor, fontSize: '10px' } } },
                 annotations: finalAnnotations,
                 stroke: {
                     curve: 'smooth',
@@ -425,8 +581,15 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
     function fadeChart() {
         const container = document.getElementById('chart-container');
         if (!container) return;
+        if (fadeTimer !== null) {
+            clearTimeout(fadeTimer);
+            fadeTimer = null;
+        }
         container.classList.add('fade-swap');
-        setTimeout(() => container.classList.remove('fade-swap'), 160);
+        fadeTimer = setTimeout(() => {
+            fadeTimer = null;
+            container.classList.remove('fade-swap');
+        }, 160);
     }
 
     return {

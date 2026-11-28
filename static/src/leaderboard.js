@@ -103,24 +103,71 @@
     let cachedMetric2 = undefined;
     let cachedMetric3 = undefined;
     let cachedMetricsHistory = undefined;
+    let cachedMetricsHistoryError = null;
     const cachedReboundRows = {};
+    const cachedReboundStates = {};
 
-    async function requestJson(url) {
+    const DEFAULT_REQUEST_TIMEOUT_MS = 15000;
+    let leaderboardAbortController = null;
+    let metricsHistoryAbortController = null;
+    let snapshotDatesAbortController = null;
+    const reboundAbortControllers = { 7: null, 30: null, 60: null, 365: null };
+    let metricsHistoryRequestSeq = 0;
+    let pendingReboundHandle = null;
+    let pendingReboundIsIdle = false;
+    let manualRefreshInFlight = false;
+
+    function parseFiniteNumber(value) {
+        if (value === null || value === undefined || value === '') return null;
+        const num = Number(value);
+        return Number.isFinite(num) ? num : null;
+    }
+
+    async function requestJson(url, options = {}) {
         if (typeof fetchJson === 'function') {
-            return fetchJson(url);
+            return fetchJson(url, options);
         }
-        const response = await fetch(url);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.json();
+        const timeoutMs = Number.isFinite(options.timeoutMs) ? options.timeoutMs : DEFAULT_REQUEST_TIMEOUT_MS;
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        const parentSignal = options.signal;
+        let onParentAbort = null;
+        let timeoutId = null;
+
+        if (controller && parentSignal) {
+            if (parentSignal.aborted) {
+                controller.abort(parentSignal.reason);
+            } else {
+                onParentAbort = () => controller.abort(parentSignal.reason);
+                parentSignal.addEventListener('abort', onParentAbort, { once: true });
+            }
+        }
+        if (controller && timeoutMs > 0) {
+            timeoutId = setTimeout(() => controller.abort(new Error('Request timeout')), timeoutMs);
+        }
+
+        try {
+            const fetchOptions = { ...options };
+            delete fetchOptions.timeoutMs;
+            if (controller) {
+                fetchOptions.signal = controller.signal;
+            }
+            const response = await fetch(url, fetchOptions);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            return await response.json();
+        } finally {
+            if (timeoutId !== null) clearTimeout(timeoutId);
+            if (parentSignal && onParentAbort) {
+                parentSignal.removeEventListener('abort', onParentAbort);
+            }
+        }
     }
 
     function renderEmptyMessage(tableTarget, cardTarget, colspan, message) {
         const safeMessage = escapeHtml(message);
-        if (isDesktopViewport()) {
-            if (tableTarget) {
-                tableTarget.innerHTML = `<tr><td class="px-4 py-6 text-center text-slate-500" colspan="${colspan}">${safeMessage}</td></tr>`;
-            }
-        } else if (cardTarget) {
+        if (tableTarget) {
+            tableTarget.innerHTML = `<tr><td class="px-4 py-6 text-center text-slate-500" colspan="${colspan}">${safeMessage}</td></tr>`;
+        }
+        if (cardTarget) {
             cardTarget.innerHTML = `<div class="text-center text-xs text-slate-500 py-4">${safeMessage}</div>`;
         }
     }
@@ -252,7 +299,7 @@
         const sampleSize = Number(metric?.sample_size || 0);
         const evaluatedCount = Number(metric?.evaluated_count || 0);
         const hits = Number(metric?.hits || 0);
-        const thresholdPct = Number(metric?.threshold_pct);
+        const thresholdPct = parseFiniteNumber(metric?.threshold_pct);
         const details = Array.isArray(metric?.details) ? metric.details : [];
         const hitSymbols = Array.isArray(metric?.hit_symbols) ? metric.hit_symbols : [];
 
@@ -301,7 +348,10 @@
             const hitBadge = item.is_hit
                 ? '<span class="metric-hit-badge">YES</span>'
                 : '<span class="metric-miss-badge">NO</span>';
-            const nextChangeClass = Number(item.next_change_pct) <= thresholdPct ? 'rank-down' : 'rank-flat';
+            const nextChangeNum = parseFiniteNumber(item.next_change_pct);
+            const nextChangeClass = (nextChangeNum !== null && thresholdPct !== null && nextChangeNum <= thresholdPct)
+                ? 'rank-down'
+                : 'rank-flat';
             const safePrevRank = escapeHtml(item.prev_rank || '--');
             const safeSymbol = escapeHtml(item.symbol || '--');
             const safePrevChange = formatChangeOrDash(item.prev_change_pct);
@@ -374,8 +424,8 @@
         metric3SampleNote.textContent = `基于 ${baseDate} 涨幅榜Top${sampleSize} · 有效样本 ${evaluatedCount}`;
 
         const changes = details
-            .map((item) => Number(item.change_pct ?? item.return_pct))
-            .filter((val) => Number.isFinite(val));
+            .map((item) => parseFiniteNumber(item.change_pct) ?? parseFiniteNumber(item.return_pct))
+            .filter((val) => val !== null);
         const downCount = changes.filter((val) => val < 0).length;
         const negCount = changes.filter((val) => val < -10).length;
         const midCount = changes.filter((val) => val >= -10 && val <= 10).length;
@@ -398,20 +448,22 @@
         }
 
         const sortedDetails = [...details].sort((a, b) => {
-            const ar = Number(a?.change_pct ?? a?.return_pct);
-            const br = Number(b?.change_pct ?? b?.return_pct);
-            if (Number.isFinite(ar) && Number.isFinite(br)) return ar - br;
-            if (Number.isFinite(ar)) return -1;
-            if (Number.isFinite(br)) return 1;
-            return Number(a?.prev_rank || 9999) - Number(b?.prev_rank || 9999);
+            const ar = parseFiniteNumber(a?.change_pct) ?? parseFiniteNumber(a?.return_pct);
+            const br = parseFiniteNumber(b?.change_pct) ?? parseFiniteNumber(b?.return_pct);
+            if (ar !== null && br !== null) return ar - br;
+            if (ar !== null) return -1;
+            if (br !== null) return 1;
+            const arank = parseFiniteNumber(a?.prev_rank) ?? 9999;
+            const brank = parseFiniteNumber(b?.prev_rank) ?? 9999;
+            return arank - brank;
         });
 
         const desktop = isDesktopViewport();
         const fragment = document.createDocumentFragment();
 
         sortedDetails.forEach((item) => {
-            const chgNum = Number(item.change_pct ?? item.return_pct);
-            const retClass = !Number.isFinite(chgNum)
+            const chgNum = parseFiniteNumber(item.change_pct) ?? parseFiniteNumber(item.return_pct);
+            const retClass = chgNum === null
                 ? 'rank-flat'
                 : (chgNum < 0 ? 'rank-down' : (chgNum > 0 ? 'rank-up' : 'rank-flat'));
             const safePrevRank = escapeHtml(item.prev_rank || '--');
@@ -454,9 +506,29 @@
         }
     }
 
+    function renderSectionError(tableTarget, cardTarget, colspan, message, onRetry) {
+        const safeMessage = escapeHtml(message);
+        const errorBoxHtml = `<div class="inline-error-box rounded-lg px-4 py-3 flex items-center justify-between gap-3 text-xs"><span>${safeMessage}</span><button type="button" class="btn-retry px-3 py-1 rounded font-mono text-xs">Retry</button></div>`;
+        if (tableTarget) {
+            tableTarget.innerHTML = `<tr><td class="px-4 py-6" colspan="${colspan}">${errorBoxHtml}</td></tr>`;
+            tableTarget.querySelector('.btn-retry')?.addEventListener('click', onRetry);
+        }
+        if (cardTarget) {
+            cardTarget.innerHTML = errorBoxHtml;
+            cardTarget.querySelector('.btn-retry')?.addEventListener('click', onRetry);
+        }
+    }
+
+    function renderMetricsHistoryError(message) {
+        if (!metricsHistoryBody && !metricsHistoryCards) return;
+        cachedMetricsHistoryError = message;
+        renderSectionError(metricsHistoryBody, metricsHistoryCards, 6, message, loadMetricsHistory);
+    }
+
     function renderMetricsHistory(rows) {
         if (!metricsHistoryBody || !metricsHistoryCards) return;
 
+        cachedMetricsHistoryError = null;
         cachedMetricsHistory = Array.isArray(rows) ? rows : [];
         metricsHistoryBody.innerHTML = '';
         metricsHistoryCards.innerHTML = '';
@@ -513,11 +585,22 @@
     }
 
     async function loadMetricsHistory() {
+        const requestSeq = ++metricsHistoryRequestSeq;
+        if (metricsHistoryAbortController) {
+            metricsHistoryAbortController.abort();
+        }
+        metricsHistoryAbortController = typeof AbortController === 'function' ? new AbortController() : null;
+
         try {
-            const data = await requestJson('/api/leaderboard/metrics-history?limit=30');
+            const options = metricsHistoryAbortController ? { signal: metricsHistoryAbortController.signal } : {};
+            const data = await requestJson('/api/leaderboard/metrics-history?limit=30', options);
+            if (requestSeq !== metricsHistoryRequestSeq) return;
             renderMetricsHistory(Array.isArray(data.rows) ? data.rows : []);
         } catch (err) {
-            renderMetricsHistory([]);
+            if (err && err.name === 'AbortError' && requestSeq !== metricsHistoryRequestSeq) return;
+            if (requestSeq !== metricsHistoryRequestSeq) return;
+            const errMsg = `历史指标加载失败: ${err && err.message ? err.message : '请求失败'}`;
+            renderMetricsHistoryError(errMsg);
         }
     }
 
@@ -541,9 +624,10 @@
             const ddWindowClass = getDrawdownClass(row.drawdown_from_window_high_pct);
             const safeSymbol = escapeHtml(row.symbol || '--');
             const safeChange = formatChange(row.change);
-            const changeClass = Number.isFinite(Number(row.change))
-                ? (Number(row.change) < 0 ? 'rank-down' : 'rank-up')
-                : 'rank-flat';
+            const changeNum = parseFiniteNumber(row.change);
+            const changeClass = changeNum === null
+                ? 'rank-flat'
+                : (changeNum < 0 ? 'rank-down' : 'rank-up');
 
             if (desktop) {
                 const tr = document.createElement('tr');
@@ -622,9 +706,10 @@
                 ? `是 (昨涨#${safePrevRank})`
                 : '否';
             const safeChange = formatChange(row.change);
-            const changeClass = Number.isFinite(Number(row.change))
-                ? (Number(row.change) > 0 ? 'rank-up' : 'rank-down')
-                : 'rank-flat';
+            const changeNum = parseFiniteNumber(row.change);
+            const changeClass = changeNum === null
+                ? 'rank-flat'
+                : (changeNum > 0 ? 'rank-up' : 'rank-down');
 
             if (desktop) {
                 const tr = document.createElement('tr');
@@ -682,6 +767,11 @@
 
         const reboundRows = Array.isArray(rows) ? rows : [];
         cachedReboundRows[windowDays] = reboundRows;
+        cachedReboundStates[windowDays] = {
+            kind: reboundRows.length === 0 ? 'empty' : 'rows',
+            message: reboundRows.length === 0 ? `暂无 ${windowDays}D 反弹榜数据` : '',
+            rows: reboundRows,
+        };
 
         const reboundBody = panel.body;
         const reboundCards = panel.cards;
@@ -705,10 +795,10 @@
             const lowValue = row[lowField] ?? (isSevenDay ? row.low_14d : undefined);
             const lowAtValue = row[lowAtField] ?? (isSevenDay ? row.low_14d_at_utc : undefined);
             const reboundRaw = row[reboundField] ?? (isSevenDay ? row.rebound_14d_pct : undefined);
-            const reboundPct = Number(reboundRaw);
-            const reboundClass = Number.isFinite(reboundPct)
-                ? (reboundPct >= 0 ? 'rank-up' : 'rank-down')
-                : 'rank-flat';
+            const reboundPct = parseFiniteNumber(reboundRaw);
+            const reboundClass = reboundPct === null
+                ? 'rank-flat'
+                : (reboundPct >= 0 ? 'rank-up' : 'rank-down');
             const dd7Class = getDrawdownClass(row.drawdown_from_7d_high_pct);
             const ddWindowClass = getDrawdownClass(row.drawdown_from_window_high_pct);
             const held = row.is_held ? '<span class="held-badge">已持仓</span>' : '';
@@ -773,22 +863,92 @@
     function setReboundLoading(windowDays) {
         const panel = reboundPanels[windowDays];
         if (!panel?.summary || !panel?.window || !panel?.body || !panel?.cards) return;
+        const loadingMsg = `正在加载 ${windowDays}D 反弹快照...`;
+        delete cachedReboundRows[windowDays];
+        cachedReboundStates[windowDays] = { kind: 'loading', message: loadingMsg };
         panel.summary.textContent = 'Loading...';
         panel.window.textContent = '正在加载反弹快照...';
         panel.body.innerHTML = '';
         panel.cards.innerHTML = '';
-        renderEmptyMessage(panel.body, panel.cards, 8, `正在加载 ${windowDays}D 反弹快照...`);
+        renderEmptyMessage(panel.body, panel.cards, 8, loadingMsg);
     }
 
     let leaderboardRequestSeq = 0;
     const reboundWindows = [7, 30, 60, 365];
     const reboundRequestSeq = { 7: 0, 30: 0, 60: 0, 365: 0 };
 
+    function cancelScheduledRebound() {
+        if (pendingReboundHandle === null) return;
+        if (pendingReboundIsIdle && typeof global.cancelIdleCallback === 'function') {
+            global.cancelIdleCallback(pendingReboundHandle);
+        } else {
+            clearTimeout(pendingReboundHandle);
+        }
+        pendingReboundHandle = null;
+        pendingReboundIsIdle = false;
+    }
+
+    function abortPendingReboundRequests() {
+        reboundWindows.forEach((windowDays) => {
+            reboundRequestSeq[windowDays] += 1;
+            if (reboundAbortControllers[windowDays]) {
+                reboundAbortControllers[windowDays].abort();
+                reboundAbortControllers[windowDays] = null;
+            }
+        });
+    }
+
+    function scheduleReboundSnapshots(requestSeq, selectedDate) {
+        cancelScheduledRebound();
+        const dispatch = () => {
+            pendingReboundHandle = null;
+            pendingReboundIsIdle = false;
+            if (requestSeq !== leaderboardRequestSeq) return;
+            Promise.allSettled(
+                reboundWindows.map((d) => loadReboundSnapshot(d, selectedDate))
+            );
+        };
+        if (typeof global.requestIdleCallback === 'function') {
+            pendingReboundIsIdle = true;
+            pendingReboundHandle = global.requestIdleCallback(dispatch, { timeout: 1500 });
+        } else {
+            pendingReboundIsIdle = false;
+            pendingReboundHandle = setTimeout(dispatch, 0);
+        }
+    }
+
+    function setRefreshButtonLoading(loading) {
+        if (!btnRefresh) return;
+        btnRefresh.disabled = loading;
+        btnRefresh.setAttribute('aria-busy', String(loading));
+        const icon = btnRefresh.querySelector('svg, [data-lucide]');
+        let labelEl = btnRefresh.querySelector('.refresh-btn-label');
+        if (!labelEl) {
+            Array.from(btnRefresh.childNodes).forEach((node) => {
+                if (node.nodeType === 3) {
+                    node.remove();
+                }
+            });
+            labelEl = document.createElement('span');
+            labelEl.className = 'refresh-btn-label';
+            btnRefresh.appendChild(labelEl);
+        }
+        if (icon) {
+            icon.classList.toggle('animate-spin', loading);
+        }
+        labelEl.textContent = loading ? '刷新中...' : 'REFRESH';
+    }
+
     async function loadReboundSnapshot(windowDays, selectedDate) {
         const panel = reboundPanels[windowDays];
         if (!panel?.summary || !panel?.window || !panel?.body || !panel?.cards) return;
 
         const requestSeq = ++reboundRequestSeq[windowDays];
+        if (reboundAbortControllers[windowDays]) {
+            reboundAbortControllers[windowDays].abort();
+        }
+        reboundAbortControllers[windowDays] = typeof AbortController === 'function' ? new AbortController() : null;
+
         const reboundSummary = panel.summary;
         const reboundWindow = panel.window;
         const reboundBody = panel.body;
@@ -802,11 +962,15 @@
             : `/api/rebound-${windowEndpoint}`;
 
         try {
-            const data = await requestJson(endpoint);
+            const options = reboundAbortControllers[windowDays]
+                ? { signal: reboundAbortControllers[windowDays].signal }
+                : {};
+            const data = await requestJson(endpoint, options);
             if (requestSeq !== reboundRequestSeq[windowDays]) return;
             if (!data.ok) {
                 delete cachedReboundRows[windowDays];
                 const emptyMsg = data.message || `暂无${windowDays}D反弹快照`;
+                cachedReboundStates[windowDays] = { kind: 'empty', message: emptyMsg };
                 reboundSummary.textContent = 'Top -- · --';
                 reboundWindow.textContent = emptyMsg;
                 reboundBody.innerHTML = '';
@@ -821,20 +985,27 @@
             reboundWindow.textContent = `Window ${data.window_start_utc || '--'} UTC → snapshot`;
             renderReboundRows(windowDays, Array.isArray(data.rows) ? data.rows : []);
         } catch (err) {
+            if (err && err.name === 'AbortError' && requestSeq !== reboundRequestSeq[windowDays]) return;
             if (requestSeq !== reboundRequestSeq[windowDays]) return;
             delete cachedReboundRows[windowDays];
-            const errMsg = `加载失败: ${err.message || err}`;
+            const errMsg = `加载失败: ${err && err.message ? err.message : err}`;
+            cachedReboundStates[windowDays] = { kind: 'error', message: errMsg, selectedDate };
             reboundSummary.textContent = 'Top -- · --';
             reboundWindow.textContent = errMsg;
-            reboundBody.innerHTML = '';
-            reboundCards.innerHTML = '';
-            renderEmptyMessage(reboundBody, reboundCards, 8, errMsg);
+            renderSectionError(reboundBody, reboundCards, 8, errMsg, () => loadReboundSnapshot(windowDays, selectedDate));
         }
     }
 
     async function loadSnapshotDates() {
+        if (snapshotDatesAbortController) {
+            snapshotDatesAbortController.abort();
+        }
+        snapshotDatesAbortController = typeof AbortController === 'function' ? new AbortController() : null;
+        const prevSelection = snapshotDateSelect ? snapshotDateSelect.value : '';
+
         try {
-            const payload = await requestJson('/api/leaderboard/dates?limit=120');
+            const options = snapshotDatesAbortController ? { signal: snapshotDatesAbortController.signal } : {};
+            const payload = await requestJson('/api/leaderboard/dates?limit=120', options);
             const dates = Array.isArray(payload.dates) ? payload.dates : [];
             snapshotDateSelect.innerHTML = '<option value="">LATEST</option>';
             const fragment = document.createDocumentFragment();
@@ -845,8 +1016,14 @@
                 fragment.appendChild(opt);
             });
             snapshotDateSelect.appendChild(fragment);
+            if (prevSelection && dates.includes(prevSelection)) {
+                snapshotDateSelect.value = prevSelection;
+            } else {
+                snapshotDateSelect.value = '';
+            }
         } catch (err) {
-            statusText.textContent = `加载日期列表失败: ${err.message || err}`;
+            if (err && err.name === 'AbortError') return;
+            statusText.textContent = `加载日期列表失败: ${err && err.message ? err.message : err}`;
         }
     }
 
@@ -864,8 +1041,17 @@
     }
 
     async function loadLeaderboard() {
+        cancelScheduledRebound();
+        abortPendingReboundRequests();
+        if (leaderboardAbortController) {
+            leaderboardAbortController.abort();
+        }
+        leaderboardAbortController = typeof AbortController === 'function' ? new AbortController() : null;
+
         const requestSeq = ++leaderboardRequestSeq;
-        btnRefresh.disabled = true;
+        if (!manualRefreshInFlight) {
+            setRefreshButtonLoading(true);
+        }
         statusText.textContent = '正在读取快照...';
         reboundWindows.forEach(setReboundLoading);
         const selectedDate = snapshotDateSelect.value;
@@ -873,25 +1059,26 @@
             const endpoint = selectedDate
                 ? `/api/leaderboard?date=${encodeURIComponent(selectedDate)}`
                 : '/api/leaderboard';
-            const data = await requestJson(endpoint);
+            const options = leaderboardAbortController ? { signal: leaderboardAbortController.signal } : {};
+            const data = await requestJson(endpoint, options);
             if (requestSeq !== leaderboardRequestSeq) return;
 
             if (!data.ok) {
                 statusText.textContent = `加载失败: ${data.message || data.reason || 'unknown'}`;
                 clearLeaderboardDisplay();
-                await Promise.all(reboundWindows.map((d) => loadReboundSnapshot(d, selectedDate)));
+                scheduleReboundSnapshots(requestSeq, selectedDate);
                 return;
             }
 
-            metricTop.textContent = data.top;
-            metricDate.textContent = data.snapshot_date;
+            metricTop.textContent = data.top ?? '--';
+            metricDate.textContent = data.snapshot_date || '--';
             metricTime.textContent = (data.snapshot_time || '').split(' ').slice(1).join(' ') || '--';
             const gainersTopCount = Number(data.gainers_top_count ?? data.top ?? 0);
             const losersTopCount = Number(data.losers_top_count ?? (data.losers_rows || []).length ?? 0);
             if (gainersTitle) gainersTitle.textContent = `GAINERS TOP ${gainersTopCount || 'N'}`;
             if (losersTitle) losersTitle.textContent = `LOSERS TOP ${losersTopCount || 'N'}`;
             statusText.textContent = `快照日期: ${data.snapshot_date} · 计算区间: ${data.window_start_utc} UTC 至快照时刻`;
-            lastUpdated.textContent = data.snapshot_time;
+            lastUpdated.textContent = data.snapshot_time || '--';
 
             const rows = data.rows || [];
             const losersRows = data.losers_rows || [];
@@ -905,31 +1092,31 @@
             renderMetric2(metric2Data);
             renderMetric3(data.change_48h_metric || data.short_48h_metric || data.hold_48h_metric || null);
             // 反弹榜为次要区块：主表渲染完成后再懒加载，加快首屏。
-            const scheduleRebound = () => Promise.allSettled(
-                reboundWindows.map((d) => loadReboundSnapshot(d, selectedDate))
-            );
-            if (typeof requestIdleCallback === 'function') {
-                requestIdleCallback(() => scheduleRebound(), { timeout: 1500 });
-            } else {
-                setTimeout(scheduleRebound, 0);
-            }
+            scheduleReboundSnapshots(requestSeq, selectedDate);
         } catch (err) {
+            if (err && err.name === 'AbortError' && requestSeq !== leaderboardRequestSeq) return;
             if (requestSeq !== leaderboardRequestSeq) return;
-            statusText.textContent = `请求异常: ${err.message || err}`;
+            statusText.textContent = `请求异常: ${err && err.message ? err.message : err}`;
             clearLeaderboardDisplay();
-            setTimeout(() => Promise.allSettled(
-                reboundWindows.map((d) => loadReboundSnapshot(d, selectedDate))
-            ), 0);
+            scheduleReboundSnapshots(requestSeq, selectedDate);
         } finally {
-            if (requestSeq === leaderboardRequestSeq) {
-                btnRefresh.disabled = false;
+            if (requestSeq === leaderboardRequestSeq && !manualRefreshInFlight) {
+                setRefreshButtonLoading(false);
             }
         }
     }
 
-    btnRefresh?.addEventListener('click', () => {
-        loadLeaderboard();
-        loadMetricsHistory();
+    btnRefresh?.addEventListener('click', async () => {
+        if (manualRefreshInFlight) return;
+        manualRefreshInFlight = true;
+        setRefreshButtonLoading(true);
+        try {
+            await loadSnapshotDates();
+            await Promise.all([loadLeaderboard(), loadMetricsHistory()]);
+        } finally {
+            manualRefreshInFlight = false;
+            setRefreshButtonLoading(false);
+        }
     });
     snapshotDateSelect?.addEventListener('change', loadLeaderboard);
     btnMobileGainers?.addEventListener('click', () => setMobileBoard('gainers'));
@@ -966,9 +1153,28 @@
             if (cachedLosersRows !== null) renderLosersRows(cachedLosersRows);
             if (cachedMetric2 !== undefined) renderMetric2(cachedMetric2);
             if (cachedMetric3 !== undefined) renderMetric3(cachedMetric3);
-            if (cachedMetricsHistory !== undefined) renderMetricsHistory(cachedMetricsHistory);
-            Object.entries(cachedReboundRows).forEach(([win, rows]) => {
-                renderReboundRows(Number(win), rows);
+            if (cachedMetricsHistoryError) {
+                renderMetricsHistoryError(cachedMetricsHistoryError);
+            } else if (cachedMetricsHistory !== undefined) {
+                renderMetricsHistory(cachedMetricsHistory);
+            }
+            reboundWindows.forEach((win) => {
+                const state = cachedReboundStates[win];
+                const panel = reboundPanels[win];
+                if (!state || !panel?.body || !panel?.cards) return;
+                if (state.kind === 'rows') {
+                    renderReboundRows(win, state.rows);
+                } else if (state.kind === 'error') {
+                    renderSectionError(
+                        panel.body,
+                        panel.cards,
+                        8,
+                        state.message,
+                        () => loadReboundSnapshot(win, state.selectedDate)
+                    );
+                } else {
+                    renderEmptyMessage(panel.body, panel.cards, 8, state.message);
+                }
             });
         });
     }

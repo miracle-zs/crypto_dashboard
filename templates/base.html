@@ -22,12 +22,20 @@
     <div id="toast-container" role="region" aria-label="Notifications" aria-live="polite"></div>
 
     <header class="topbar grid grid-cols-[1fr_auto] lg:flex lg:items-center lg:justify-between gap-3 lg:gap-4 mb-5 sm:mb-6 relative z-50">
+        {% set page_titles = {
+            'trades': '慢就是快 · 交易复盘',
+            'live-monitor': '慢就是快 · 实时风控',
+            'leaderboard': '慢就是快 · 异动榜单',
+            'crash-risk': '结构性崩盘预警',
+            'metrics': '慢就是快 · 量化指标字典',
+            'logs': '慢就是快 · 系统日志'
+        } %}
         <div class="flex flex-col gap-1 min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-                <h1 class="brand-title">{% block page_title %}慢就是快{% endblock %}</h1>
-                <span class="status-pill">
-                    <span class="status-dot" aria-hidden="true"></span>
-                    ONLINE
+                <h1 class="brand-title">{% block page_title %}{{ page_titles.get(active_nav, '慢就是快') }}{% endblock %}</h1>
+                <span id="connection-status-pill" class="status-pill">
+                    <span class="status-dot status-online" aria-hidden="true"></span>
+                    <span id="connection-status-text">ONLINE</span>
                 </span>
             </div>
             <div class="brand-sub truncate">{% block page_subtitle %}CRYPTO SHORTING COCKPIT{% endblock %}</div>
@@ -50,9 +58,11 @@
                     <i data-lucide="moon" class="w-4 h-4" aria-hidden="true"></i>
                 </button>
             </div>
-            <div class="panel-meta">
+            <div id="last-updated-wrapper" class="panel-meta">
+                {% block last_updated_meta %}
                 <span class="hidden sm:inline">Last Update (UTC+8): </span>
                 <span id="last-updated" class="text-teal-200 font-mono">--</span>
+                {% endblock %}
             </div>
         </div>
     </header>

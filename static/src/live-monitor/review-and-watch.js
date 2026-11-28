@@ -1,5 +1,6 @@
 export function createReviewAndWatch({
     escapeHtml,
+    fetchJson,
     adminFetch,
     createIconsIn,
     htmlToFragment,
@@ -10,6 +11,37 @@ export function createReviewAndWatch({
 }) {
     let latestNoonReviewHistoryData = { rows: [] };
     let expandedNoonReviewDate = null;
+    let watchNotesLoaded = false;
+    let reviewHistoryLoaded = false;
+    let reviewHistoryError = null;
+    let isAddingWatchNote = false;
+    const deletingWatchNoteIds = new Set();
+
+    function toFiniteNum(val, fallback = 0) {
+        if (val === null || val === undefined || val === '') return fallback;
+        const num = Number(val);
+        return Number.isFinite(num) ? num : fallback;
+    }
+
+    function formatSignedU(val) {
+        if (val === null || val === undefined || val === '') return '--';
+        const num = Number(val);
+        if (!Number.isFinite(num)) return '--';
+        const normalized = Math.abs(num) < 1e-9 ? 0 : num;
+        return `${normalized >= 0 ? '+' : ''}${normalized.toFixed(2)} U`;
+    }
+
+    function renderWatchNotesError(errorMessage) {
+        const listEl = document.getElementById('watch-notes-list');
+        if (!listEl) return;
+        const safeMsg = escapeHtml(errorMessage || '请求失败');
+        listEl.replaceChildren(htmlToFragment(`
+            <div class="inline-error-box flex items-center justify-between gap-2 p-3 rounded-lg">
+                <span class="text-xs">观察列表加载失败：${safeMsg}</span>
+                <button type="button" data-action="retry-watch-notes" class="btn-retry px-2.5 py-1 rounded text-xs font-bold shrink-0">重试</button>
+            </div>
+        `));
+    }
 
     function renderWatchNotes(items) {
         const listEl = document.getElementById('watch-notes-list');
@@ -53,20 +85,24 @@ export function createReviewAndWatch({
 
     async function fetchWatchNotes() {
         try {
-            const response = await fetch('/api/watch-notes?limit=100');
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-            const data = await response.json();
+            const data = await fetchJson('/api/watch-notes?limit=100');
+            watchNotesLoaded = true;
             renderWatchNotes(data.items || []);
+            return true;
         } catch (error) {
             console.error('Watch notes fetch error:', error);
             logToTerminal(`观察列表获取失败: ${error.message}`, 'warn');
+            if (!watchNotesLoaded) {
+                renderWatchNotesError(error.message);
+            }
+            return false;
         }
     }
 
     async function addWatchNote() {
+        if (isAddingWatchNote) return;
         const symbolInputEl = document.getElementById('watch-symbol-input');
+        const addBtnEl = document.getElementById('watch-add-btn');
         if (!symbolInputEl) return;
 
         const symbol = String(symbolInputEl.value || '').trim().toUpperCase();
@@ -75,6 +111,12 @@ export function createReviewAndWatch({
             return;
         }
 
+        isAddingWatchNote = true;
+        const origBtnText = addBtnEl ? addBtnEl.textContent : '记录';
+        if (addBtnEl) {
+            addBtnEl.disabled = true;
+            addBtnEl.textContent = '记录中...';
+        }
         try {
             const response = await adminFetch('/api/watch-notes', {
                 method: 'POST',
@@ -98,13 +140,26 @@ export function createReviewAndWatch({
         } catch (error) {
             logToTerminal(`观察记录失败: ${error.message}`, 'error');
             window.showToast(`观察记录失败: ${error.message}`, 'error');
+        } finally {
+            isAddingWatchNote = false;
+            if (addBtnEl && addBtnEl.isConnected) {
+                addBtnEl.disabled = false;
+                addBtnEl.textContent = origBtnText;
+            }
         }
     }
 
-    async function deleteWatchNote(noteId) {
+    async function deleteWatchNote(noteId, triggerBtn = null) {
         const safeId = Number(noteId);
         if (!Number.isFinite(safeId) || safeId <= 0) return;
+        if (deletingWatchNoteIds.has(safeId)) return;
 
+        deletingWatchNoteIds.add(safeId);
+        const origText = triggerBtn ? triggerBtn.textContent : '删除';
+        if (triggerBtn) {
+            triggerBtn.disabled = true;
+            triggerBtn.textContent = '删除中...';
+        }
         try {
             const response = await adminFetch(`/api/watch-notes/${safeId}`, { method: 'DELETE' });
             const payload = await response.json().catch(() => ({}));
@@ -118,19 +173,25 @@ export function createReviewAndWatch({
         } catch (error) {
             logToTerminal(`删除观察记录失败: ${error.message}`, 'error');
             window.showToast(`删除失败: ${error.message}`, 'error');
+        } finally {
+            deletingWatchNoteIds.delete(safeId);
+            if (triggerBtn && triggerBtn.isConnected) {
+                triggerBtn.disabled = false;
+                triggerBtn.textContent = origText;
+            }
         }
     }
 
     function getRowModel(row) {
         const rawDate = String(row.snapshot_date || '');
         const snapshotDate = escapeHtml(rawDate || '--');
-        const noonLossCount = Number(row.noon_loss_count || 0);
-        const noonCut = Number(row.noon_cut_loss_total || 0);
+        const noonLossCount = toFiniteNum(row.noon_loss_count, 0);
+        const noonCut = toFiniteNum(row.noon_cut_loss_total, null);
         const reviewReady = Boolean(row.review_time);
-        const holdLoss = Number(row.hold_loss_total || 0);
-        const delta = Number(row.delta_loss_total || 0);
-        const deltaPct = Number(row.review_pct_of_balance || 0);
-        const notCutCount = Number(row.not_cut_count || 0);
+        const holdLoss = toFiniteNum(row.hold_loss_total, null);
+        const delta = toFiniteNum(row.delta_loss_total, null);
+        const deltaPct = toFiniteNum(row.review_pct_of_balance, null);
+        const notCutCount = toFiniteNum(row.not_cut_count, 0);
         const isExpanded = expandedNoonReviewDate === rawDate;
         const details = Array.isArray(row.rows) ? row.rows : [];
         const hasDetails = details.length > 0;
@@ -145,10 +206,10 @@ export function createReviewAndWatch({
             } else if (notCutCount <= 0) {
                 conclusion = '已处理/离场';
                 conclusionClass = 'text-emerald-300';
-            } else if (delta > 0) {
+            } else if (delta !== null && delta > 0) {
                 conclusion = '不砍更差';
                 conclusionClass = 'text-emerald-300';
-            } else if (delta < 0) {
+            } else if (delta !== null && delta < 0) {
                 conclusion = '不砍更好';
                 conclusionClass = 'text-rose-300';
             } else {
@@ -157,14 +218,14 @@ export function createReviewAndWatch({
             }
         }
 
-        const deltaClass = !reviewReady
+        const deltaClass = !reviewReady || delta === null
             ? 'text-gray-500'
             : (delta > 0 ? 'text-emerald-400 font-bold' : (delta < 0 ? 'text-rose-400 font-bold' : 'text-gray-300'));
-        const holdClass = !reviewReady
+        const holdClass = !reviewReady || holdLoss === null
             ? 'text-gray-500'
             : (holdLoss < 0 ? 'text-rose-400' : 'text-emerald-400');
         const sortedDetails = [...details].sort((a, b) => (
-            Math.abs(Number(b.delta_loss || 0)) - Math.abs(Number(a.delta_loss || 0))
+            Math.abs(toFiniteNum(b.delta_loss, 0)) - Math.abs(toFiniteNum(a.delta_loss, 0))
         ));
 
         return {
@@ -188,6 +249,24 @@ export function createReviewAndWatch({
         };
     }
 
+    function renderNoonReviewHistoryError(errorMessage) {
+        const tbody = document.getElementById('daily-review-history-body');
+        const cardsEl = document.getElementById('daily-review-history-cards');
+        const emptyEl = document.getElementById('daily-review-history-empty');
+        if (tbody) tbody.replaceChildren();
+        if (cardsEl) cardsEl.replaceChildren();
+        if (emptyEl) {
+            const safeMsg = escapeHtml(errorMessage || '请求失败');
+            emptyEl.classList.remove('hidden');
+            emptyEl.replaceChildren(htmlToFragment(`
+                <div class="inline-error-box flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg">
+                    <span class="text-xs">复盘历史加载失败：${safeMsg}</span>
+                    <button type="button" data-action="retry-review-history" class="btn-retry px-2.5 py-1 rounded text-xs font-bold shrink-0">重试</button>
+                </div>
+            `));
+        }
+    }
+
     function renderNoonReviewHistory(payload) {
         const tbody = document.getElementById('daily-review-history-body');
         const cardsEl = document.getElementById('daily-review-history-cards');
@@ -199,21 +278,21 @@ export function createReviewAndWatch({
         const rows = payload && Array.isArray(payload.rows) ? payload.rows : [];
         const reviewedRows = rows.filter((row) => Boolean(row && row.review_time));
         const summary = (payload && payload.summary && typeof payload.summary === 'object') ? payload.summary : null;
-        const hasAllHistorySum = summary && Number.isFinite(Number(summary.delta_sum_all));
+        const rawDeltaSumAll = summary ? summary.delta_sum_all : null;
+        const hasAllHistorySum = rawDeltaSumAll !== null && rawDeltaSumAll !== undefined && rawDeltaSumAll !== '' && Number.isFinite(Number(rawDeltaSumAll));
         const deltaSum = hasAllHistorySum
-            ? Number(summary.delta_sum_all || 0)
-            : reviewedRows.reduce((acc, row) => acc + Number(row.delta_loss_total || 0), 0);
+            ? Number(rawDeltaSumAll)
+            : reviewedRows.reduce((acc, row) => acc + toFiniteNum(row.delta_loss_total, 0), 0);
         const reviewedCountAll = hasAllHistorySum
-            ? Number(summary.reviewed_count_all || 0)
+            ? toFiniteNum(summary.reviewed_count_all, 0)
             : reviewedRows.length;
 
         if (deltaSumEl) {
-            if (!reviewedCountAll) {
+            if (!reviewedCountAll || !Number.isFinite(deltaSum)) {
                 deltaSumEl.textContent = 'Σ Delta(All) -- (0)';
                 deltaSumEl.className = 'text-[11px] text-gray-500';
             } else {
-                const sign = deltaSum >= 0 ? '+' : '';
-                deltaSumEl.textContent = `Σ Delta(All) ${sign}${deltaSum.toFixed(2)} U (${reviewedCountAll})`;
+                deltaSumEl.textContent = `Σ Delta(All) ${formatSignedU(deltaSum)} (${reviewedCountAll})`;
                 deltaSumEl.className = `text-[11px] ${deltaSum >= 0 ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}`;
             }
         }
@@ -246,12 +325,12 @@ export function createReviewAndWatch({
                                 const symbol = escapeHtml(d.symbol || '--');
                                 const status = escapeHtml(d.status || '--');
                                 const side = escapeHtml(d.side || '--');
-                                const noonLossVal = Number(d.noon_loss || 0);
-                                const nightLossVal = Number(d.night_loss || 0);
-                                const deltaVal = Number(d.delta_loss || 0);
-                                const deltaColor = deltaVal > 0
-                                    ? 'text-emerald-300 font-bold'
-                                    : (deltaVal < 0 ? 'text-rose-300 font-bold' : 'text-gray-300');
+                                const noonLossVal = toFiniteNum(d.noon_loss, null);
+                                const nightLossVal = toFiniteNum(d.night_loss, null);
+                                const deltaVal = toFiniteNum(d.delta_loss, null);
+                                const deltaColor = deltaVal === null
+                                    ? 'text-gray-400'
+                                    : (deltaVal > 0 ? 'text-emerald-300 font-bold' : (deltaVal < 0 ? 'text-rose-300 font-bold' : 'text-gray-300'));
                                 const statusLabel = status === 'not_cut'
                                     ? '<span class="text-amber-300">NOT_CUT</span>'
                                     : '<span class="text-gray-500">CLOSED</span>';
@@ -262,9 +341,9 @@ export function createReviewAndWatch({
                                             <span>${statusLabel}</span>
                                         </div>
                                         <div class="grid grid-cols-3 gap-2 font-mono">
-                                            <div><span class="text-gray-500 block text-[10px]">Noon</span><span class="${noonLossVal < 0 ? 'text-rose-300' : 'text-emerald-300'}">${noonLossVal >= 0 ? '+' : ''}${noonLossVal.toFixed(2)} U</span></div>
-                                            <div><span class="text-gray-500 block text-[10px]">Hold</span><span class="${nightLossVal < 0 ? 'text-rose-300' : 'text-emerald-300'}">${nightLossVal >= 0 ? '+' : ''}${nightLossVal.toFixed(2)} U</span></div>
-                                            <div class="text-right"><span class="text-gray-500 block text-[10px]">Delta</span><span class="${deltaColor}">${deltaVal >= 0 ? '+' : ''}${deltaVal.toFixed(2)} U</span></div>
+                                            <div><span class="text-gray-500 block text-[10px]">Noon</span><span class="${noonLossVal === null ? 'text-gray-400' : (noonLossVal < 0 ? 'text-rose-300' : 'text-emerald-300')}">${formatSignedU(noonLossVal)}</span></div>
+                                            <div><span class="text-gray-500 block text-[10px]">Hold</span><span class="${nightLossVal === null ? 'text-gray-400' : (nightLossVal < 0 ? 'text-rose-300' : 'text-emerald-300')}">${formatSignedU(nightLossVal)}</span></div>
+                                            <div class="text-right"><span class="text-gray-500 block text-[10px]">Delta</span><span class="${deltaColor}">${formatSignedU(deltaVal)}</span></div>
                                         </div>
                                     </div>
                                 `;
@@ -277,7 +356,7 @@ export function createReviewAndWatch({
                         <div class="flex items-center justify-between gap-2 pb-2 border-b border-gray-800/70">
                             ${m.hasDetails ? `
                                 <button type="button" data-snapshot-date="${escapeHtml(m.rawDate)}" aria-expanded="${m.isExpanded}" class="font-mono text-xs font-bold text-white hover:text-cyan-400 inline-flex items-center gap-1 min-h-[36px]">
-                                    <span class="text-gray-500">${m.caret}</span>
+                                    <span class="text-gray-500" aria-hidden="true">${m.caret}</span>
                                     <span>${m.snapshotDate}</span>
                                 </button>
                             ` : `<span class="font-mono text-xs font-bold text-white">${m.snapshotDate}</span>`}
@@ -286,10 +365,10 @@ export function createReviewAndWatch({
                         <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 mt-2 text-[11px]">
                             <div class="flex justify-between"><span class="text-gray-500">Noon Cnt</span><span class="font-mono ${m.noonLossCount > 0 ? 'text-amber-300' : 'text-emerald-400'}">${m.noonLossCount}</span></div>
                             <div class="flex justify-between"><span class="text-gray-500">Not Cut</span><span class="font-mono ${m.reviewReady ? (m.notCutCount > 0 ? 'text-amber-300' : 'text-emerald-400') : 'text-gray-500'}">${m.reviewReady ? m.notCutCount : '--'}</span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">Noon Cut</span><span class="font-mono ${m.noonCut < 0 ? 'text-rose-300' : 'text-emerald-400'}">${m.noonCut >= 0 ? '+' : ''}${m.noonCut.toFixed(2)} U</span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">Hold PnL</span><span class="font-mono ${m.holdClass}">${m.reviewReady ? `${m.holdLoss >= 0 ? '+' : ''}${m.holdLoss.toFixed(2)} U` : '--'}</span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">Delta PnL</span><span class="font-mono ${m.deltaClass}">${m.reviewReady ? `${m.delta >= 0 ? '+' : ''}${m.delta.toFixed(2)} U` : '--'}</span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">Delta %</span><span class="font-mono ${m.reviewReady ? (m.deltaPct < 0 ? 'text-rose-300' : 'text-emerald-300') : 'text-gray-500'}">${m.reviewReady ? sharedFormatPct(m.deltaPct, 2, true) : '--'}</span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Noon Cut</span><span class="font-mono ${m.noonCut === null ? 'text-gray-500' : (m.noonCut < 0 ? 'text-rose-300' : 'text-emerald-400')}">${formatSignedU(m.noonCut)}</span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Hold PnL</span><span class="font-mono ${m.holdClass}">${m.reviewReady ? formatSignedU(m.holdLoss) : '--'}</span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Delta PnL</span><span class="font-mono ${m.deltaClass}">${m.reviewReady ? formatSignedU(m.delta) : '--'}</span></div>
+                            <div class="flex justify-between"><span class="text-gray-500">Delta %</span><span class="font-mono ${m.reviewReady && m.deltaPct !== null ? (m.deltaPct < 0 ? 'text-rose-300' : 'text-emerald-300') : 'text-gray-500'}">${m.reviewReady ? sharedFormatPct(m.deltaPct, 2, true) : '--'}</span></div>
                         </div>
                         ${detailHtml}
                     </div>
@@ -326,12 +405,12 @@ export function createReviewAndWatch({
                                     const symbol = escapeHtml(d.symbol || '--');
                                     const status = escapeHtml(d.status || '--');
                                     const side = escapeHtml(d.side || '--');
-                                    const noonLossVal = Number(d.noon_loss || 0);
-                                    const nightLossVal = Number(d.night_loss || 0);
-                                    const deltaVal = Number(d.delta_loss || 0);
-                                    const deltaColor = deltaVal > 0
-                                        ? 'text-emerald-300 font-bold'
-                                        : (deltaVal < 0 ? 'text-rose-300 font-bold' : 'text-gray-300');
+                                    const noonLossVal = toFiniteNum(d.noon_loss, null);
+                                    const nightLossVal = toFiniteNum(d.night_loss, null);
+                                    const deltaVal = toFiniteNum(d.delta_loss, null);
+                                    const deltaColor = deltaVal === null
+                                        ? 'text-gray-400'
+                                        : (deltaVal > 0 ? 'text-emerald-300 font-bold' : (deltaVal < 0 ? 'text-rose-300 font-bold' : 'text-gray-300'));
                                     const statusLabel = status === 'not_cut'
                                         ? '<span class="text-amber-300">NOT_CUT</span>'
                                         : '<span class="text-gray-500">CLOSED</span>';
@@ -340,9 +419,9 @@ export function createReviewAndWatch({
                                         <tr>
                                             <td class="px-2 py-1 font-mono text-gray-300">${symbol}</td>
                                             <td class="px-2 py-1">${statusLabel}</td>
-                                            <td class="px-2 py-1 text-right font-mono ${noonLossVal < 0 ? 'text-rose-300' : 'text-emerald-300'}">${noonLossVal >= 0 ? '+' : ''}${noonLossVal.toFixed(2)} U</td>
-                                            <td class="px-2 py-1 text-right font-mono ${nightLossVal < 0 ? 'text-rose-300' : 'text-emerald-300'}">${nightLossVal >= 0 ? '+' : ''}${nightLossVal.toFixed(2)} U</td>
-                                            <td class="px-2 py-1 text-right font-mono ${deltaColor}">${deltaVal >= 0 ? '+' : ''}${deltaVal.toFixed(2)} U</td>
+                                            <td class="px-2 py-1 text-right font-mono ${noonLossVal === null ? 'text-gray-400' : (noonLossVal < 0 ? 'text-rose-300' : 'text-emerald-300')}">${formatSignedU(noonLossVal)}</td>
+                                            <td class="px-2 py-1 text-right font-mono ${nightLossVal === null ? 'text-gray-400' : (nightLossVal < 0 ? 'text-rose-300' : 'text-emerald-300')}">${formatSignedU(nightLossVal)}</td>
+                                            <td class="px-2 py-1 text-right font-mono ${deltaColor}">${formatSignedU(deltaVal)}</td>
                                             <td class="px-2 py-1 text-gray-400 font-mono">${side}</td>
                                         </tr>
                                     `;
@@ -353,13 +432,20 @@ export function createReviewAndWatch({
                 `;
 
             return `
-                <tr class="hover:bg-white/5 transition-colors ${m.hasDetails ? 'cursor-pointer' : ''}" ${m.hasDetails ? `data-snapshot-date="${escapeHtml(m.rawDate)}"` : ''}>
-                    <td class="px-2 py-2 font-mono text-gray-300">${m.hasDetails ? `<span class="mr-1 text-gray-500">${m.caret}</span>` : ''}${m.snapshotDate}</td>
+                <tr class="hover:bg-white/5 transition-colors">
+                    <td class="px-2 py-2 font-mono text-gray-300">
+                        ${m.hasDetails ? `
+                            <button type="button" data-snapshot-date="${escapeHtml(m.rawDate)}" aria-expanded="${m.isExpanded}" class="inline-flex items-center gap-1 font-mono text-gray-300 hover:text-cyan-400 text-left cursor-pointer">
+                                <span class="text-gray-500" aria-hidden="true">${m.caret}</span>
+                                <span>${m.snapshotDate}</span>
+                            </button>
+                        ` : m.snapshotDate}
+                    </td>
                     <td class="px-2 py-2 text-right font-mono ${m.noonLossCount > 0 ? 'text-amber-300' : 'text-emerald-400'}">${m.noonLossCount}</td>
-                    <td class="px-2 py-2 text-right font-mono ${m.noonCut < 0 ? 'text-rose-300' : 'text-emerald-400'}">${m.noonCut >= 0 ? '+' : ''}${m.noonCut.toFixed(2)} U</td>
-                    <td class="px-2 py-2 text-right font-mono ${m.holdClass}">${m.reviewReady ? `${m.holdLoss >= 0 ? '+' : ''}${m.holdLoss.toFixed(2)} U` : '--'}</td>
-                    <td class="px-2 py-2 text-right font-mono ${m.deltaClass}">${m.reviewReady ? `${m.delta >= 0 ? '+' : ''}${m.delta.toFixed(2)} U` : '--'}</td>
-                    <td class="px-2 py-2 text-right font-mono ${m.reviewReady ? (m.deltaPct < 0 ? 'text-rose-300' : 'text-emerald-300') : 'text-gray-500'}">${m.reviewReady ? sharedFormatPct(m.deltaPct, 2, true) : '--'}</td>
+                    <td class="px-2 py-2 text-right font-mono ${m.noonCut === null ? 'text-gray-500' : (m.noonCut < 0 ? 'text-rose-300' : 'text-emerald-400')}">${formatSignedU(m.noonCut)}</td>
+                    <td class="px-2 py-2 text-right font-mono ${m.holdClass}">${m.reviewReady ? formatSignedU(m.holdLoss) : '--'}</td>
+                    <td class="px-2 py-2 text-right font-mono ${m.deltaClass}">${m.reviewReady ? formatSignedU(m.delta) : '--'}</td>
+                    <td class="px-2 py-2 text-right font-mono ${m.reviewReady && m.deltaPct !== null ? (m.deltaPct < 0 ? 'text-rose-300' : 'text-emerald-300') : 'text-gray-500'}">${m.reviewReady ? sharedFormatPct(m.deltaPct, 2, true) : '--'}</td>
                     <td class="px-2 py-2 text-right font-mono ${m.reviewReady ? (m.notCutCount > 0 ? 'text-amber-300' : 'text-emerald-400') : 'text-gray-500'}">${m.reviewReady ? m.notCutCount : '--'}</td>
                     <td class="px-2 py-2 ${m.conclusionClass}">${m.conclusion}</td>
                 </tr>
@@ -376,19 +462,20 @@ export function createReviewAndWatch({
 
     async function fetchNoonReviewHistory() {
         try {
-            const response = await fetch('/api/noon-loss-review-history?limit=14');
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-            const data = await response.json();
+            const data = await fetchJson('/api/noon-loss-review-history?limit=14');
+            reviewHistoryLoaded = true;
+            reviewHistoryError = null;
             latestNoonReviewHistoryData = data || { rows: [] };
-            renderNoonReviewHistory(data);
+            renderNoonReviewHistory(latestNoonReviewHistoryData);
+            return true;
         } catch (error) {
             console.error('Noon review history fetch error:', error);
             logToTerminal(`复盘历史获取失败: ${error.message}`, 'warn');
-            latestNoonReviewHistoryData = { rows: [] };
-            expandedNoonReviewDate = null;
-            renderNoonReviewHistory(latestNoonReviewHistoryData);
+            if (!reviewHistoryLoaded) {
+                reviewHistoryError = error.message || '请求失败';
+                renderNoonReviewHistoryError(reviewHistoryError);
+            }
+            return false;
         }
     }
 
@@ -396,13 +483,32 @@ export function createReviewAndWatch({
         const watchSymbolInput = document.getElementById('watch-symbol-input');
         const watchAddBtn = document.getElementById('watch-add-btn');
         watchAddBtn?.addEventListener('click', addWatchNote);
-        watchSymbolInput?.addEventListener('keyup', (event) => {
-            if (event.key === 'Enter') addWatchNote();
+        watchSymbolInput?.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                addWatchNote();
+            }
         });
 
         document.getElementById('watch-notes-list')?.addEventListener('click', async (event) => {
+            const retryBtn = event.target.closest('button[data-action="retry-watch-notes"]');
+            if (retryBtn) {
+                if (retryBtn.disabled) return;
+                retryBtn.disabled = true;
+                retryBtn.textContent = '重试中...';
+                try {
+                    await fetchWatchNotes();
+                } finally {
+                    if (retryBtn.isConnected) {
+                        retryBtn.disabled = false;
+                        retryBtn.textContent = '重试';
+                    }
+                }
+                return;
+            }
+
             const btn = event.target.closest('button[data-action="delete-watch-note"]');
-            if (!btn) return;
+            if (!btn || btn.disabled) return;
             const symbol = btn.dataset.symbol || '';
             const label = symbol || `#${btn.dataset.noteId}`;
             const confirmed = await showConfirmDialog({
@@ -413,16 +519,39 @@ export function createReviewAndWatch({
                 danger: true,
             });
             if (!confirmed) return;
-            deleteWatchNote(btn.dataset.noteId);
+            deleteWatchNote(btn.dataset.noteId, btn);
+        });
+
+        document.getElementById('daily-review-history-empty')?.addEventListener('click', async (event) => {
+            const retryBtn = event.target.closest('button[data-action="retry-review-history"]');
+            if (!retryBtn || retryBtn.disabled) return;
+            retryBtn.disabled = true;
+            retryBtn.textContent = '重试中...';
+            try {
+                await fetchNoonReviewHistory();
+            } finally {
+                if (retryBtn.isConnected) {
+                    retryBtn.disabled = false;
+                    retryBtn.textContent = '重试';
+                }
+            }
         });
 
         const handleReviewHistoryToggle = (event) => {
-            const trigger = event.target.closest('[data-snapshot-date]');
+            const trigger = event.target.closest('button[data-snapshot-date]');
             if (!trigger) return;
             const key = String(trigger.dataset.snapshotDate || '');
             if (!key) return;
             expandedNoonReviewDate = expandedNoonReviewDate === key ? null : key;
             renderNoonReviewHistory(latestNoonReviewHistoryData);
+            const activeContainer = isDesktopViewport()
+                ? document.getElementById('daily-review-history-body')
+                : document.getElementById('daily-review-history-cards');
+            if (activeContainer) {
+                const nextTrigger = Array.from(activeContainer.querySelectorAll('button[data-snapshot-date]'))
+                    .find((el) => el.dataset.snapshotDate === key);
+                nextTrigger?.focus();
+            }
         };
 
         document.getElementById('daily-review-history-body')?.addEventListener('click', handleReviewHistoryToggle);
@@ -432,6 +561,10 @@ export function createReviewAndWatch({
     return {
         fetchWatchNotes,
         fetchNoonReviewHistory,
+        getLoadState: () => ({
+            watchNotesLoaded,
+            reviewHistoryLoaded,
+        }),
         renderIfHasRows: () => {
             if (latestNoonReviewHistoryData && Array.isArray(latestNoonReviewHistoryData.rows) && latestNoonReviewHistoryData.rows.length > 0) {
                 renderNoonReviewHistory(latestNoonReviewHistoryData);

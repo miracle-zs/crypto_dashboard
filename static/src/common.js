@@ -302,27 +302,97 @@
 
     let adminTokenPromptPromise = null;
 
-    async function fetchJson(url, options = {}) {
-        const response = await fetch(url, options);
-        if (!response.ok) {
-            let detail = '';
-            const payload = await response.json().catch(() => null);
-            if (payload && typeof payload === 'object') {
-                if (typeof payload.detail === 'string') {
-                    detail = payload.detail;
-                } else if (Array.isArray(payload.detail)) {
-                    detail = payload.detail
-                        .map((item) => (item && typeof item === 'object' ? (item.msg || JSON.stringify(item)) : String(item)))
-                        .join('; ');
-                } else if (typeof payload.message === 'string') {
-                    detail = payload.message;
-                }
-            }
-            const error = new Error(detail ? `HTTP ${response.status}: ${detail}` : `HTTP ${response.status}`);
-            error.status = response.status;
-            throw error;
+    function safeSessionGet(key) {
+        try {
+            return global.sessionStorage ? (global.sessionStorage.getItem(key) || '') : '';
+        } catch (_err) {
+            return '';
         }
-        return response.json();
+    }
+
+    function safeSessionSet(key, value) {
+        try {
+            if (global.sessionStorage) {
+                global.sessionStorage.setItem(key, value);
+            }
+        } catch (_err) {
+            // Ignore storage errors in restricted privacy contexts
+        }
+    }
+
+    function safeSessionRemove(key) {
+        try {
+            if (global.sessionStorage) {
+                global.sessionStorage.removeItem(key);
+            }
+        } catch (_err) {
+            // Ignore storage errors in restricted privacy contexts
+        }
+    }
+
+    async function fetchJson(url, options = {}) {
+        const { timeoutMs = 15000, signal: callerSignal, ...restOptions } = options || {};
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        let timedOut = false;
+        let timeoutId = null;
+        let onCallerAbort = null;
+
+        if (controller && callerSignal) {
+            if (callerSignal.aborted) {
+                controller.abort(callerSignal.reason);
+            } else {
+                onCallerAbort = () => controller.abort(callerSignal.reason);
+                callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+            }
+        }
+
+        if (controller && Number.isFinite(timeoutMs) && timeoutMs > 0 && !controller.signal.aborted) {
+            timeoutId = setTimeout(() => {
+                timedOut = true;
+                controller.abort(new Error(`Request timeout after ${timeoutMs}ms`));
+            }, timeoutMs);
+        }
+
+        const fetchOptions = controller ? { ...restOptions, signal: controller.signal } : restOptions;
+
+        try {
+            const response = await fetch(url, fetchOptions);
+            if (!response.ok) {
+                let detail = '';
+                const payload = await response.json().catch(() => null);
+                if (payload && typeof payload === 'object') {
+                    if (typeof payload.detail === 'string') {
+                        detail = payload.detail;
+                    } else if (Array.isArray(payload.detail)) {
+                        detail = payload.detail
+                            .map((item) => (item && typeof item === 'object' ? (item.msg || JSON.stringify(item)) : String(item)))
+                            .join('; ');
+                    } else if (typeof payload.message === 'string') {
+                        detail = payload.message;
+                    }
+                }
+                const error = new Error(detail ? `HTTP ${response.status}: ${detail}` : `HTTP ${response.status}`);
+                error.status = response.status;
+                if (detail) error.detail = detail;
+                throw error;
+            }
+            return await response.json();
+        } catch (err) {
+            if (timedOut) {
+                const timeoutErr = new Error(`Request timeout after ${timeoutMs}ms`);
+                timeoutErr.name = 'TimeoutError';
+                timeoutErr.cause = err;
+                throw timeoutErr;
+            }
+            throw err;
+        } finally {
+            if (timeoutId !== null) {
+                clearTimeout(timeoutId);
+            }
+            if (callerSignal && onCallerAbort) {
+                callerSignal.removeEventListener('abort', onCallerAbort);
+            }
+        }
     }
 
     async function requestAdminToken(failedToken) {
@@ -331,15 +401,15 @@
         }
         adminTokenPromptPromise = Promise.resolve()
             .then(async () => {
-                const stored = sessionStorage.getItem('dashboardAdminToken') || '';
+                const stored = safeSessionGet('dashboardAdminToken');
                 if (stored && stored !== failedToken) {
                     return stored;
                 }
                 const nextToken = await showTokenDialog();
                 if (nextToken) {
-                    sessionStorage.setItem('dashboardAdminToken', nextToken);
+                    safeSessionSet('dashboardAdminToken', nextToken);
                 } else {
-                    sessionStorage.removeItem('dashboardAdminToken');
+                    safeSessionRemove('dashboardAdminToken');
                 }
                 return nextToken;
             })
@@ -350,24 +420,30 @@
     }
 
     async function adminFetch(url, options = {}) {
-        const send = (value) => fetch(url, {
-            credentials: 'same-origin',
-            ...options,
-            headers: { ...(options.headers || {}), ...(value ? { 'X-Admin-Token': value } : {}) }
-        });
+        const send = (value) => {
+            const headers = new Headers(options.headers || {});
+            if (value) {
+                headers.set('X-Admin-Token', value);
+            }
+            return fetch(url, {
+                credentials: 'same-origin',
+                ...options,
+                headers
+            });
+        };
 
-        const token = sessionStorage.getItem('dashboardAdminToken') || '';
+        const token = safeSessionGet('dashboardAdminToken');
         let response = await send(token);
         if (response.status === 401) {
             const nextToken = await requestAdminToken(token);
             if (!nextToken) {
-                sessionStorage.removeItem('dashboardAdminToken');
+                safeSessionRemove('dashboardAdminToken');
                 return response;
             }
             response = await send(nextToken);
             if (response.status === 401) {
-                if ((sessionStorage.getItem('dashboardAdminToken') || '') === nextToken) {
-                    sessionStorage.removeItem('dashboardAdminToken');
+                if (safeSessionGet('dashboardAdminToken') === nextToken) {
+                    safeSessionRemove('dashboardAdminToken');
                 }
             }
         }
@@ -416,6 +492,19 @@
         toast.appendChild(textSpan);
         container.appendChild(toast);
 
+        while (container.children && container.children.length > 5) {
+            const oldest = container.children[0];
+            if (!oldest) break;
+            if (typeof oldest.remove === 'function') {
+                oldest.remove();
+            } else if (typeof container.removeChild === 'function') {
+                container.removeChild(oldest);
+            } else {
+                break;
+            }
+            if (container.children[0] === oldest) break;
+        }
+
         createIconsIn(toast);
 
         setTimeout(() => {
@@ -424,10 +513,40 @@
         }, 4000);
     }
 
-    function updateLastUpdated() {
+    function setConnectionStatus(state = 'online', customLabel = '') {
+        const normalized = state === 'degraded' || state === 'offline' ? state : 'online';
+        const pill = document.getElementById('connection-status-pill');
+        const textEl = document.getElementById('connection-status-text');
+        const defaultLabels = {
+            online: 'ONLINE',
+            degraded: 'DEGRADED',
+            offline: 'OFFLINE',
+        };
+        const label = customLabel && String(customLabel).trim() !== ''
+            ? String(customLabel)
+            : defaultLabels[normalized];
+
+        if (pill) {
+            pill.classList.remove('is-online', 'is-degraded', 'is-offline');
+            pill.classList.add(`is-${normalized}`);
+            const dot = typeof pill.querySelector === 'function' ? pill.querySelector('.status-dot') : null;
+            if (dot) {
+                dot.classList.remove('status-online', 'status-degraded', 'status-offline');
+                dot.classList.add(`status-${normalized}`);
+            }
+        }
+        if (textEl) {
+            textEl.textContent = label;
+        }
+    }
+
+    function updateLastUpdated(explicitText) {
         const el = document.getElementById('last-updated');
         if (!el) return;
-        const ts = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' });
+        const hasExplicit = explicitText !== undefined && explicitText !== null && String(explicitText).trim() !== '';
+        const ts = hasExplicit
+            ? String(explicitText)
+            : new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' });
         el.textContent = ts;
         if (typeof el.getAnimations === 'function') {
             el.getAnimations().forEach((anim) => anim.cancel());
@@ -556,6 +675,7 @@
     global.fetchJson = fetchJson;
     global.adminFetch = adminFetch;
     global.showToast = showToast;
+    global.setConnectionStatus = setConnectionStatus;
     global.updateLastUpdated = updateLastUpdated;
     global.initThemeToggle = initThemeToggle;
 })(window);
