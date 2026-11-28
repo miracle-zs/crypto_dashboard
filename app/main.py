@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.api.balance_api import router as balance_api_router
@@ -20,6 +21,7 @@ from app.routes.crash_risk import router as crash_risk_router
 from app.routes.leaderboard import router as leaderboard_router
 from app.routes.system import router as system_router
 from app.scheduler import get_scheduler, should_start_scheduler
+from app.static_assets import PROJECT_ROOT
 from app.user_stream import BinanceUserDataStream
 
 load_dotenv()
@@ -79,17 +81,46 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Zero Gravity Dashboard", lifespan=lifespan)
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/static", StaticFiles(directory=str(PROJECT_ROOT / "static")), name="static")
 app.state.scheduler = None
 app.state.context = None
+
+# ApexCharts dynamically creates <style type="text/css"> elements via document.createElement("style"),
+# and chart/progress widgets use inline style attributes, so style-src allows 'unsafe-inline'
+# while script-src stays strictly 'self'.
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "font-src 'self'; "
+    "img-src 'self' data:; "
+    "connect-src 'self'; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "frame-ancestors 'none'"
+)
+
+
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+    return response
 
 
 @app.middleware("http")
 async def static_cache_headers_middleware(request: Request, call_next):
-    """静态资源长缓存：外部访问二次打开几乎不再下载 CSS/JS。"""
+    """静态资源缓存：仅带有效版本参数且返回 200 的资源标记 immutable。"""
     response = await call_next(request)
-    if request.url.path.startswith("/static/"):
-        response.headers.setdefault("Cache-Control", "public, max-age=86400, immutable")
+    if request.url.path.startswith("/static/") and response.status_code == 200:
+        version = request.query_params.get("v")
+        if version and version != "0":
+            response.headers.setdefault("Cache-Control", "public, max-age=86400, immutable")
+        else:
+            response.headers.setdefault("Cache-Control", "public, max-age=3600")
         response.headers.setdefault("Vary", "Accept-Encoding")
     return response
 
@@ -115,6 +146,9 @@ async def request_metrics_middleware(request: Request, call_next):
                 status_code=status_code,
                 snapshot=snapshot,
             )
+
+
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 app.include_router(system_router)
 app.include_router(leaderboard_router)

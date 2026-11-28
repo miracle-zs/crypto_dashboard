@@ -1,4 +1,11 @@
 (function () {
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons({ attrs: { 'stroke-width': 1.6 } });
+    }
+    if (typeof window.initThemeToggle === 'function') {
+        window.initThemeToggle();
+    }
+
     const els = {
         asOf: document.getElementById('crash-risk-as-of'),
         source: document.getElementById('crash-risk-source'),
@@ -329,6 +336,9 @@
             renderSnapshotSummary(payload);
             renderSummary(payload);
             renderRows(payload);
+            if (typeof window.updateLastUpdated === 'function') {
+                window.updateLastUpdated();
+            }
             setRefreshState(payload.status === 'partial' ? '数据不足（未保存）' : 'Ready', payload.status === 'partial' ? 'warn' : 'watch');
             return payload;
         } catch (error) {

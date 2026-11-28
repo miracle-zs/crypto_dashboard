@@ -46,9 +46,16 @@
         const equityDailyTargetInput = document.getElementById('equity-daily-target');
         const watchSymbolInput = document.getElementById('watch-symbol-input');
         const watchAddBtn = document.getElementById('watch-add-btn');
+        const mainContentEl = document.getElementById('main-content');
         const monitorConfig = global.MONITOR_CONFIG || {};
-        const noonLossCheckTimeLabel = monitorConfig.noonLossCheckTimeLabel || '11:50';
-        const noonReviewTimeLabel = monitorConfig.noonReviewTimeLabel || '23:02';
+        const noonLossCheckTimeLabel =
+            mainContentEl?.dataset?.noonLossCheckTime ||
+            monitorConfig.noonLossCheckTimeLabel ||
+            '11:50';
+        const noonReviewTimeLabel =
+            mainContentEl?.dataset?.noonReviewTime ||
+            monitorConfig.noonReviewTimeLabel ||
+            '23:02';
 
         function getDailyTargetValue() {
             const value = Number(equityDailyTargetInput?.value);
@@ -1429,7 +1436,11 @@
             openPositionsMobileExpanded = !openPositionsMobileExpanded;
             renderOpenPositions(latestOpenPositionsData || { positions: [], summary: {} });
         }
-        global.toggleOpenPositionsMobile = toggleOpenPositionsMobile;
+
+        const openPositionsMobileToggleBtn = document.getElementById('open-positions-mobile-toggle');
+        if (openPositionsMobileToggleBtn) {
+            openPositionsMobileToggleBtn.addEventListener('click', toggleOpenPositionsMobile);
+        }
 
         async function toggleLongTerm(symbol, orderId, isLongTerm) {
             try {

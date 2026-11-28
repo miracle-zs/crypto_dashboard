@@ -2,7 +2,12 @@
 module.exports = {
     content: ["./templates/**/*.html", "./static/js/**/*.js"],
     theme: {
-        extend: {},
+        extend: {
+            fontFamily: {
+                sans: ["Barlow", "system-ui", "sans-serif"],
+                mono: ["Space Mono", "monospace"],
+            },
+        },
     },
     plugins: [],
 };

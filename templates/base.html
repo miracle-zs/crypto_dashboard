@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <title>{% block title %}ZS's CRYPTO SHORTING COCKPIT{% endblock %}</title>
+    <link rel="preload" href="/static/fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/static/fonts/barlow-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/static/fonts/space-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/static/fonts/space-mono-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <script src="{{ theme_init_js_url | default('/static/js/theme-init.js') }}"></script>
+    <link rel="stylesheet" href="{{ tailwind_css_url }}">
+    <link rel="stylesheet" href="{{ dark_css_url or leaderboard_css_url }}">
+    <script src="{{ lucide_js_url | default('/static/vendor/lucide.min.js') }}" defer></script>
+    {% if apexcharts_js_url %}
+    <script src="{{ apexcharts_js_url }}" defer></script>
+    {% endif %}
+</head>
+<body class="min-h-screen p-3 sm:p-4 md:p-8 relative theme-brutal {% block body_class %}{% endblock %}">
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[200] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-amber-400 focus:text-gray-900 focus:font-bold">Skip to main content</a>
+
+    <!-- Toast Notifications Container -->
+    <div id="toast-container" role="region" aria-label="Notifications" aria-live="polite"></div>
+
+    <header class="topbar flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 mb-6 sm:mb-8 relative z-50">
+        <div class="flex flex-col gap-3 text-center lg:text-left items-center lg:items-start">
+            <div class="status-pill">
+                <span class="status-dot"></span>
+                SYSTEM ONLINE
+            </div>
+            <div>
+                <h1 class="brand-title">{% block page_title %}慢就是快{% endblock %}</h1>
+                <div class="brand-sub">{% block page_subtitle %}CRYPTO SHORTING COCKPIT{% endblock %}</div>
+            </div>
+        </div>
+        <nav aria-label="Primary navigation" class="flex items-center flex-wrap gap-3 text-sm justify-center lg:justify-start w-full lg:w-auto">
+            <a href="/" class="nav-link {% if active_nav == 'trades' %}active{% endif %}" {% if active_nav == 'trades' %}aria-current="page"{% endif %}>TRADES</a>
+            <a href="/live-monitor" class="nav-link {% if active_nav == 'live-monitor' %}active{% endif %}" {% if active_nav == 'live-monitor' %}aria-current="page"{% endif %}>LIVE MONITOR</a>
+            <a href="/leaderboard" class="nav-link {% if active_nav == 'leaderboard' %}active{% endif %}" {% if active_nav == 'leaderboard' %}aria-current="page"{% endif %}>LEADERBOARD</a>
+            <a href="/crash-risk" class="nav-link {% if active_nav == 'crash-risk' %}active{% endif %}" {% if active_nav == 'crash-risk' %}aria-current="page"{% endif %}>CRASH RISK</a>
+            <a href="/metrics" class="nav-link {% if active_nav == 'metrics' %}active{% endif %}" {% if active_nav == 'metrics' %}aria-current="page"{% endif %}>METRICS</a>
+            <a href="/logs" class="nav-link {% if active_nav == 'logs' %}active{% endif %}" {% if active_nav == 'logs' %}aria-current="page"{% endif %}>LOGS</a>
+        </nav>
+        <div class="text-center lg:text-right space-y-2 flex flex-col items-center lg:items-end">
+            <button id="btn-theme-toggle" type="button" class="theme-toggle mb-2" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
+                <i data-lucide="moon" class="w-4 h-4"></i>
+            </button>
+            <div class="panel-meta">Trading Philosophy</div>
+            <div class="text-sm font-semibold text-teal-200 font-mono">轻仓分散做空 · 宽止损 · 固定止盈</div>
+            <div class="panel-meta">Last Update (UTC+8): <span id="last-updated" class="text-teal-200">--</span></div>
+        </div>
+    </header>
+
+    <main id="main-content" class="{% block main_class %}{% endblock %}" {% block main_attrs %}{% endblock %}>
+        {% block content %}{% endblock %}
+    </main>
+
+    {% block modals %}{% endblock %}
+
+    <script src="{{ common_js_url }}" defer></script>
+    {% block page_scripts %}
+    {% if page_js_url or leaderboard_js_url %}
+    <script src="{{ page_js_url or leaderboard_js_url }}" defer></script>
+    {% endif %}
+    {% endblock %}
+</body>
+</html>

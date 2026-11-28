@@ -128,7 +128,7 @@ body.dark-mode {
     .formula-box,
     .pattern-mini,
     .cheat-card,
-    .log-box
+    .log-panel
 ) {
     background: rgba(17, 17, 17, 0.9);
     border-color: #1e1e1e;
@@ -145,7 +145,7 @@ body.dark-mode {
     .formula-box,
     .pattern-mini,
     .cheat-card,
-    .log-box
+    .log-panel
 ) {
     background: rgba(17, 17, 17, 0.9);
     border-color: #1e1e1e;
@@ -164,7 +164,7 @@ body.dark-mode {
         opacity: 0.85;
     }
 
-    :root :is(.pulse-glow, .update-glow, [class*="breathe"]) {
+    :root :is(.pulse-text, .update-flash, [class*="breathe"]) {
         animation: none;
         transform: none;
     }
