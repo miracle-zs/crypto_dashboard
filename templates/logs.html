@@ -12,7 +12,7 @@
         <div class="log-panel rounded-xl p-4 mb-4 flex flex-wrap items-center justify-between gap-4 relative z-20 panel-reveal">
             <div class="flex items-center gap-4">
                 <div class="flex items-center gap-2">
-                    <i data-lucide="terminal" class="w-5 h-5 text-cyan-400"></i>
+                    <i data-lucide="terminal" class="w-5 h-5 text-cyan-400" aria-hidden="true"></i>
                     <span class="text-white font-bold">System Logs</span>
                 </div>
                 <div class="text-[11px] text-gray-500">
@@ -40,18 +40,19 @@
                     <input type="checkbox" id="autoRefresh" class="accent-cyan-500" checked>
                     <span class="hidden sm:inline">Auto Refresh</span>
                     <span class="sm:hidden">Auto</span>
-                    <span id="refreshIndicator" class="w-2 h-2 bg-green-500 rounded-full refresh-indicator"></span>
+                    <span id="refreshIndicator" class="w-2 h-2 bg-green-500 rounded-full" aria-hidden="true"></span>
                 </label>
 
                 <!-- 手动刷新 -->
                 <button id="btn-fetch-logs" type="button" aria-label="Fetch Logs" class="px-3 py-1 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded text-sm transition-colors">
-                    <i data-lucide="refresh-cw" class="w-4 h-4 inline"></i>
+                    <i data-lucide="refresh-cw" class="w-4 h-4 inline" aria-hidden="true"></i>
                 </button>
             </div>
         </div>
 
         <!-- 日志内容 -->
         <div class="log-panel rounded-xl overflow-hidden relative z-20 panel-reveal">
+            <div id="logErrorBanner" class="hidden px-4 py-2 bg-red-900/20 border-b border-red-500/30 text-red-400 text-xs flex items-center justify-between gap-3" role="alert"></div>
             <div id="logContainer" class="p-4 max-h-[70vh] overflow-y-auto" tabindex="0" role="region" aria-label="Log Stream Output">
                 <div class="animate-pulse space-y-2 opacity-50">
                     <div class="h-3 bg-gray-700/50 rounded w-3/4"></div>

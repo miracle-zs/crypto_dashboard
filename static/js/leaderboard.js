@@ -1,3 +1,16 @@
+(function (global) {
+    'use strict';
+
+    const {
+        escapeHtml: globalEscapeHtml,
+        fetchJson,
+        initThemeToggle,
+    } = global;
+
+    const escapeHtml = typeof globalEscapeHtml === 'function'
+        ? globalEscapeHtml
+        : (v) => String(v ?? '');
+
     const btnRefresh = document.getElementById('btn-refresh');
     const statusText = document.getElementById('status-text');
     const lastUpdated = document.getElementById('last-updated');
@@ -68,11 +81,53 @@
         m3: document.getElementById('metric-panel-m3'),
         history: document.getElementById('metric-panel-history'),
     };
+    const leaderboardRoot = document.querySelector('.leaderboard-main');
 
-    initThemeToggle();
+    if (typeof initThemeToggle === 'function') {
+        initThemeToggle();
+    }
+
+    if (global.lucide && typeof global.lucide.createIcons === 'function' && leaderboardRoot) {
+        global.lucide.createIcons({ nodes: [leaderboardRoot], attrs: { 'stroke-width': 1.6 } });
+    }
+
+    let cachedRows = null;
+    let cachedLosersRows = null;
+    let cachedMetric2 = undefined;
+    let cachedMetric3 = undefined;
+    let cachedMetricsHistory = undefined;
+    const cachedReboundRows = {};
+
+    function isDesktopViewport() {
+        return typeof global.matchMedia === 'function'
+            ? global.matchMedia('(min-width: 768px)').matches
+            : global.innerWidth >= 768;
+    }
+
+    async function requestJson(url) {
+        if (typeof fetchJson === 'function') {
+            return fetchJson(url);
+        }
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+    }
+
+    function renderEmptyMessage(tableTarget, cardTarget, colspan, message) {
+        const safeMessage = escapeHtml(message);
+        if (isDesktopViewport()) {
+            if (tableTarget) {
+                tableTarget.innerHTML = `<tr><td class="px-4 py-6 text-center text-slate-500" colspan="${colspan}">${safeMessage}</td></tr>`;
+            }
+        } else if (cardTarget) {
+            cardTarget.innerHTML = `<div class="text-center text-xs text-slate-500 py-4">${safeMessage}</div>`;
+        }
+    }
 
     function formatVolume(value) {
-        const num = Number(value) || 0;
+        if (value === null || value === undefined || value === '') return '--';
+        const num = Number(value);
+        if (!Number.isFinite(num)) return '--';
         if (num >= 1_000_000_000) return `${(num / 1_000_000_000).toFixed(2)}B`;
         if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
         if (num >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
@@ -80,31 +135,34 @@
     }
 
     function formatChange(value) {
-        const num = Number(value) || 0;
+        if (value === null || value === undefined || value === '') return '--';
+        const num = Number(value);
+        if (!Number.isFinite(num)) return '--';
         return `${num >= 0 ? '+' : ''}${num.toFixed(2)}%`;
     }
 
     function formatPrice(value) {
+        if (value === null || value === undefined || value === '') return '--';
         const num = Number(value);
         if (!Number.isFinite(num) || num <= 0) return '--';
-        if (num >= 1000) return num.toLocaleString(undefined, {maximumFractionDigits: 2});
+        if (num >= 1000) return num.toLocaleString(undefined, { maximumFractionDigits: 2 });
         if (num >= 1) return num.toFixed(4);
         return num.toFixed(6);
     }
 
     function formatPercent(value) {
+        if (value === null || value === undefined || value === '') return '--';
         const num = Number(value);
         if (!Number.isFinite(num)) return '--';
         return `${num.toFixed(2)}%`;
     }
 
     function formatChangeOrDash(value) {
-        const num = Number(value);
-        if (!Number.isFinite(num)) return '--';
-        return formatChange(num);
+        return formatChange(value);
     }
 
     function getDrawdownClass(value) {
+        if (value === null || value === undefined || value === '') return 'rank-flat';
         const num = Number(value);
         if (!Number.isFinite(num)) return 'rank-flat';
         if (num < 0) return 'rank-down';
@@ -116,13 +174,21 @@
         const showGainers = board !== 'losers';
         if (panelGainers) panelGainers.classList.toggle('mobile-board-hidden', !showGainers);
         if (panelLosers) panelLosers.classList.toggle('mobile-board-hidden', showGainers);
-        if (btnMobileGainers) btnMobileGainers.classList.toggle('active', showGainers);
-        if (btnMobileLosers) btnMobileLosers.classList.toggle('active', !showGainers);
+        if (btnMobileGainers) {
+            btnMobileGainers.classList.toggle('active', showGainers);
+            btnMobileGainers.setAttribute('aria-selected', String(showGainers));
+        }
+        if (btnMobileLosers) {
+            btnMobileLosers.classList.toggle('active', !showGainers);
+            btnMobileLosers.setAttribute('aria-selected', String(!showGainers));
+        }
     }
 
     function setMetricTab(tabKey) {
         metricTabButtons.forEach((btn) => {
-            btn.classList.toggle('active', btn.dataset.metricTab === tabKey);
+            const isActive = btn.dataset.metricTab === tabKey;
+            btn.classList.toggle('active', isActive);
+            btn.setAttribute('aria-selected', String(isActive));
         });
 
         Object.entries(metricTabPanels).forEach(([key, panel]) => {
@@ -155,6 +221,7 @@
             || !metric2ContinuationPool || !metric2Body || !metric2Cards
         ) return;
 
+        cachedMetric2 = metric;
         metric2Body.innerHTML = '';
         metric2Cards.innerHTML = '';
 
@@ -173,6 +240,7 @@
                 ? `基于 ${baseDate} 涨幅榜Top${sampleSize} · 当前快照缺少有效次日涨跌幅`
                 : '样本信息: 缺少前一日涨幅榜快照';
             metric2ContinuationPool.textContent = '延续上涨池: --';
+            renderEmptyMessage(metric2Body, metric2Cards, 5, '暂无次日跌破 -10% 统计数据');
             return;
         }
 
@@ -198,6 +266,14 @@
             ? `延续上涨池: ${stillUpCount} 个（仍在今日涨幅榜 ${stillInTopCount} 个） · ${continuationPreview.join(', ')}`
             : '延续上涨池: 0 个';
 
+        if (details.length === 0) {
+            renderEmptyMessage(metric2Body, metric2Cards, 5, '暂无明细数据');
+            return;
+        }
+
+        const desktop = isDesktopViewport();
+        const fragment = document.createDocumentFragment();
+
         details.forEach((item) => {
             const hitBadge = item.is_hit
                 ? '<span class="metric-hit-badge">YES</span>'
@@ -208,29 +284,37 @@
             const safePrevChange = formatChangeOrDash(item.prev_change_pct);
             const safeNextChange = formatChangeOrDash(item.next_change_pct);
 
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td class="px-4 py-3 font-mono">${safePrevRank}</td>
-                <td class="px-4 py-3 font-semibold">${safeSymbol}</td>
-                <td class="px-4 py-3 text-right font-mono">${safePrevChange}</td>
-                <td class="px-4 py-3 text-right font-mono ${nextChangeClass}">${safeNextChange}</td>
-                <td class="px-4 py-3">${hitBadge}</td>
-            `;
-            metric2Body.appendChild(tr);
-
-            const card = document.createElement('div');
-            card.className = 'mobile-row';
-            card.innerHTML = `
-                <div class="flex justify-between items-center mb-2">
-                    <span class="font-mono text-xs">昨排 #${safePrevRank}</span>
-                    ${hitBadge}
-                </div>
-                <div class="font-bold">${safeSymbol}</div>
-                <div class="mt-1 text-xs text-slate-500">昨日涨幅: ${safePrevChange}</div>
-                <div class="mt-1 text-xs ${nextChangeClass}">次日涨跌: ${safeNextChange}</div>
-            `;
-            metric2Cards.appendChild(card);
+            if (desktop) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="px-4 py-3 font-mono">${safePrevRank}</td>
+                    <td class="px-4 py-3 font-semibold">${safeSymbol}</td>
+                    <td class="px-4 py-3 text-right font-mono">${safePrevChange}</td>
+                    <td class="px-4 py-3 text-right font-mono ${nextChangeClass}">${safeNextChange}</td>
+                    <td class="px-4 py-3">${hitBadge}</td>
+                `;
+                fragment.appendChild(tr);
+            } else {
+                const card = document.createElement('div');
+                card.className = 'mobile-row';
+                card.innerHTML = `
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="font-mono text-xs">昨排 #${safePrevRank}</span>
+                        ${hitBadge}
+                    </div>
+                    <div class="font-bold">${safeSymbol}</div>
+                    <div class="mt-1 text-xs text-slate-500">昨日涨幅: ${safePrevChange}</div>
+                    <div class="mt-1 text-xs ${nextChangeClass}">次日涨跌: ${safeNextChange}</div>
+                `;
+                fragment.appendChild(card);
+            }
         });
+
+        if (desktop) {
+            metric2Body.appendChild(fragment);
+        } else {
+            metric2Cards.appendChild(fragment);
+        }
     }
 
     function renderMetric3(metric) {
@@ -242,6 +326,7 @@
             return;
         }
 
+        cachedMetric3 = metric;
         metric3Body.innerHTML = '';
         metric3Cards.innerHTML = '';
 
@@ -259,6 +344,7 @@
             metric3DistNeg.style.width = '0%';
             metric3DistMid.style.width = '0%';
             metric3DistPos.style.width = '0%';
+            renderEmptyMessage(metric3Body, metric3Cards, 5, '暂无 48H 涨跌统计数据');
             return;
         }
 
@@ -283,6 +369,11 @@
         metric3DistPos.style.width = `${posPct.toFixed(2)}%`;
         metric3DistLabel.textContent = `<-10% ${negCount} · -10~+10% ${midCount} · >+10% ${posCount}`;
 
+        if (details.length === 0) {
+            renderEmptyMessage(metric3Body, metric3Cards, 5, '暂无 48H 明细数据');
+            return;
+        }
+
         const sortedDetails = [...details].sort((a, b) => {
             const ar = Number(a?.change_pct ?? a?.return_pct);
             const br = Number(b?.change_pct ?? b?.return_pct);
@@ -291,6 +382,9 @@
             if (Number.isFinite(br)) return 1;
             return Number(a?.prev_rank || 9999) - Number(b?.prev_rank || 9999);
         });
+
+        const desktop = isDesktopViewport();
+        const fragment = document.createDocumentFragment();
 
         sortedDetails.forEach((item) => {
             const chgNum = Number(item.change_pct ?? item.return_pct);
@@ -303,44 +397,56 @@
             const safeCurrentPrice = formatPrice(item.current_price);
             const safeChange = formatChangeOrDash(item.change_pct ?? item.return_pct);
 
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td class="px-4 py-3 font-mono">${safePrevRank}</td>
-                <td class="px-4 py-3 font-semibold">${safeSymbol}</td>
-                <td class="px-4 py-3 text-right font-mono">${safeEntryPrice}</td>
-                <td class="px-4 py-3 text-right font-mono">${safeCurrentPrice}</td>
-                <td class="px-4 py-3 text-right font-mono ${retClass}">${safeChange}</td>
-            `;
-            metric3Body.appendChild(tr);
-
-            const card = document.createElement('div');
-            card.className = 'mobile-row';
-            card.innerHTML = `
-                <div class="flex justify-between items-center mb-2">
-                    <span class="font-mono text-xs">昨排 #${safePrevRank}</span>
-                    <span class="${retClass} font-bold">${safeChange}</span>
-                </div>
-                <div class="font-bold">${safeSymbol}</div>
-                <div class="mt-1 text-xs text-slate-500">进场价: ${safeEntryPrice}</div>
-                <div class="mt-1 text-xs text-slate-500">48h价: ${safeCurrentPrice}</div>
-                <div class="mt-1 text-xs ${retClass}">48h涨跌幅: ${safeChange}</div>
-            `;
-            metric3Cards.appendChild(card);
+            if (desktop) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="px-4 py-3 font-mono">${safePrevRank}</td>
+                    <td class="px-4 py-3 font-semibold">${safeSymbol}</td>
+                    <td class="px-4 py-3 text-right font-mono">${safeEntryPrice}</td>
+                    <td class="px-4 py-3 text-right font-mono">${safeCurrentPrice}</td>
+                    <td class="px-4 py-3 text-right font-mono ${retClass}">${safeChange}</td>
+                `;
+                fragment.appendChild(tr);
+            } else {
+                const card = document.createElement('div');
+                card.className = 'mobile-row';
+                card.innerHTML = `
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="font-mono text-xs">昨排 #${safePrevRank}</span>
+                        <span class="${retClass} font-bold">${safeChange}</span>
+                    </div>
+                    <div class="font-bold">${safeSymbol}</div>
+                    <div class="mt-1 text-xs text-slate-500">进场价: ${safeEntryPrice}</div>
+                    <div class="mt-1 text-xs text-slate-500">48h价: ${safeCurrentPrice}</div>
+                    <div class="mt-1 text-xs ${retClass}">48h涨跌幅: ${safeChange}</div>
+                `;
+                fragment.appendChild(card);
+            }
         });
+
+        if (desktop) {
+            metric3Body.appendChild(fragment);
+        } else {
+            metric3Cards.appendChild(fragment);
+        }
     }
 
     function renderMetricsHistory(rows) {
         if (!metricsHistoryBody || !metricsHistoryCards) return;
 
+        cachedMetricsHistory = Array.isArray(rows) ? rows : [];
         metricsHistoryBody.innerHTML = '';
         metricsHistoryCards.innerHTML = '';
 
-        if (!Array.isArray(rows) || rows.length === 0) {
-            metricsHistoryBody.innerHTML = '<tr><td class="px-4 py-3 text-slate-500" colspan="6">暂无数据</td></tr>';
+        if (cachedMetricsHistory.length === 0) {
+            renderEmptyMessage(metricsHistoryBody, metricsHistoryCards, 6, '暂无历史指标数据');
             return;
         }
 
-        rows.forEach((item) => {
+        const desktop = isDesktopViewport();
+        const fragment = document.createDocumentFragment();
+
+        cachedMetricsHistory.forEach((item) => {
             const safeSnapshotDate = escapeHtml(item.snapshot_date || '--');
             const m1 = formatPercent(item.m1_prob_pct);
             const m2 = formatPercent(item.m2_prob_pct);
@@ -348,38 +454,44 @@
             const m3Pos = formatPercent(item.m3_gt_pos10_pct);
             const evalCount = Number(item.m3_eval_count || 0);
 
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td class="px-4 py-3 font-mono">${safeSnapshotDate}</td>
-                <td class="px-4 py-3 text-right font-mono">${m1}</td>
-                <td class="px-4 py-3 text-right font-mono">${m2}</td>
-                <td class="px-4 py-3 text-right font-mono">${m3Neg}</td>
-                <td class="px-4 py-3 text-right font-mono">${m3Pos}</td>
-                <td class="px-4 py-3 text-right font-mono">${evalCount}</td>
-            `;
-            metricsHistoryBody.appendChild(tr);
-
-            const card = document.createElement('div');
-            card.className = 'mobile-row';
-            card.innerHTML = `
-                <div class="flex justify-between items-center mb-2">
-                    <span class="font-mono text-xs">${safeSnapshotDate}</span>
-                    <span class="text-xs text-slate-500">样本 ${evalCount}</span>
-                </div>
-                <div class="mt-1 text-xs text-slate-500">M1 进跌幅榜: ${m1}</div>
-                <div class="mt-1 text-xs text-slate-500">M2 次日&lt;-10%: ${m2}</div>
-                <div class="mt-1 text-xs text-slate-500">M3 &lt;-10%: ${m3Neg}</div>
-                <div class="mt-1 text-xs text-slate-500">M3 &gt;+10%: ${m3Pos}</div>
-            `;
-            metricsHistoryCards.appendChild(card);
+            if (desktop) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="px-4 py-3 font-mono">${safeSnapshotDate}</td>
+                    <td class="px-4 py-3 text-right font-mono">${m1}</td>
+                    <td class="px-4 py-3 text-right font-mono">${m2}</td>
+                    <td class="px-4 py-3 text-right font-mono">${m3Neg}</td>
+                    <td class="px-4 py-3 text-right font-mono">${m3Pos}</td>
+                    <td class="px-4 py-3 text-right font-mono">${evalCount}</td>
+                `;
+                fragment.appendChild(tr);
+            } else {
+                const card = document.createElement('div');
+                card.className = 'mobile-row';
+                card.innerHTML = `
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="font-mono text-xs">${safeSnapshotDate}</span>
+                        <span class="text-xs text-slate-500">样本 ${evalCount}</span>
+                    </div>
+                    <div class="mt-1 text-xs text-slate-500">M1 进跌幅榜: ${m1}</div>
+                    <div class="mt-1 text-xs text-slate-500">M2 次日&lt;-10%: ${m2}</div>
+                    <div class="mt-1 text-xs text-slate-500">M3 &lt;-10%: ${m3Neg}</div>
+                    <div class="mt-1 text-xs text-slate-500">M3 &gt;+10%: ${m3Pos}</div>
+                `;
+                fragment.appendChild(card);
+            }
         });
+
+        if (desktop) {
+            metricsHistoryBody.appendChild(fragment);
+        } else {
+            metricsHistoryCards.appendChild(fragment);
+        }
     }
 
     async function loadMetricsHistory() {
         try {
-            const response = await fetch('/api/leaderboard/metrics-history?limit=30');
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            const data = await response.json();
+            const data = await requestJson('/api/leaderboard/metrics-history?limit=30');
             renderMetricsHistory(Array.isArray(data.rows) ? data.rows : []);
         } catch (err) {
             renderMetricsHistory([]);
@@ -387,64 +499,96 @@
     }
 
     function renderRows(rows) {
+        if (!tableBody || !cards) return;
+        cachedRows = Array.isArray(rows) ? rows : [];
         tableBody.innerHTML = '';
         cards.innerHTML = '';
 
-        rows.forEach((row, idx) => {
+        if (cachedRows.length === 0) {
+            renderEmptyMessage(tableBody, cards, 7, '暂无涨幅榜数据');
+            return;
+        }
+
+        const desktop = isDesktopViewport();
+        const fragment = document.createDocumentFragment();
+
+        cachedRows.forEach((row, idx) => {
             const held = row.is_held ? '<span class="held-badge">已持仓</span>' : '';
             const dd7Class = getDrawdownClass(row.drawdown_from_7d_high_pct);
             const ddWindowClass = getDrawdownClass(row.drawdown_from_window_high_pct);
             const safeSymbol = escapeHtml(row.symbol || '--');
+            const safeChange = formatChange(row.change);
+            const changeClass = Number.isFinite(Number(row.change))
+                ? (Number(row.change) < 0 ? 'rank-down' : 'rank-up')
+                : 'rank-flat';
 
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td class="px-4 py-3 font-mono">${idx + 1}</td>
-                <td class="px-4 py-3 font-semibold">${safeSymbol} ${held}</td>
-                <td class="px-4 py-3 text-right font-mono">${formatPrice(row.last_price ?? row.price)}</td>
-                <td class="px-4 py-3 text-right rank-up font-bold">${formatChange(row.change)}</td>
-                <td class="px-4 py-3 text-right font-mono ${dd7Class}">${formatPercent(row.drawdown_from_7d_high_pct)}</td>
-                <td class="px-4 py-3 text-right font-mono ${ddWindowClass}">${formatPercent(row.drawdown_from_window_high_pct)}</td>
-                <td class="px-4 py-3 text-right font-mono">${formatVolume(row.volume)}</td>
-            `;
-            tableBody.appendChild(tr);
-
-            const card = document.createElement('div');
-            card.className = 'mobile-row';
-            card.innerHTML = `
-                <div class="flex justify-between items-center mb-2">
-                    <span class="font-mono text-xs">#${idx + 1}</span>
-                    <span class="rank-up font-bold">${formatChange(row.change)}</span>
-                </div>
-                <div class="font-bold">${safeSymbol} ${held}</div>
-                <div class="mobile-core">
-                    <div>
-                        <div class="k">Price</div>
-                        <div class="v">${formatPrice(row.last_price ?? row.price)}</div>
+            if (desktop) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="px-4 py-3 font-mono">${idx + 1}</td>
+                    <td class="px-4 py-3 font-semibold">${safeSymbol} ${held}</td>
+                    <td class="px-4 py-3 text-right font-mono">${formatPrice(row.last_price ?? row.price)}</td>
+                    <td class="px-4 py-3 text-right ${changeClass} font-bold">${safeChange}</td>
+                    <td class="px-4 py-3 text-right font-mono ${dd7Class}">${formatPercent(row.drawdown_from_7d_high_pct)}</td>
+                    <td class="px-4 py-3 text-right font-mono ${ddWindowClass}">${formatPercent(row.drawdown_from_window_high_pct)}</td>
+                    <td class="px-4 py-3 text-right font-mono">${formatVolume(row.volume)}</td>
+                `;
+                fragment.appendChild(tr);
+            } else {
+                const card = document.createElement('div');
+                card.className = 'mobile-row';
+                card.innerHTML = `
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="font-mono text-xs">#${idx + 1}</span>
+                        <span class="${changeClass} font-bold">${safeChange}</span>
                     </div>
-                    <div>
-                        <div class="k">Change</div>
-                        <div class="v rank-up">${formatChange(row.change)}</div>
+                    <div class="font-bold">${safeSymbol} ${held}</div>
+                    <div class="mobile-core">
+                        <div>
+                            <div class="k">Price</div>
+                            <div class="v">${formatPrice(row.last_price ?? row.price)}</div>
+                        </div>
+                        <div>
+                            <div class="k">Change</div>
+                            <div class="v ${changeClass}">${safeChange}</div>
+                        </div>
+                        <div>
+                            <div class="k">24h Vol</div>
+                            <div class="v">${formatVolume(row.volume)}</div>
+                        </div>
                     </div>
-                    <div>
-                        <div class="k">24h Vol</div>
-                        <div class="v">${formatVolume(row.volume)}</div>
-                    </div>
-                </div>
-                <details class="mobile-more">
-                    <summary>展开详情</summary>
-                    <div class="mt-1 text-xs ${dd7Class}">距7日高点: ${formatPercent(row.drawdown_from_7d_high_pct)}</div>
-                    <div class="mt-1 text-xs ${ddWindowClass}">距统计窗口高点: ${formatPercent(row.drawdown_from_window_high_pct)}</div>
-                </details>
-            `;
-            cards.appendChild(card);
+                    <details class="mobile-more">
+                        <summary>展开详情</summary>
+                        <div class="mt-1 text-xs ${dd7Class}">距7日高点: ${formatPercent(row.drawdown_from_7d_high_pct)}</div>
+                        <div class="mt-1 text-xs ${ddWindowClass}">距统计窗口高点: ${formatPercent(row.drawdown_from_window_high_pct)}</div>
+                    </details>
+                `;
+                fragment.appendChild(card);
+            }
         });
+
+        if (desktop) {
+            tableBody.appendChild(fragment);
+        } else {
+            cards.appendChild(fragment);
+        }
     }
 
     function renderLosersRows(rows) {
+        if (!losersTableBody || !losersCards) return;
+        cachedLosersRows = Array.isArray(rows) ? rows : [];
         losersTableBody.innerHTML = '';
         losersCards.innerHTML = '';
 
-        rows.forEach((row, idx) => {
+        if (cachedLosersRows.length === 0) {
+            renderEmptyMessage(losersTableBody, losersCards, 6, '暂无跌幅榜数据');
+            return;
+        }
+
+        const desktop = isDesktopViewport();
+        const fragment = document.createDocumentFragment();
+
+        cachedLosersRows.forEach((row, idx) => {
             const held = row.is_held ? '<span class="held-badge">已持仓</span>' : '';
             const safeSymbol = escapeHtml(row.symbol || '--');
             const safePrevRank = escapeHtml(row.prev_gainer_rank || '--');
@@ -454,52 +598,67 @@
             const reversalText = row.was_prev_gainer_top
                 ? `是 (昨涨#${safePrevRank})`
                 : '否';
+            const safeChange = formatChange(row.change);
+            const changeClass = Number.isFinite(Number(row.change))
+                ? (Number(row.change) > 0 ? 'rank-up' : 'rank-down')
+                : 'rank-flat';
 
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td class="px-4 py-3 font-mono">${idx + 1}</td>
-                <td class="px-4 py-3 font-semibold">${safeSymbol} ${held}</td>
-                <td class="px-4 py-3 text-right font-mono">${formatPrice(row.last_price ?? row.price)}</td>
-                <td class="px-4 py-3 text-right rank-down font-bold">${formatChange(row.change)}</td>
-                <td class="px-4 py-3 text-right font-mono">${formatVolume(row.volume)}</td>
-                <td class="px-4 py-3">${reversal}</td>
-            `;
-            losersTableBody.appendChild(tr);
-
-            const card = document.createElement('div');
-            card.className = 'mobile-row';
-            card.innerHTML = `
-                <div class="flex justify-between items-center mb-2">
-                    <span class="font-mono text-xs">#${idx + 1}</span>
-                    <span class="rank-down font-bold">${formatChange(row.change)}</span>
-                </div>
-                <div class="font-bold">${safeSymbol} ${held}</div>
-                <div class="mobile-core">
-                    <div>
-                        <div class="k">Price</div>
-                        <div class="v">${formatPrice(row.last_price ?? row.price)}</div>
+            if (desktop) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="px-4 py-3 font-mono">${idx + 1}</td>
+                    <td class="px-4 py-3 font-semibold">${safeSymbol} ${held}</td>
+                    <td class="px-4 py-3 text-right font-mono">${formatPrice(row.last_price ?? row.price)}</td>
+                    <td class="px-4 py-3 text-right ${changeClass} font-bold">${safeChange}</td>
+                    <td class="px-4 py-3 text-right font-mono">${formatVolume(row.volume)}</td>
+                    <td class="px-4 py-3">${reversal}</td>
+                `;
+                fragment.appendChild(tr);
+            } else {
+                const card = document.createElement('div');
+                card.className = 'mobile-row';
+                card.innerHTML = `
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="font-mono text-xs">#${idx + 1}</span>
+                        <span class="${changeClass} font-bold">${safeChange}</span>
                     </div>
-                    <div>
-                        <div class="k">Change</div>
-                        <div class="v rank-down">${formatChange(row.change)}</div>
+                    <div class="font-bold">${safeSymbol} ${held}</div>
+                    <div class="mobile-core">
+                        <div>
+                            <div class="k">Price</div>
+                            <div class="v">${formatPrice(row.last_price ?? row.price)}</div>
+                        </div>
+                        <div>
+                            <div class="k">Change</div>
+                            <div class="v ${changeClass}">${safeChange}</div>
+                        </div>
+                        <div>
+                            <div class="k">24h Vol</div>
+                            <div class="v">${formatVolume(row.volume)}</div>
+                        </div>
                     </div>
-                    <div>
-                        <div class="k">24h Vol</div>
-                        <div class="v">${formatVolume(row.volume)}</div>
-                    </div>
-                </div>
-                <details class="mobile-more">
-                    <summary>展开详情</summary>
-                    <div class="mt-1 text-xs text-slate-500">昨涨幅榜Top10: ${reversalText}</div>
-                </details>
-            `;
-            losersCards.appendChild(card);
+                    <details class="mobile-more">
+                        <summary>展开详情</summary>
+                        <div class="mt-1 text-xs text-slate-500">昨涨幅榜Top10: ${reversalText}</div>
+                    </details>
+                `;
+                fragment.appendChild(card);
+            }
         });
+
+        if (desktop) {
+            losersTableBody.appendChild(fragment);
+        } else {
+            losersCards.appendChild(fragment);
+        }
     }
 
     function renderReboundRows(windowDays, rows) {
         const panel = reboundPanels[windowDays];
         if (!panel?.body || !panel?.cards) return;
+
+        const reboundRows = Array.isArray(rows) ? rows : [];
+        cachedReboundRows[windowDays] = reboundRows;
 
         const reboundBody = panel.body;
         const reboundCards = panel.cards;
@@ -510,7 +669,15 @@
         reboundBody.innerHTML = '';
         reboundCards.innerHTML = '';
 
-        rows.forEach((row, idx) => {
+        if (reboundRows.length === 0) {
+            renderEmptyMessage(reboundBody, reboundCards, 8, `暂无 ${windowDays}D 反弹榜数据`);
+            return;
+        }
+
+        const desktop = isDesktopViewport();
+        const fragment = document.createDocumentFragment();
+
+        reboundRows.forEach((row, idx) => {
             const isSevenDay = Number(windowDays) === 7;
             const lowValue = row[lowField] ?? (isSevenDay ? row.low_14d : undefined);
             const lowAtValue = row[lowAtField] ?? (isSevenDay ? row.low_14d_at_utc : undefined);
@@ -526,50 +693,68 @@
             const safeSymbol = escapeHtml(row.symbol || '--');
             const safeLowAt = escapeHtml(lowAtValue || '--');
 
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td class="px-4 py-3 font-mono">${safeRank}</td>
-                <td class="px-4 py-3 font-semibold">${safeSymbol} ${held}</td>
-                <td class="px-4 py-3 text-right font-mono">${formatPrice(lowValue)}</td>
-                <td class="px-4 py-3 text-right font-mono">${formatPrice(row.current_price)}</td>
-                <td class="px-4 py-3 text-right ${reboundClass} font-bold">${formatChangeOrDash(reboundRaw)}</td>
-                <td class="px-4 py-3 text-right font-mono ${dd7Class}">${formatPercent(row.drawdown_from_7d_high_pct)}</td>
-                <td class="px-4 py-3 text-right font-mono ${ddWindowClass}">${formatPercent(row.drawdown_from_window_high_pct)}</td>
-                <td class="px-4 py-3 text-right font-mono">${safeLowAt}</td>
-            `;
-            reboundBody.appendChild(tr);
-
-            const card = document.createElement('div');
-            card.className = 'mobile-row';
-            card.innerHTML = `
-                <div class="flex justify-between items-center mb-2">
-                    <span class="font-mono text-xs">#${safeRank}</span>
-                    <span class="${reboundClass} font-bold">${formatChangeOrDash(reboundRaw)}</span>
-                </div>
-                <div class="font-bold">${safeSymbol} ${held}</div>
-                <div class="mobile-core">
-                    <div>
-                        <div class="k">${windowDays}D Low</div>
-                        <div class="v">${formatPrice(lowValue)}</div>
+            if (desktop) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="px-4 py-3 font-mono">${safeRank}</td>
+                    <td class="px-4 py-3 font-semibold">${safeSymbol} ${held}</td>
+                    <td class="px-4 py-3 text-right font-mono">${formatPrice(lowValue)}</td>
+                    <td class="px-4 py-3 text-right font-mono">${formatPrice(row.current_price)}</td>
+                    <td class="px-4 py-3 text-right ${reboundClass} font-bold">${formatChangeOrDash(reboundRaw)}</td>
+                    <td class="px-4 py-3 text-right font-mono ${dd7Class}">${formatPercent(row.drawdown_from_7d_high_pct)}</td>
+                    <td class="px-4 py-3 text-right font-mono ${ddWindowClass}">${formatPercent(row.drawdown_from_window_high_pct)}</td>
+                    <td class="px-4 py-3 text-right font-mono">${safeLowAt}</td>
+                `;
+                fragment.appendChild(tr);
+            } else {
+                const card = document.createElement('div');
+                card.className = 'mobile-row';
+                card.innerHTML = `
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="font-mono text-xs">#${safeRank}</span>
+                        <span class="${reboundClass} font-bold">${formatChangeOrDash(reboundRaw)}</span>
                     </div>
-                    <div>
-                        <div class="k">Current</div>
-                        <div class="v">${formatPrice(row.current_price)}</div>
+                    <div class="font-bold">${safeSymbol} ${held}</div>
+                    <div class="mobile-core">
+                        <div>
+                            <div class="k">${windowDays}D Low</div>
+                            <div class="v">${formatPrice(lowValue)}</div>
+                        </div>
+                        <div>
+                            <div class="k">Current</div>
+                            <div class="v">${formatPrice(row.current_price)}</div>
+                        </div>
+                        <div>
+                            <div class="k">Rebound</div>
+                            <div class="v ${reboundClass}">${formatChangeOrDash(reboundRaw)}</div>
+                        </div>
                     </div>
-                    <div>
-                        <div class="k">Rebound</div>
-                        <div class="v ${reboundClass}">${formatChangeOrDash(reboundRaw)}</div>
-                    </div>
-                </div>
-                <details class="mobile-more">
-                    <summary>展开详情</summary>
-                    <div class="mt-2 text-xs text-slate-500">低点日期(UTC): ${safeLowAt}</div>
-                    <div class="mt-1 text-xs ${dd7Class}">距7日高点: ${formatPercent(row.drawdown_from_7d_high_pct)}</div>
-                    <div class="mt-1 text-xs ${ddWindowClass}">距统计窗口高点: ${formatPercent(row.drawdown_from_window_high_pct)}</div>
-                </details>
-            `;
-            reboundCards.appendChild(card);
+                    <details class="mobile-more">
+                        <summary>展开详情</summary>
+                        <div class="mt-2 text-xs text-slate-500">低点日期(UTC): ${safeLowAt}</div>
+                        <div class="mt-1 text-xs ${dd7Class}">距7日高点: ${formatPercent(row.drawdown_from_7d_high_pct)}</div>
+                        <div class="mt-1 text-xs ${ddWindowClass}">距统计窗口高点: ${formatPercent(row.drawdown_from_window_high_pct)}</div>
+                    </details>
+                `;
+                fragment.appendChild(card);
+            }
         });
+
+        if (desktop) {
+            reboundBody.appendChild(fragment);
+        } else {
+            reboundCards.appendChild(fragment);
+        }
+    }
+
+    function setReboundLoading(windowDays) {
+        const panel = reboundPanels[windowDays];
+        if (!panel?.summary || !panel?.window || !panel?.body || !panel?.cards) return;
+        panel.summary.textContent = 'Loading...';
+        panel.window.textContent = '正在加载反弹快照...';
+        panel.body.innerHTML = '';
+        panel.cards.innerHTML = '';
+        renderEmptyMessage(panel.body, panel.cards, 8, `正在加载 ${windowDays}D 反弹快照...`);
     }
 
     let leaderboardRequestSeq = 0;
@@ -586,21 +771,24 @@
         const reboundBody = panel.body;
         const reboundCards = panel.cards;
 
+        setReboundLoading(windowDays);
+
         const windowEndpoint = `${windowDays}d`;
         const endpoint = selectedDate
             ? `/api/rebound-${windowEndpoint}?date=${encodeURIComponent(selectedDate)}`
             : `/api/rebound-${windowEndpoint}`;
 
         try {
-            const response = await fetch(endpoint);
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            const data = await response.json();
+            const data = await requestJson(endpoint);
             if (requestSeq !== reboundRequestSeq[windowDays]) return;
             if (!data.ok) {
+                delete cachedReboundRows[windowDays];
+                const emptyMsg = data.message || `暂无${windowDays}D反弹快照`;
                 reboundSummary.textContent = 'Top -- · --';
-                reboundWindow.textContent = data.message || `暂无${windowDays}D反弹快照`;
+                reboundWindow.textContent = emptyMsg;
                 reboundBody.innerHTML = '';
                 reboundCards.innerHTML = '';
+                renderEmptyMessage(reboundBody, reboundCards, 8, emptyMsg);
                 return;
             }
 
@@ -611,26 +799,29 @@
             renderReboundRows(windowDays, Array.isArray(data.rows) ? data.rows : []);
         } catch (err) {
             if (requestSeq !== reboundRequestSeq[windowDays]) return;
+            delete cachedReboundRows[windowDays];
+            const errMsg = `加载失败: ${err.message || err}`;
             reboundSummary.textContent = 'Top -- · --';
-            reboundWindow.textContent = `加载失败: ${err.message || err}`;
+            reboundWindow.textContent = errMsg;
             reboundBody.innerHTML = '';
             reboundCards.innerHTML = '';
+            renderEmptyMessage(reboundBody, reboundCards, 8, errMsg);
         }
     }
 
     async function loadSnapshotDates() {
         try {
-            const response = await fetch('/api/leaderboard/dates?limit=120');
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            const payload = await response.json();
+            const payload = await requestJson('/api/leaderboard/dates?limit=120');
             const dates = Array.isArray(payload.dates) ? payload.dates : [];
             snapshotDateSelect.innerHTML = '<option value="">LATEST</option>';
+            const fragment = document.createDocumentFragment();
             dates.forEach((d) => {
                 const opt = document.createElement('option');
                 opt.value = d;
                 opt.textContent = d;
-                snapshotDateSelect.appendChild(opt);
+                fragment.appendChild(opt);
             });
+            snapshotDateSelect.appendChild(fragment);
         } catch (err) {
             statusText.textContent = `加载日期列表失败: ${err.message || err}`;
         }
@@ -644,28 +835,24 @@
         if (snapshotContextSub) snapshotContextSub.textContent = 'Top -- · Window --';
         if (gainersTitle) gainersTitle.textContent = 'GAINERS TOP N';
         if (losersTitle) losersTitle.textContent = 'LOSERS TOP N';
-        tableBody.innerHTML = '';
-        cards.innerHTML = '';
-        losersTableBody.innerHTML = '';
-        losersCards.innerHTML = '';
+        renderRows([]);
+        renderLosersRows([]);
         renderLosersReversal(null);
         renderMetric2(null);
         renderMetric3(null);
-        renderMetricsHistory([]);
     }
 
     async function loadLeaderboard() {
         const requestSeq = ++leaderboardRequestSeq;
         btnRefresh.disabled = true;
         statusText.textContent = '正在读取快照...';
+        reboundWindows.forEach(setReboundLoading);
         const selectedDate = snapshotDateSelect.value;
         try {
             const endpoint = selectedDate
                 ? `/api/leaderboard?date=${encodeURIComponent(selectedDate)}`
                 : '/api/leaderboard';
-            const response = await fetch(endpoint);
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
-            const data = await response.json();
+            const data = await requestJson(endpoint);
             if (requestSeq !== leaderboardRequestSeq) return;
 
             if (!data.ok) {
@@ -702,7 +889,6 @@
             }
             renderMetric2(metric2Data);
             renderMetric3(data.change_48h_metric || data.short_48h_metric || data.hold_48h_metric || null);
-            await loadMetricsHistory();
             // 反弹榜为次要区块：主表渲染完成后再懒加载，加快首屏。
             const scheduleRebound = () => Promise.allSettled(
                 reboundWindows.map((d) => loadReboundSnapshot(d, selectedDate))
@@ -722,12 +908,14 @@
         } finally {
             if (requestSeq === leaderboardRequestSeq) {
                 btnRefresh.disabled = false;
-                lucide.createIcons();
             }
         }
     }
 
-    btnRefresh?.addEventListener('click', loadLeaderboard);
+    btnRefresh?.addEventListener('click', () => {
+        loadLeaderboard();
+        loadMetricsHistory();
+    });
     snapshotDateSelect?.addEventListener('change', loadLeaderboard);
     btnMobileGainers?.addEventListener('click', () => setMobileBoard('gainers'));
     btnMobileLosers?.addEventListener('click', () => setMobileBoard('losers'));
@@ -735,10 +923,30 @@
         btn.addEventListener('click', () => setMetricTab(btn.dataset.metricTab || 'm2'));
     });
 
+    if (typeof global.matchMedia === 'function') {
+        const desktopMq = global.matchMedia('(min-width: 768px)');
+        const onViewportChange = () => {
+            if (cachedRows !== null) renderRows(cachedRows);
+            if (cachedLosersRows !== null) renderLosersRows(cachedLosersRows);
+            if (cachedMetric2 !== undefined) renderMetric2(cachedMetric2);
+            if (cachedMetric3 !== undefined) renderMetric3(cachedMetric3);
+            if (cachedMetricsHistory !== undefined) renderMetricsHistory(cachedMetricsHistory);
+            Object.entries(cachedReboundRows).forEach(([win, rows]) => {
+                renderReboundRows(Number(win), rows);
+            });
+        };
+        if (typeof desktopMq.addEventListener === 'function') {
+            desktopMq.addEventListener('change', onViewportChange);
+        } else if (typeof desktopMq.addListener === 'function') {
+            desktopMq.addListener(onViewportChange);
+        }
+    }
+
     setMobileBoard('gainers');
     setMetricTab('m2');
 
     (async () => {
         await loadSnapshotDates();
-        await loadLeaderboard();
+        await Promise.all([loadLeaderboard(), loadMetricsHistory()]);
     })();
+})(window);

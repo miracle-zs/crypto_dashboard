@@ -6,6 +6,10 @@
             adminFetch,
             updateLastUpdated,
             initThemeToggle,
+            formatUsd,
+            formatPct: sharedFormatPct,
+            debounce,
+            createIconsIn,
         } = global;
 
         if (global.lucide && typeof global.lucide.createIcons === 'function') {
@@ -17,8 +21,49 @@
         // -------------------------------------
         const UPDATE_INTERVAL = 30000; // 30 seconds
         const OPEN_POSITIONS_MOBILE_COLLAPSE_LIMIT = 6;
+        const MAX_SYSTEM_LOG_NODES = 200;
         const DD_LIMIT_PCT = 10;
+        const mobileMediaQuery = window.matchMedia('(max-width: 767px)');
+
+        const hourlyBucketFormatter = new Intl.DateTimeFormat('zh-CN', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            hour12: false,
+            timeZone: 'Asia/Shanghai'
+        });
+        const chartDateTimeFormatter = new Intl.DateTimeFormat('zh-CN', {
+            month: 'numeric',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+            timeZone: 'Asia/Shanghai'
+        });
+        const chartDateFormatter = new Intl.DateTimeFormat('zh-CN', {
+            month: 'numeric',
+            day: 'numeric',
+            timeZone: 'Asia/Shanghai'
+        });
+        const chartTimeFormatter = new Intl.DateTimeFormat('en-GB', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+            timeZone: 'Asia/Shanghai'
+        });
+        const chartTooltipFormatter = new Intl.DateTimeFormat('en-GB', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+            timeZone: 'Asia/Shanghai'
+        });
+
         let balanceData = []; // Array of {time, value, cumulative_equity}
+        let latestCurrentBalance = null;
         let chart;
         let volSparkChart;
         let lastFetchTime = 0;
@@ -37,6 +82,14 @@
         let expandedNoonReviewDate = null;
         let openPositionsMobileExpanded = false;
         const EQUITY_DAILY_TARGET_KEY = 'monitorEquityDailyTarget';
+
+        function htmlToFragment(html) {
+            const tpl = document.createElement('template');
+            tpl.innerHTML = html;
+            const frag = document.createDocumentFragment();
+            frag.appendChild(tpl.content);
+            return frag;
+        }
 
         const timeRangeButtons = document.querySelectorAll('.time-range-btn');
         const btnViewEquity = document.getElementById('btn-view-equity');
@@ -109,9 +162,15 @@
         timeRangeButtons.forEach(button => {
             button.addEventListener('click', () => {
                 currentTimeRange = button.dataset.range;
-                timeRangeButtons.forEach(btn => btn.classList.remove('bg-cyan-700', 'text-white'));
-                button.classList.add('bg-cyan-700', 'text-white');
-                fetchData();
+                timeRangeButtons.forEach(btn => {
+                    const isActive = btn === button;
+                    btn.classList.toggle('bg-cyan-700', isActive);
+                    btn.classList.toggle('text-white', isActive);
+                    btn.setAttribute('aria-pressed', String(isActive));
+                });
+                fetchBalance().then((ok) => {
+                    if (ok) updateLastUpdated();
+                });
             });
         });
 
@@ -135,6 +194,7 @@
             const inactiveClass = 'px-2 py-1 text-[11px] rounded bg-slate-800 text-gray-400 hover:text-white transition-all';
             btnToggleMarkers.className = showMarkers ? activeClass : inactiveClass;
             btnToggleMarkers.textContent = showMarkers ? '标记:开' : '标记:关';
+            btnToggleMarkers.setAttribute('aria-pressed', String(showMarkers));
         }
 
         if (btnToggleMarkers) {
@@ -157,6 +217,9 @@
             btnViewEquity.className = view === 'equity' ? activeClass : inactiveClass;
             btnViewPercent.className = view === 'percent' ? activeClass : inactiveClass;
             btnViewBalance.className = view === 'balance' ? activeClass : inactiveClass;
+            btnViewEquity.setAttribute('aria-pressed', String(view === 'equity'));
+            btnViewPercent.setAttribute('aria-pressed', String(view === 'percent'));
+            btnViewBalance.setAttribute('aria-pressed', String(view === 'balance'));
 
             // Re-render chart with new view mode
             fadeChart();
@@ -164,7 +227,12 @@
         }
 
         // Initialize active button style for time range
-        document.querySelector(`.time-range-btn[data-range="${currentTimeRange}"]`).classList.add('bg-cyan-700', 'text-white');
+        timeRangeButtons.forEach((btn) => {
+            const isActive = btn.dataset.range === currentTimeRange;
+            btn.classList.toggle('bg-cyan-700', isActive);
+            btn.classList.toggle('text-white', isActive);
+            btn.setAttribute('aria-pressed', String(isActive));
+        });
 
         // -------------------------------------
         // 2. API Data Fetching (lazy secondary panels)
@@ -180,14 +248,21 @@
 
         async function fetchData() {
             // 首屏关键路径：余额 + 持仓
-            await Promise.all([fetchBalance(), fetchOpenPositions()]);
+            const [balanceOk, positionsOk] = await Promise.all([
+                fetchBalance(),
+                fetchOpenPositions(),
+            ]);
+            const coreOk = Boolean(balanceOk && positionsOk);
             // 次要面板空闲时再拉
             if (typeof requestIdleCallback === 'function') {
                 requestIdleCallback(() => ensureSecondaryPanels(), { timeout: 2000 });
             } else {
                 setTimeout(ensureSecondaryPanels, 0);
             }
-            updateLastUpdated();
+            if (coreOk) {
+                updateLastUpdated();
+            }
+            return coreOk;
         }
 
         async function fetchBalance() {
@@ -203,7 +278,7 @@
                 if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
 
                 const data = await response.json();
-                if (requestSeq !== balanceRequestSeq) return;
+                if (requestSeq !== balanceRequestSeq) return false;
                 if (data && data.length > 0) {
                     const latestTime = data[data.length - 1].time;
                     if (lastRequestedTimeRange !== requestedRange || latestTime > lastFetchTime) {
@@ -218,14 +293,16 @@
                         lastRequestedTimeRange = requestedRange;
                         lastFetchTime = 0;
                         balanceData = [];
-                        updateChart();
+                        resetBalanceDisplay();
                     }
                     logToTerminal("未获取到余额数据", "warn");
                 }
+                return true;
             } catch (error) {
-                if (error && error.name === 'AbortError') return;
+                if (error && error.name === 'AbortError') return false;
                 console.error("Fetch balance error:", error);
                 logToTerminal(`余额获取失败: ${error.message}`, "error");
+                return false;
             }
         }
 
@@ -385,6 +462,81 @@
         // -------------------------------------
         // 4. UI Update
         // -------------------------------------
+        function resetBalanceDisplay() {
+            maxDDWindow = null;
+            latestCurrentBalance = null;
+            document.body.classList.remove('mood-down');
+
+            const balanceEl = document.getElementById('disp-balance');
+            if (balanceEl) balanceEl.textContent = '--';
+
+            const changeEl = document.getElementById('disp-change');
+            if (changeEl) {
+                changeEl.textContent = '--';
+                changeEl.className = 'text-l3 font-bold text-gray-400';
+            }
+
+            const rangeLabelMap = {'1h': '1H', '1d': '1D', '1w': '1W', '1m': '1M', '1y': '1Y'};
+            const changeLabelEl = document.getElementById('disp-change-label');
+            if (changeLabelEl) changeLabelEl.textContent = `${rangeLabelMap[currentTimeRange] || '1D'} Change`;
+
+            updateLeverage(latestOpenPositionsData);
+
+            const ddLimitEl = document.getElementById('disp-dd-limit');
+            if (ddLimitEl) ddLimitEl.textContent = sharedFormatPct(DD_LIMIT_PCT, 1);
+
+            const ddEl = document.getElementById('disp-dd');
+            if (ddEl) {
+                ddEl.textContent = '--';
+                ddEl.className = 'text-l1 font-bold tracking-tighter text-gray-400';
+            }
+
+            const statusEl = document.getElementById('disp-dd-status');
+            if (statusEl) {
+                statusEl.textContent = '--';
+                statusEl.className = 'risk-pill risk-safe self-center';
+            }
+
+            const bar = document.getElementById('bar-dd');
+            if (bar) {
+                bar.style.width = '0%';
+                bar.style.background = '';
+                bar.style.boxShadow = '';
+            }
+
+            const ddAmountEl = document.getElementById('disp-dd-amount');
+            if (ddAmountEl) ddAmountEl.textContent = '--';
+            const ddDurationEl = document.getElementById('disp-dd-duration');
+            if (ddDurationEl) ddDurationEl.textContent = '--';
+            const ddRecoveryEl = document.getElementById('disp-dd-recovery');
+            if (ddRecoveryEl) ddRecoveryEl.textContent = '--';
+            const maxDdEl = document.getElementById('disp-max-dd');
+            if (maxDdEl) maxDdEl.textContent = '--';
+
+            const velEl = document.getElementById('disp-velocity');
+            if (velEl) velEl.textContent = '--';
+            const volEl = document.getElementById('disp-vol');
+            if (volEl) volEl.textContent = '--';
+            const sharpeEl = document.getElementById('disp-sharpe');
+            if (sharpeEl) sharpeEl.textContent = '--';
+            const calmarEl = document.getElementById('disp-calmar');
+            if (calmarEl) calmarEl.textContent = '--';
+            const winrateEl = document.getElementById('disp-winrate');
+            if (winrateEl) winrateEl.textContent = '--';
+
+            const scoreEl = document.getElementById('disp-score');
+            if (scoreEl) scoreEl.textContent = '--';
+            const healthRing = document.getElementById('health-ring');
+            if (healthRing) {
+                healthRing.style.strokeDashoffset = 2 * Math.PI * 56;
+                healthRing.style.stroke = '#64748b';
+            }
+
+            updateVolatilityMeta([]);
+            updateVolatilityChart([]);
+            updateChart();
+        }
+
         function updateLeverage(openData) {
             const data = openData || latestOpenPositionsData;
             const levEl = document.getElementById('disp-leverage');
@@ -393,32 +545,33 @@
             const summary = data && data.summary ? data.summary : {};
             const totalNotional = summary.total_notional;
             if (totalNotional == null) {
-                levEl.innerText = '--';
+                levEl.textContent = '--';
                 return;
             }
 
-            const balanceEl = document.getElementById('disp-balance');
-            const balanceText = balanceEl ? balanceEl.innerText.replace(/[^0-9.-]+/g, "") : "";
-            const currentEquity = parseFloat(balanceText);
-
+            const currentEquity = latestCurrentBalance;
             if (!Number.isFinite(currentEquity) || currentEquity <= 0) {
-                levEl.innerText = '--';
+                levEl.textContent = '--';
                 return;
             }
 
             const leverage = totalNotional / currentEquity;
-            levEl.innerText = `${leverage.toFixed(2)}x`;
+            levEl.textContent = `${leverage.toFixed(2)}x`;
             if (leverage > 5) levEl.className = "text-l3 font-bold text-red-500";
             else if (leverage > 3) levEl.className = "text-l3 font-bold text-amber-400";
             else levEl.className = "text-l3 font-bold text-cyan-400";
         }
 
         function updateUI(balances, dd, maxDD, ddMinutes, recoveryMinutes, vel, vol, score, sharpe, calmar, winRate) {
+            latestCurrentBalance = Number.isFinite(Number(balances.currentBalance))
+                ? Number(balances.currentBalance)
+                : null;
+
             // Main balance and change
-            document.getElementById('disp-balance').innerText = `$${balances.currentBalance.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+            document.getElementById('disp-balance').textContent = formatUsd(balances.currentBalance, 2);
             const totalChange = balances.currentBalance - balances.initialBalance;
             const changeEl = document.getElementById('disp-change');
-            changeEl.innerText = `${totalChange >= 0 ? '+' : ''}$${totalChange.toFixed(2)}`;
+            changeEl.textContent = formatSignedMoney(totalChange, 2);
             changeEl.className = `text-l3 font-bold ${totalChange >= 0 ? 'text-green-400' : 'text-red-400'}`;
             document.body.classList.toggle('mood-down', totalChange < 0);
 
@@ -429,15 +582,15 @@
 
             // Update change label based on current time range
             const rangeLabelMap = {'1h': '1H', '1d': '1D', '1w': '1W', '1m': '1M', '1y': '1Y'};
-            document.getElementById('disp-change-label').innerText = `${rangeLabelMap[currentTimeRange] || '1D'} Change`;
+            document.getElementById('disp-change-label').textContent = `${rangeLabelMap[currentTimeRange] || '1D'} Change`;
 
             // Risk monitor
             const ddLimitEl = document.getElementById('disp-dd-limit');
-            if (ddLimitEl) ddLimitEl.innerText = `${DD_LIMIT_PCT.toFixed(1)}%`;
+            if (ddLimitEl) ddLimitEl.textContent = sharedFormatPct(DD_LIMIT_PCT, 1);
 
             const ddRatio = DD_LIMIT_PCT > 0 ? dd / DD_LIMIT_PCT : 0;
             const ddEl = document.getElementById('disp-dd');
-            if (ddEl) ddEl.innerText = `${dd.toFixed(2)}%`;
+            if (ddEl) ddEl.textContent = sharedFormatPct(dd, 2);
 
             const statusEl = document.getElementById('disp-dd-status');
             let statusText = 'SAFE';
@@ -459,7 +612,7 @@
 
             if (ddEl) ddEl.className = `text-l1 font-bold tracking-tighter ${ddColor}`;
             if (statusEl) {
-                statusEl.innerText = statusText;
+                statusEl.textContent = statusText;
                 statusEl.className = `risk-pill ${statusClass} self-center`;
             }
 
@@ -486,26 +639,26 @@
             const ddAmountEl = document.getElementById('disp-dd-amount');
             if (ddAmountEl) {
                 const ddAmount = Math.max(0, balances.peakBalance * (dd / 100));
-                ddAmountEl.innerText = `-$${ddAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                ddAmountEl.textContent = ddAmount > 0 ? formatUsd(-ddAmount, 2) : `-${formatUsd(0, 2)}`;
             }
             const ddDurationEl = document.getElementById('disp-dd-duration');
-            if (ddDurationEl) ddDurationEl.innerText = formatMinutes(ddMinutes);
+            if (ddDurationEl) ddDurationEl.textContent = formatMinutes(ddMinutes);
             const ddRecoveryEl = document.getElementById('disp-dd-recovery');
-            if (ddRecoveryEl) ddRecoveryEl.innerText = formatMinutes(recoveryMinutes);
-            if(document.getElementById('disp-max-dd')) document.getElementById('disp-max-dd').innerText = `${maxDD.toFixed(2)}%`;
+            if (ddRecoveryEl) ddRecoveryEl.textContent = formatMinutes(recoveryMinutes);
+            if(document.getElementById('disp-max-dd')) document.getElementById('disp-max-dd').textContent = sharedFormatPct(maxDD, 2);
 
             // Metrics
-            document.getElementById('disp-velocity').innerText = `$${vel.toFixed(2)}`;
-            document.getElementById('disp-vol').innerText = `${vol.toFixed(2)}%`;
+            document.getElementById('disp-velocity').textContent = formatUsd(vel, 2);
+            document.getElementById('disp-vol').textContent = sharedFormatPct(vol, 2);
 
             // Performance
-            if(document.getElementById('disp-sharpe')) document.getElementById('disp-sharpe').innerText = sharpe.toFixed(2);
-            if(document.getElementById('disp-calmar')) document.getElementById('disp-calmar').innerText = calmar.toFixed(2);
-            if(document.getElementById('disp-winrate')) document.getElementById('disp-winrate').innerText = `${winRate.toFixed(1)}%`;
+            if(document.getElementById('disp-sharpe')) document.getElementById('disp-sharpe').textContent = sharpe.toFixed(2);
+            if(document.getElementById('disp-calmar')) document.getElementById('disp-calmar').textContent = calmar.toFixed(2);
+            if(document.getElementById('disp-winrate')) document.getElementById('disp-winrate').textContent = sharedFormatPct(winRate, 1);
 
             // Health score ring
             const scoreEl = document.getElementById('disp-score');
-            scoreEl.innerText = score.toFixed(0);
+            scoreEl.textContent = score.toFixed(0);
             const healthRing = document.getElementById('health-ring');
             const circumference = 2 * Math.PI * 56; // 2 * pi * r
             const offset = circumference - (score / 100) * circumference;
@@ -521,18 +674,10 @@
         // -------------------------------------
         function buildHourlyEquitySeries(metricData) {
             if (!metricData || metricData.length === 0) return [];
-            const formatter = new Intl.DateTimeFormat('zh-CN', {
-                year: 'numeric',
-                month: '2-digit',
-                day: '2-digit',
-                hour: '2-digit',
-                hour12: false,
-                timeZone: 'Asia/Shanghai'
-            });
             const hourly = [];
             let lastKey = null;
             for (const point of metricData) {
-                const key = formatter.format(point.time);
+                const key = hourlyBucketFormatter.format(point.time);
                 if (key !== lastKey) {
                     hourly.push({ time: point.time, val: point.val });
                     lastKey = key;
@@ -599,14 +744,7 @@
                         enabled: true,
                         x: {
                             formatter: function(value) {
-                                return new Intl.DateTimeFormat('zh-CN', {
-                                    month: 'numeric',
-                                    day: 'numeric',
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                    hour12: false,
-                                    timeZone: 'Asia/Shanghai'
-                                }).format(value);
+                                return chartDateTimeFormatter.format(value);
                             }
                         },
                         y: { formatter: val => `${parseFloat(val).toFixed(2)}%` }
@@ -625,8 +763,8 @@
             if (!avgEl || !deltaEl) return;
 
             if (!seriesData || seriesData.length === 0) {
-                avgEl.innerText = '--%';
-                deltaEl.innerText = '--';
+                avgEl.textContent = '--%';
+                deltaEl.textContent = '--';
                 deltaEl.className = 'font-mono ml-1 text-gray-400';
                 return;
             }
@@ -637,9 +775,8 @@
             const prev = values.length > 1 ? values[values.length - 2] : latest;
             const delta = latest - prev;
 
-            avgEl.innerText = `${avg.toFixed(2)}%`;
-            const sign = delta >= 0 ? '+' : '';
-            deltaEl.innerText = `${sign}${delta.toFixed(2)}%`;
+            avgEl.textContent = sharedFormatPct(avg, 2);
+            deltaEl.textContent = sharedFormatPct(delta, 2, true);
             deltaEl.className = `font-mono ml-1 ${delta >= 0 ? 'text-red-400' : 'text-emerald-400'}`;
         }
 
@@ -932,25 +1069,13 @@
                                 const d = new Date(timestamp);
                                 // For longer time ranges, show date + time
                                 if (['1w', '1m', '1y'].includes(currentTimeRange)) {
-                                    return new Intl.DateTimeFormat('zh-CN', {
-                                        month: 'numeric',
-                                        day: 'numeric',
-                                        hour: '2-digit',
-                                        minute: '2-digit',
-                                        hour12: false,
-                                        timeZone: 'Asia/Shanghai'
-                                    }).format(timestamp);
+                                    return chartDateTimeFormatter.format(timestamp);
                                 }
                                 // For shorter ranges, show time but date at midnight
                                 if (d.getHours() === 0 && d.getMinutes() === 0) {
-                                     return new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', timeZone: 'Asia/Shanghai' }).format(timestamp);
+                                    return chartDateFormatter.format(timestamp);
                                 }
-                                return new Intl.DateTimeFormat('en-GB', {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                    hour12: false,
-                                    timeZone: 'Asia/Shanghai'
-                                }).format(timestamp);
+                                return chartTimeFormatter.format(timestamp);
                             }
                         }
                     },
@@ -980,15 +1105,7 @@
                     tooltip: {
                         x: {
                             formatter: function(value) {
-                                return new Intl.DateTimeFormat('en-GB', {
-                                    day: '2-digit',
-                                    month: 'short',
-                                    year: 'numeric',
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                    hour12: false,
-                                    timeZone: 'Asia/Shanghai'
-                                }).format(value);
+                                return chartTooltipFormatter.format(value);
                             }
                         }
                     }
@@ -997,6 +1114,7 @@
                 chart.render();
             } else {
                 chart.updateOptions({
+                    series: chartSeries,
                     yaxis: { labels: { formatter: yAxisFormatter, style: { colors: '#64748b', fontSize: '10px' } } },
                     annotations: finalAnnotations,
                     stroke: {
@@ -1012,7 +1130,6 @@
                     },
                     colors: showIdeal ? ['#0ea5e9', '#8b5cf6'] : ['#0ea5e9']
                 });
-                chart.updateSeries(chartSeries);
             }
         }
 
@@ -1038,6 +1155,9 @@
             entry.className = `terminal-text ${color}`;
             entry.textContent = `${time} - ${message}`;
             logEl.appendChild(entry);
+            while (logEl.childElementCount > MAX_SYSTEM_LOG_NODES && logEl.firstElementChild) {
+                logEl.removeChild(logEl.firstElementChild);
+            }
             logEl.scrollTop = logEl.scrollHeight;
         }
 
@@ -1057,20 +1177,20 @@
         }
 
         function formatMoney(val, digits = 0) {
-            if (val === null || val === undefined || Number.isNaN(Number(val))) return '--';
-            return '$' + Number(val).toLocaleString(undefined, { maximumFractionDigits: digits });
+            return formatUsd(val, digits);
         }
 
         function formatSignedMoney(val, digits = 0) {
-            if (val === null || val === undefined || Number.isNaN(Number(val))) return '--';
+            if (val === null || val === undefined || val === '' || !Number.isFinite(Number(val))) return '--';
             const num = Number(val);
-            const abs = Math.abs(num).toLocaleString(undefined, { maximumFractionDigits: digits });
-            return `${num >= 0 ? '+' : '-'}$${abs}`;
+            if (num >= 0) {
+                return `+${formatUsd(num, digits)}`;
+            }
+            return formatUsd(num, digits);
         }
 
-        function formatPct(val, digits = 2) {
-            if (val === null || val === undefined || Number.isNaN(Number(val))) return '--';
-            return `${Number(val).toFixed(digits)}%`;
+        function formatPct(val, digits = 2, showPlus = false) {
+            return sharedFormatPct(val, digits, showPlus);
         }
 
 
@@ -1153,6 +1273,9 @@
             watchNotesListEl.addEventListener('click', (event) => {
                 const btn = event.target.closest('button[data-action="delete-watch-note"]');
                 if (!btn) return;
+                const symbol = btn.dataset.symbol || '';
+                const label = symbol ? `${symbol}` : `#${btn.dataset.noteId}`;
+                if (!global.confirm(`确定删除观察币种 ${label} 吗？`)) return;
                 deleteWatchNote(btn.dataset.noteId);
             });
         }
@@ -1163,14 +1286,14 @@
             if (!listEl) return;
 
             const safeItems = Array.isArray(items) ? items : [];
-            if (countEl) countEl.innerText = String(safeItems.length);
+            if (countEl) countEl.textContent = String(safeItems.length);
 
             if (!safeItems.length) {
-                listEl.innerHTML = '<div class="text-[11px] text-gray-500">暂无记录</div>';
+                listEl.replaceChildren(htmlToFragment('<div class="text-[11px] text-gray-500">暂无记录</div>'));
                 return;
             }
 
-            listEl.innerHTML = safeItems.map((item) => {
+            const html = safeItems.map((item) => {
                 const id = Number(item.id) || 0;
                 const symbol = escapeHtml(item.symbol || '--');
                 const notedAt = escapeHtml(item.noted_at || '--');
@@ -1185,13 +1308,16 @@
                             type="button"
                             data-action="delete-watch-note"
                             data-note-id="${id}"
-                            class="ml-3 px-2 py-1 rounded border border-rose-500/20 text-rose-400 text-[10px] font-bold hover:bg-rose-500/10 transition-colors"
+                            data-symbol="${symbol}"
+                            aria-label="删除观察币种 ${symbol}"
+                            class="ml-3 px-3 py-1.5 min-h-[36px] inline-flex items-center justify-center rounded border border-rose-500/20 text-rose-400 text-[11px] font-bold hover:bg-rose-500/10 transition-colors"
                         >
                             删除
                         </button>
                     </div>
                 `;
             }).join('');
+            listEl.replaceChildren(htmlToFragment(html));
         }
 
         async function fetchNoonReviewHistory() {
@@ -1221,10 +1347,12 @@
 
         function renderNoonReviewHistory(payload) {
             const tbody = document.getElementById('daily-review-history-body');
+            const cardsEl = document.getElementById('daily-review-history-cards');
             const emptyEl = document.getElementById('daily-review-history-empty');
             const deltaSumEl = document.getElementById('daily-review-delta-sum');
-            if (!tbody) return;
+            if (!tbody && !cardsEl) return;
 
+            const isMobile = mobileMediaQuery.matches;
             const rows = payload && Array.isArray(payload.rows) ? payload.rows : [];
             const reviewedRows = rows.filter((row) => Boolean(row && row.review_time));
             const summary = (payload && payload.summary && typeof payload.summary === 'object') ? payload.summary : null;
@@ -1237,11 +1365,11 @@
                 : reviewedRows.length;
             if (deltaSumEl) {
                 if (!reviewedCountAll) {
-                    deltaSumEl.innerText = 'Σ Delta(All) -- (0)';
+                    deltaSumEl.textContent = 'Σ Delta(All) -- (0)';
                     deltaSumEl.className = 'text-[10px] text-gray-500';
                 } else {
                     const sign = deltaSum >= 0 ? '+' : '';
-                    deltaSumEl.innerText = `Σ Delta(All) ${sign}${deltaSum.toFixed(2)} U (${reviewedCountAll})`;
+                    deltaSumEl.textContent = `Σ Delta(All) ${sign}${deltaSum.toFixed(2)} U (${reviewedCountAll})`;
                     deltaSumEl.className = `text-[10px] ${deltaSum >= 0 ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}`;
                 }
             }
@@ -1250,15 +1378,20 @@
             }
 
             if (!rows.length) {
-                tbody.innerHTML = '';
-                if (emptyEl) emptyEl.classList.remove('hidden');
+                if (tbody) tbody.replaceChildren();
+                if (cardsEl) cardsEl.replaceChildren();
+                if (emptyEl) {
+                    emptyEl.textContent = '暂无历史复盘数据';
+                    emptyEl.classList.remove('hidden');
+                }
                 return;
             }
 
             if (emptyEl) emptyEl.classList.add('hidden');
 
-            tbody.innerHTML = rows.map((row) => {
-                const snapshotDate = escapeHtml(row.snapshot_date || '--');
+            const getRowModel = (row) => {
+                const rawDate = String(row.snapshot_date || '');
+                const snapshotDate = escapeHtml(rawDate || '--');
                 const noonLossCount = Number(row.noon_loss_count || 0);
                 const noonCut = Number(row.noon_cut_loss_total || 0);
                 const reviewReady = Boolean(row.review_time);
@@ -1266,7 +1399,6 @@
                 const delta = Number(row.delta_loss_total || 0);
                 const deltaPct = Number(row.review_pct_of_balance || 0);
                 const notCutCount = Number(row.not_cut_count || 0);
-                const rawDate = String(row.snapshot_date || '');
                 const isExpanded = expandedNoonReviewDate === rawDate;
                 const details = Array.isArray(row.rows) ? row.rows : [];
                 const hasDetails = details.length > 0;
@@ -1299,17 +1431,108 @@
                 const holdClass = !reviewReady
                     ? 'text-gray-500'
                     : (holdLoss < 0 ? 'text-rose-400' : 'text-emerald-400');
-                const sortedDetails = [...details].sort((a, b) => {
-                    const bAbs = Math.abs(Number(b.delta_loss || 0));
-                    const aAbs = Math.abs(Number(a.delta_loss || 0));
-                    return bAbs - aAbs;
-                });
-                const detailBody = !hasDetails
+                const sortedDetails = [...details].sort((a, b) => (
+                    Math.abs(Number(b.delta_loss || 0)) - Math.abs(Number(a.delta_loss || 0))
+                ));
+
+                return {
+                    rawDate,
+                    snapshotDate,
+                    noonLossCount,
+                    noonCut,
+                    reviewReady,
+                    holdLoss,
+                    delta,
+                    deltaPct,
+                    notCutCount,
+                    isExpanded,
+                    hasDetails,
+                    caret,
+                    conclusion,
+                    conclusionClass,
+                    deltaClass,
+                    holdClass,
+                    sortedDetails,
+                };
+            };
+
+            if (isMobile && cardsEl) {
+                if (tbody) tbody.replaceChildren();
+                const cardsHtml = rows.map((row) => {
+                    const m = getRowModel(row);
+                    const detailHtml = !m.hasDetails
+                        ? ''
+                        : `
+                            <div class="${m.isExpanded ? 'mt-3 pt-2 border-t border-gray-800/80 space-y-2' : 'hidden'}">
+                                ${m.sortedDetails.map((d) => {
+                                    const symbol = escapeHtml(d.symbol || '--');
+                                    const status = escapeHtml(d.status || '--');
+                                    const side = escapeHtml(d.side || '--');
+                                    const noonLossVal = Number(d.noon_loss || 0);
+                                    const nightLossVal = Number(d.night_loss || 0);
+                                    const deltaVal = Number(d.delta_loss || 0);
+                                    const deltaColor = deltaVal > 0
+                                        ? 'text-emerald-300 font-bold'
+                                        : (deltaVal < 0 ? 'text-rose-300 font-bold' : 'text-gray-300');
+                                    const statusLabel = status === 'not_cut'
+                                        ? '<span class="text-amber-300">NOT_CUT</span>'
+                                        : '<span class="text-gray-500">CLOSED</span>';
+                                    return `
+                                        <div class="p-2 rounded bg-black/30 border border-gray-800/70 text-[11px]">
+                                            <div class="flex items-center justify-between mb-1">
+                                                <span class="font-mono font-bold text-gray-200">${symbol} <span class="text-gray-400 font-normal">${side}</span></span>
+                                                <span>${statusLabel}</span>
+                                            </div>
+                                            <div class="grid grid-cols-3 gap-2 font-mono">
+                                                <div><span class="text-gray-500 block text-[10px]">Noon</span><span class="${noonLossVal < 0 ? 'text-rose-300' : 'text-emerald-300'}">${noonLossVal >= 0 ? '+' : ''}${noonLossVal.toFixed(2)} U</span></div>
+                                                <div><span class="text-gray-500 block text-[10px]">Hold</span><span class="${nightLossVal < 0 ? 'text-rose-300' : 'text-emerald-300'}">${nightLossVal >= 0 ? '+' : ''}${nightLossVal.toFixed(2)} U</span></div>
+                                                <div class="text-right"><span class="text-gray-500 block text-[10px]">Delta</span><span class="${deltaColor}">${deltaVal >= 0 ? '+' : ''}${deltaVal.toFixed(2)} U</span></div>
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        `;
+
+                    return `
+                        <div class="p-3 rounded-lg border border-gray-800/80 bg-black/20">
+                            <div class="flex items-center justify-between gap-2 pb-2 border-b border-gray-800/70">
+                                ${m.hasDetails ? `
+                                    <button type="button" data-snapshot-date="${escapeHtml(m.rawDate)}" aria-expanded="${m.isExpanded}" class="font-mono text-xs font-bold text-gray-200 hover:text-cyan-400 inline-flex items-center gap-1 min-h-[36px]">
+                                        <span class="text-gray-500">${m.caret}</span>
+                                        <span>${m.snapshotDate}</span>
+                                    </button>
+                                ` : `<span class="font-mono text-xs font-bold text-gray-200">${m.snapshotDate}</span>`}
+                                <span class="text-xs font-bold ${m.conclusionClass}">${m.conclusion}</span>
+                            </div>
+                            <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 mt-2 text-[11px]">
+                                <div class="flex justify-between"><span class="text-gray-500">Noon Cnt</span><span class="font-mono ${m.noonLossCount > 0 ? 'text-amber-300' : 'text-emerald-400'}">${m.noonLossCount}</span></div>
+                                <div class="flex justify-between"><span class="text-gray-500">Not Cut</span><span class="font-mono ${m.reviewReady ? (m.notCutCount > 0 ? 'text-amber-300' : 'text-emerald-400') : 'text-gray-500'}">${m.reviewReady ? m.notCutCount : '--'}</span></div>
+                                <div class="flex justify-between"><span class="text-gray-500">Noon Cut</span><span class="font-mono ${m.noonCut < 0 ? 'text-rose-300' : 'text-emerald-400'}">${m.noonCut >= 0 ? '+' : ''}${m.noonCut.toFixed(2)} U</span></div>
+                                <div class="flex justify-between"><span class="text-gray-500">Hold PnL</span><span class="font-mono ${m.holdClass}">${m.reviewReady ? `${m.holdLoss >= 0 ? '+' : ''}${m.holdLoss.toFixed(2)} U` : '--'}</span></div>
+                                <div class="flex justify-between"><span class="text-gray-500">Delta PnL</span><span class="font-mono ${m.deltaClass}">${m.reviewReady ? `${m.delta >= 0 ? '+' : ''}${m.delta.toFixed(2)} U` : '--'}</span></div>
+                                <div class="flex justify-between"><span class="text-gray-500">Delta %</span><span class="font-mono ${m.reviewReady ? (m.deltaPct < 0 ? 'text-rose-300' : 'text-emerald-300') : 'text-gray-500'}">${m.reviewReady ? sharedFormatPct(m.deltaPct, 2, true) : '--'}</span></div>
+                            </div>
+                            ${detailHtml}
+                        </div>
+                    `;
+                }).join('');
+                cardsEl.replaceChildren(htmlToFragment(cardsHtml));
+                createIconsIn(cardsEl);
+                return;
+            }
+
+            if (cardsEl) cardsEl.replaceChildren();
+            if (!tbody) return;
+
+            const rowsHtml = rows.map((row) => {
+                const m = getRowModel(row);
+                const detailBody = !m.hasDetails
                     ? '<div class="text-[11px] text-gray-500">暂无币种明细</div>'
                     : `
-                        <div class="overflow-x-auto" tabindex="0" role="region" aria-label="${snapshotDate} 币种复盘明细">
+                        <div class="overflow-x-auto" tabindex="0" role="region" aria-label="${m.snapshotDate} 币种复盘明细">
                             <table class="w-full text-[11px] min-w-[680px]">
-                                <caption class="sr-only">${snapshotDate} 币种复盘明细</caption>
+                                <caption class="sr-only">${m.snapshotDate} 币种复盘明细</caption>
                                 <thead class="text-gray-500 uppercase tracking-wide">
                                     <tr>
                                         <th scope="col" class="px-2 py-1 text-left">Symbol</th>
@@ -1321,7 +1544,7 @@
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-gray-800/70">
-                                    ${sortedDetails.map((d) => {
+                                    ${m.sortedDetails.map((d) => {
                                         const symbol = escapeHtml(d.symbol || '--');
                                         const status = escapeHtml(d.status || '--');
                                         const side = escapeHtml(d.side || '--');
@@ -1352,35 +1575,42 @@
                     `;
 
                 return `
-                    <tr class="hover:bg-white/5 transition-colors ${hasDetails ? 'cursor-pointer' : ''}" ${hasDetails ? `data-snapshot-date="${escapeHtml(rawDate)}"` : ''}>
-                        <td class="px-2 py-2 font-mono text-gray-300">${hasDetails ? `<span class="mr-1 text-gray-500">${caret}</span>` : ''}${snapshotDate}</td>
-                        <td class="px-2 py-2 text-right font-mono ${noonLossCount > 0 ? 'text-amber-300' : 'text-emerald-400'}">${noonLossCount}</td>
-                        <td class="px-2 py-2 text-right font-mono ${noonCut < 0 ? 'text-rose-300' : 'text-emerald-400'}">${noonCut >= 0 ? '+' : ''}${noonCut.toFixed(2)} U</td>
-                        <td class="px-2 py-2 text-right font-mono ${holdClass}">${reviewReady ? `${holdLoss >= 0 ? '+' : ''}${holdLoss.toFixed(2)} U` : '--'}</td>
-                        <td class="px-2 py-2 text-right font-mono ${deltaClass}">${reviewReady ? `${delta >= 0 ? '+' : ''}${delta.toFixed(2)} U` : '--'}</td>
-                        <td class="px-2 py-2 text-right font-mono ${reviewReady ? (deltaPct < 0 ? 'text-rose-300' : 'text-emerald-300') : 'text-gray-500'}">${reviewReady ? `${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(2)}%` : '--'}</td>
-                        <td class="px-2 py-2 text-right font-mono ${reviewReady ? (notCutCount > 0 ? 'text-amber-300' : 'text-emerald-400') : 'text-gray-500'}">${reviewReady ? notCutCount : '--'}</td>
-                        <td class="px-2 py-2 ${conclusionClass}">${conclusion}</td>
+                    <tr class="hover:bg-white/5 transition-colors ${m.hasDetails ? 'cursor-pointer' : ''}" ${m.hasDetails ? `data-snapshot-date="${escapeHtml(m.rawDate)}"` : ''}>
+                        <td class="px-2 py-2 font-mono text-gray-300">${m.hasDetails ? `<span class="mr-1 text-gray-500">${m.caret}</span>` : ''}${m.snapshotDate}</td>
+                        <td class="px-2 py-2 text-right font-mono ${m.noonLossCount > 0 ? 'text-amber-300' : 'text-emerald-400'}">${m.noonLossCount}</td>
+                        <td class="px-2 py-2 text-right font-mono ${m.noonCut < 0 ? 'text-rose-300' : 'text-emerald-400'}">${m.noonCut >= 0 ? '+' : ''}${m.noonCut.toFixed(2)} U</td>
+                        <td class="px-2 py-2 text-right font-mono ${m.holdClass}">${m.reviewReady ? `${m.holdLoss >= 0 ? '+' : ''}${m.holdLoss.toFixed(2)} U` : '--'}</td>
+                        <td class="px-2 py-2 text-right font-mono ${m.deltaClass}">${m.reviewReady ? `${m.delta >= 0 ? '+' : ''}${m.delta.toFixed(2)} U` : '--'}</td>
+                        <td class="px-2 py-2 text-right font-mono ${m.reviewReady ? (m.deltaPct < 0 ? 'text-rose-300' : 'text-emerald-300') : 'text-gray-500'}">${m.reviewReady ? sharedFormatPct(m.deltaPct, 2, true) : '--'}</td>
+                        <td class="px-2 py-2 text-right font-mono ${m.reviewReady ? (m.notCutCount > 0 ? 'text-amber-300' : 'text-emerald-400') : 'text-gray-500'}">${m.reviewReady ? m.notCutCount : '--'}</td>
+                        <td class="px-2 py-2 ${m.conclusionClass}">${m.conclusion}</td>
                     </tr>
-                    <tr class="${isExpanded ? '' : 'hidden'} bg-black/25">
+                    <tr class="${m.isExpanded ? '' : 'hidden'} bg-black/25">
                         <td colspan="8" class="px-2 py-2">
                             ${detailBody}
                         </td>
                     </tr>
                 `;
             }).join('');
+            tbody.replaceChildren(htmlToFragment(rowsHtml));
+            createIconsIn(tbody);
         }
 
         const dailyReviewHistoryBodyEl = document.getElementById('daily-review-history-body');
+        const dailyReviewHistoryCardsEl = document.getElementById('daily-review-history-cards');
+        const handleReviewHistoryToggle = (event) => {
+            const trigger = event.target.closest('[data-snapshot-date]');
+            if (!trigger) return;
+            const snapshotDate = trigger.dataset.snapshotDate;
+            if (snapshotDate) {
+                toggleNoonReviewDetail(snapshotDate);
+            }
+        };
         if (dailyReviewHistoryBodyEl) {
-            dailyReviewHistoryBodyEl.addEventListener('click', (event) => {
-                const row = event.target.closest('tr[data-snapshot-date]');
-                if (!row) return;
-                const snapshotDate = row.dataset.snapshotDate;
-                if (snapshotDate) {
-                    toggleNoonReviewDetail(snapshotDate);
-                }
-            });
+            dailyReviewHistoryBodyEl.addEventListener('click', handleReviewHistoryToggle);
+        }
+        if (dailyReviewHistoryCardsEl) {
+            dailyReviewHistoryCardsEl.addEventListener('click', handleReviewHistoryToggle);
         }
 
         async function fetchOpenPositions() {
@@ -1402,13 +1632,13 @@
                     throw new Error(`HTTP error! status: ${response.status}`);
                 }
                 const data = await response.json();
-                if (requestSeq !== openPositionsRequestSeq) return;
+                if (requestSeq !== openPositionsRequestSeq) return false;
 
                 if (typeof data.version === 'number') {
                     latestOpenPositionsVersion = data.version;
                 }
                 if (data.incremental === true && data.changed === false) {
-                    return;
+                    return true;
                 }
                 if (data.incremental === true && data.changed === true) {
                     latestOpenPositionsData = {
@@ -1419,16 +1649,18 @@
                         summary: data.summary || {},
                     };
                     renderOpenPositions(latestOpenPositionsData);
-                    return;
+                    return true;
                 }
                 latestOpenPositionsData = data;
                 renderOpenPositions(data);
+                return true;
             } catch (error) {
-                if (error && error.name === 'AbortError') return;
+                if (error && error.name === 'AbortError') return false;
                 console.error("Open positions fetch error:", error);
                 logToTerminal(`持仓获取失败: ${error.message}`, "warn");
                 // Only toast on manual actions or critical failures, avoiding spam on auto-refresh
                 // global.showToast(`持仓数据更新失败`, 'warn');
+                return false;
             }
         }
 
@@ -1494,7 +1726,7 @@
             const mobileToggleWrap = document.getElementById('open-positions-mobile-toggle-wrap');
             const mobileToggleBtn = document.getElementById('open-positions-mobile-toggle');
             const emptyEl = document.getElementById('open-positions-empty');
-            const isMobile = window.matchMedia('(max-width: 767px)').matches;
+            const isMobile = mobileMediaQuery.matches;
             const summary = openData && openData.summary ? openData.summary : {};
             const positions = openData && openData.positions ? openData.positions : [];
             const profitAlertThresholdPct = Number(summary.profit_alert_threshold_pct || 20);
@@ -1505,9 +1737,10 @@
             }
 
             if (!positions.length) {
-                if (tbody) tbody.innerHTML = '';
-                if (mobileContainer) mobileContainer.innerHTML = '';
+                if (tbody) tbody.replaceChildren();
+                if (mobileContainer) mobileContainer.replaceChildren();
                 if (emptyEl) emptyEl.classList.remove('hidden');
+                if (mobileToggleWrap) mobileToggleWrap.classList.add('hidden');
             } else {
                 if (emptyEl) emptyEl.classList.add('hidden');
             }
@@ -1518,14 +1751,8 @@
                 return bTime - aTime;
             });
             const hasMoreOnMobile = sortedPositions.length > OPEN_POSITIONS_MOBILE_COLLAPSE_LIMIT;
-            const mobileVisiblePositions = (isMobile && !openPositionsMobileExpanded)
-                ? sortedPositions.slice(0, OPEN_POSITIONS_MOBILE_COLLAPSE_LIMIT)
-                : sortedPositions;
 
-            const desktopRows = [];
-            const mobileCards = [];
-
-            sortedPositions.forEach(pos => {
+            const buildPositionViewModel = (pos) => {
                 const safeSymbol = escapeHtml(pos.symbol || '--');
                 const safeSide = escapeHtml(pos.side || '--');
                 const safeEntryTime = escapeHtml(pos.entry_time || '--');
@@ -1544,8 +1771,6 @@
                 const notifiedBadge = isProfitAlerted
                     ? '<span class="text-[10px] bg-emerald-900/30 text-emerald-300 px-1 rounded">已提醒</span>'
                     : '';
-
-                // 检查持仓是否超过48小时 (2880分钟)
                 const isStale = (pos.holding_minutes || 0) > 2880;
                 const isLongTerm = pos.is_long_term === true;
                 const incompleteBadge = pos.is_incomplete
@@ -1554,127 +1779,157 @@
                 const priceBadge = pos.price_stale
                     ? `<span class="text-[10px] bg-amber-900/30 text-amber-300 px-1 rounded" title="${escapeHtml(pos.price_as_of || '行情时间未知')}">${pos.mark_price == null ? '行情缺失' : '行情过期'}</span>`
                     : '';
-
-                // 长期持仓行样式淡化
                 const rowOpacity = isLongTerm ? 'opacity-60' : '';
                 const holdingStyle = isStale && !isLongTerm ? 'text-orange-400 font-bold' : 'text-xs font-mono';
-                const holdingIcon = isLongTerm ? '<i data-lucide="timer" class="w-3 h-3 inline mr-1 text-cyan-400"></i>' : (isStale ? '<i data-lucide="alert-triangle" class="w-3 h-3 inline mr-1 text-orange-400"></i>' : '');
+                const holdingIcon = isLongTerm
+                    ? '<i data-lucide="timer" aria-hidden="true" class="w-3 h-3 inline mr-1 text-cyan-400"></i>'
+                    : (isStale ? '<i data-lucide="alert-triangle" aria-hidden="true" class="w-3 h-3 inline mr-1 text-orange-400"></i>' : '');
                 const safeOrderId = Number(pos.order_id) || 0;
 
-                // Desktop Table Row
-                if (tbody) {
-                    const row = `
-                        <tr class="table-row hover:bg-white/5 transition-colors border-b border-gray-800 ${rowOpacity}">
-                            <td class="px-6 py-4 font-bold text-cyan-400">
-                                ${safeSymbol}
-                                ${incompleteBadge}
-                                ${priceBadge}
-                                ${isLongTerm ? '<span class="text-[10px] bg-cyan-900/40 text-cyan-400 px-1 rounded ml-1">LT</span>' : ''}
-                                ${notifiedBadge}
-                            </td>
-                            <td class="px-6 py-4">
-                                <span class="${sideClass} text-xs border px-1 rounded">${safeSide}</span>
-                            </td>
-                            <td class="px-6 py-4 text-xs font-mono">${safeEntryTime}</td>
-                            <td class="px-6 py-4 ${holdingStyle}">
-                                ${holdingIcon}${safeHoldingTime}
-                            </td>
-                            <td class="px-6 py-4 text-right font-mono">${formatNumber(pos.entry_price, 3)}</td>
-                            <td class="px-6 py-4 text-right font-mono">${formatNumber(pos.mark_price, 3)}</td>
-                            <td class="px-6 py-4 text-right font-mono">${formatMoney(pos.notional, 0)}</td>
-                            <td class="px-6 py-4 text-right font-mono ${pnlClass}">${formatSignedMoney(pos.unrealized_pnl, 0)}</td>
-                            <td class="px-6 py-4 text-right font-mono ${pnlClass}">
-                                <span>${formatPct(pos.unrealized_pnl_pct, 2)}</span>
-                                ${profitAlertBadge}
-                            </td>
-                            <td class="px-6 py-4 text-center">
-                                <input type="checkbox"
-                                       data-action="toggle-long-term"
-                                       data-symbol="${safeSymbol}"
-                                       data-order-id="${safeOrderId}"
-                                       aria-label="标记${safeSymbol}为长期持仓"
-                                       ${isLongTerm ? 'checked' : ''}
-                                       class="w-4 h-4 rounded border-gray-700 bg-gray-800 text-cyan-600 focus:ring-cyan-500 cursor-pointer">
-                            </td>
-                        </tr>
-                    `;
-                    desktopRows.push(row);
-                }
+                return {
+                    pos,
+                    safeSymbol,
+                    safeSide,
+                    safeEntryTime,
+                    safeHoldingTime,
+                    sideClass,
+                    pnlClass,
+                    profitAlertBadge,
+                    notifiedBadge,
+                    isLongTerm,
+                    incompleteBadge,
+                    priceBadge,
+                    rowOpacity,
+                    holdingStyle,
+                    holdingIcon,
+                    safeOrderId,
+                };
+            };
 
-                // Mobile Card View
-                if (mobileContainer && mobileVisiblePositions.includes(pos)) {
-                    const card = `
-                        <div class="p-4 bg-gray-800/30 border border-gray-700 rounded-lg ${rowOpacity}">
-                            <div class="flex justify-between items-start mb-3">
-                                <div>
-                                    <div class="font-bold text-cyan-400 flex items-center gap-2">
-                                        ${safeSymbol}
-                                        ${incompleteBadge}
-                                        ${priceBadge}
-                                        ${isLongTerm ? '<span class="text-[10px] bg-cyan-900/40 text-cyan-400 px-1 rounded">LT</span>' : ''}
-                                        ${notifiedBadge}
-                                    </div>
-                                    <div class="text-[10px] text-gray-500 mt-1">${safeEntryTime}</div>
-                                </div>
-                                <div class="flex flex-col items-end gap-1">
-                                    <span class="${sideClass} text-[10px] border px-1.5 py-0.5 rounded font-bold">${safeSide}</span>
-                                    <div class="flex items-center gap-1">
-                                        <span class="${pnlClass} text-xs font-bold font-mono">${formatPct(pos.unrealized_pnl_pct, 2)}</span>
-                                        ${profitAlertBadge}
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="space-y-2 text-xs">
-                                <div class="flex justify-between">
-                                    <span class="text-gray-500">Unrealized PnL</span>
-                                    <span class="${pnlClass} font-mono font-bold">${formatSignedMoney(pos.unrealized_pnl, 0)}</span>
-                                </div>
-                                <div class="flex justify-between">
-                                    <span class="text-gray-500">Notional</span>
-                                    <span class="text-gray-300 font-mono">${formatMoney(pos.notional, 0)}</span>
-                                </div>
-                                <div class="flex justify-between">
-                                    <span class="text-gray-500">Price</span>
-                                    <span class="text-gray-400 font-mono">${formatNumber(pos.entry_price, 3)} → ${formatNumber(pos.mark_price, 3)}</span>
-                                </div>
-                                <div class="flex justify-between items-center">
-                                    <span class="text-gray-500">Holding</span>
-                                    <span class="${holdingStyle} font-mono">${holdingIcon}${safeHoldingTime}</span>
-                                </div>
-                                <div class="flex justify-between items-center pt-2 border-t border-gray-800/50">
-                                    <span class="text-gray-500">Long-term</span>
-                                    <input type="checkbox"
-                                           data-action="toggle-long-term"
-                                           data-symbol="${safeSymbol}"
-                                           data-order-id="${safeOrderId}"
-                                           aria-label="标记${safeSymbol}为长期持仓"
-                                           ${isLongTerm ? 'checked' : ''}
-                                           class="w-4 h-4 rounded border-gray-700 bg-gray-800 text-cyan-600 focus:ring-cyan-500 cursor-pointer">
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                    mobileCards.push(card);
-                }
-            });
-
-            if (tbody) tbody.innerHTML = desktopRows.join('');
-            if (mobileContainer) mobileContainer.innerHTML = mobileCards.join('');
-
-            if (mobileToggleWrap && mobileToggleBtn) {
-                if (isMobile && hasMoreOnMobile && positions.length > 0) {
-                    mobileToggleWrap.classList.remove('hidden');
-                    mobileToggleBtn.innerText = openPositionsMobileExpanded
-                        ? '收起'
-                        : `展开全部 (${sortedPositions.length})`;
+            if (positions.length > 0) {
+                if (!isMobile) {
+                    if (mobileContainer) mobileContainer.replaceChildren();
+                    if (tbody) {
+                        const desktopRows = sortedPositions.map((rawPos) => {
+                            const m = buildPositionViewModel(rawPos);
+                            const pos = m.pos;
+                            return `
+                                <tr class="table-row hover:bg-white/5 transition-colors border-b border-gray-800 ${m.rowOpacity}">
+                                    <td class="px-6 py-4 font-bold text-cyan-400">
+                                        ${m.safeSymbol}
+                                        ${m.incompleteBadge}
+                                        ${m.priceBadge}
+                                        ${m.isLongTerm ? '<span class="text-[10px] bg-cyan-900/40 text-cyan-400 px-1 rounded ml-1">LT</span>' : ''}
+                                        ${m.notifiedBadge}
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <span class="${m.sideClass} text-xs border px-1 rounded">${m.safeSide}</span>
+                                    </td>
+                                    <td class="px-6 py-4 text-xs font-mono">${m.safeEntryTime}</td>
+                                    <td class="px-6 py-4 ${m.holdingStyle}">
+                                        ${m.holdingIcon}${m.safeHoldingTime}
+                                    </td>
+                                    <td class="px-6 py-4 text-right font-mono">${formatNumber(pos.entry_price, 3)}</td>
+                                    <td class="px-6 py-4 text-right font-mono">${formatNumber(pos.mark_price, 3)}</td>
+                                    <td class="px-6 py-4 text-right font-mono">${formatMoney(pos.notional, 0)}</td>
+                                    <td class="px-6 py-4 text-right font-mono ${m.pnlClass}">${formatSignedMoney(pos.unrealized_pnl, 0)}</td>
+                                    <td class="px-6 py-4 text-right font-mono ${m.pnlClass}">
+                                        <span>${formatPct(pos.unrealized_pnl_pct, 2)}</span>
+                                        ${m.profitAlertBadge}
+                                    </td>
+                                    <td class="px-6 py-4 text-center">
+                                        <input type="checkbox"
+                                               data-action="toggle-long-term"
+                                               data-symbol="${m.safeSymbol}"
+                                               data-order-id="${m.safeOrderId}"
+                                               aria-label="标记${m.safeSymbol}为长期持仓"
+                                               ${m.isLongTerm ? 'checked' : ''}
+                                               class="w-4 h-4 rounded border-gray-700 bg-gray-800 text-cyan-600 focus:ring-cyan-500 cursor-pointer">
+                                    </td>
+                                </tr>
+                            `;
+                        });
+                        tbody.replaceChildren(htmlToFragment(desktopRows.join('')));
+                        createIconsIn(tbody);
+                    }
+                    if (mobileToggleWrap) mobileToggleWrap.classList.add('hidden');
                 } else {
-                    mobileToggleWrap.classList.add('hidden');
+                    if (tbody) tbody.replaceChildren();
+                    if (mobileContainer) {
+                        const mobileVisiblePositions = !openPositionsMobileExpanded
+                            ? sortedPositions.slice(0, OPEN_POSITIONS_MOBILE_COLLAPSE_LIMIT)
+                            : sortedPositions;
+                        const mobileCards = mobileVisiblePositions.map((rawPos) => {
+                            const m = buildPositionViewModel(rawPos);
+                            const pos = m.pos;
+                            return `
+                                <div class="p-4 bg-gray-800/30 border border-gray-700 rounded-lg ${m.rowOpacity}">
+                                    <div class="flex justify-between items-start mb-3">
+                                        <div>
+                                            <div class="font-bold text-cyan-400 flex items-center gap-2">
+                                                ${m.safeSymbol}
+                                                ${m.incompleteBadge}
+                                                ${m.priceBadge}
+                                                ${m.isLongTerm ? '<span class="text-[10px] bg-cyan-900/40 text-cyan-400 px-1 rounded">LT</span>' : ''}
+                                                ${m.notifiedBadge}
+                                            </div>
+                                            <div class="text-[10px] text-gray-500 mt-1">${m.safeEntryTime}</div>
+                                        </div>
+                                        <div class="flex flex-col items-end gap-1">
+                                            <span class="${m.sideClass} text-[10px] border px-1.5 py-0.5 rounded font-bold">${m.safeSide}</span>
+                                            <div class="flex items-center gap-1">
+                                                <span class="${m.pnlClass} text-xs font-bold font-mono">${formatPct(pos.unrealized_pnl_pct, 2)}</span>
+                                                ${m.profitAlertBadge}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="space-y-2 text-xs">
+                                        <div class="flex justify-between">
+                                            <span class="text-gray-500">Unrealized PnL</span>
+                                            <span class="${m.pnlClass} font-mono font-bold">${formatSignedMoney(pos.unrealized_pnl, 0)}</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-gray-500">Notional</span>
+                                            <span class="text-gray-300 font-mono">${formatMoney(pos.notional, 0)}</span>
+                                        </div>
+                                        <div class="flex justify-between">
+                                            <span class="text-gray-500">Price</span>
+                                            <span class="text-gray-400 font-mono">${formatNumber(pos.entry_price, 3)} → ${formatNumber(pos.mark_price, 3)}</span>
+                                        </div>
+                                        <div class="flex justify-between items-center">
+                                            <span class="text-gray-500">Holding</span>
+                                            <span class="${m.holdingStyle} font-mono">${m.holdingIcon}${m.safeHoldingTime}</span>
+                                        </div>
+                                        <div class="flex justify-between items-center pt-2 border-t border-gray-800/50">
+                                            <span class="text-gray-500">Long-term</span>
+                                            <input type="checkbox"
+                                                   data-action="toggle-long-term"
+                                                   data-symbol="${m.safeSymbol}"
+                                                   data-order-id="${m.safeOrderId}"
+                                                   aria-label="标记${m.safeSymbol}为长期持仓"
+                                                   ${m.isLongTerm ? 'checked' : ''}
+                                                   class="w-4 h-4 rounded border-gray-700 bg-gray-800 text-cyan-600 focus:ring-cyan-500 cursor-pointer">
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        });
+                        mobileContainer.replaceChildren(htmlToFragment(mobileCards.join('')));
+                        createIconsIn(mobileContainer);
+                    }
+                    if (mobileToggleWrap && mobileToggleBtn) {
+                        if (hasMoreOnMobile) {
+                            mobileToggleWrap.classList.remove('hidden');
+                            mobileToggleBtn.textContent = openPositionsMobileExpanded
+                                ? '收起'
+                                : `展开全部 (${sortedPositions.length})`;
+                        } else {
+                            mobileToggleWrap.classList.add('hidden');
+                        }
+                    }
                 }
             }
-
-            // 重新渲染图标（因为是动态插入的 HTML）
-            lucide.createIcons();
 
             // Leverage
             const totalNotional = summary.total_notional;
@@ -1896,34 +2151,53 @@
 
         const HIDDEN_UPDATE_INTERVAL = 120000; // 2 minutes when tab is backgrounded
         let updateTimer = null;
-        let lastSuccessfulFetch = Date.now();
+        let lastSuccessfulFetch = 0;
+        let pollInFlight = false;
 
-        function scheduleNextFetch(delay = UPDATE_INTERVAL) {
-            if (updateTimer) {
+        function clearUpdateTimer() {
+            if (updateTimer !== null) {
                 clearTimeout(updateTimer);
                 updateTimer = null;
             }
-            updateTimer = setTimeout(async () => {
-                try {
-                    await fetchData();
-                    lastSuccessfulFetch = Date.now();
-                } finally {
-                    const nextInterval = document.visibilityState === 'hidden'
-                        ? HIDDEN_UPDATE_INTERVAL
-                        : UPDATE_INTERVAL;
-                    scheduleNextFetch(nextInterval);
-                }
+        }
+
+        function getPollingInterval() {
+            return document.visibilityState === 'hidden'
+                ? HIDDEN_UPDATE_INTERVAL
+                : UPDATE_INTERVAL;
+        }
+
+        function scheduleNextFetch(delay = getPollingInterval()) {
+            clearUpdateTimer();
+            updateTimer = setTimeout(() => {
+                updateTimer = null;
+                runPollCycle();
             }, delay);
+        }
+
+        async function runPollCycle() {
+            if (pollInFlight) return;
+            pollInFlight = true;
+            clearUpdateTimer();
+            try {
+                const coreOk = await fetchData();
+                if (coreOk) {
+                    lastSuccessfulFetch = Date.now();
+                }
+            } catch (error) {
+                console.error("Polling cycle error:", error);
+                logToTerminal(`轮询异常: ${error.message}`, "error");
+            } finally {
+                pollInFlight = false;
+                scheduleNextFetch(getPollingInterval());
+            }
         }
 
         function handleVisibilityChange() {
             if (document.visibilityState === 'visible') {
                 const elapsed = Date.now() - lastSuccessfulFetch;
-                if (elapsed >= UPDATE_INTERVAL) {
-                    fetchData().then(() => {
-                        lastSuccessfulFetch = Date.now();
-                        scheduleNextFetch(UPDATE_INTERVAL);
-                    });
+                if (lastSuccessfulFetch === 0 || elapsed >= UPDATE_INTERVAL) {
+                    runPollCycle();
                 } else {
                     scheduleNextFetch(Math.max(1000, UPDATE_INTERVAL - elapsed));
                 }
@@ -1932,13 +2206,24 @@
             }
         }
 
+        const onViewportChange = debounce(() => {
+            if (latestOpenPositionsData) {
+                renderOpenPositions(latestOpenPositionsData);
+            }
+            if (latestNoonReviewHistoryData && Array.isArray(latestNoonReviewHistoryData.rows) && latestNoonReviewHistoryData.rows.length > 0) {
+                renderNoonReviewHistory(latestNoonReviewHistoryData);
+            }
+        }, 100);
+        if (typeof mobileMediaQuery.addEventListener === 'function') {
+            mobileMediaQuery.addEventListener('change', onViewportChange);
+        } else if (typeof mobileMediaQuery.addListener === 'function') {
+            mobileMediaQuery.addListener(onViewportChange);
+        }
+
         document.addEventListener('visibilitychange', handleVisibilityChange);
 
         function startUpdateCycle() {
-            fetchData().then(() => {
-                lastSuccessfulFetch = Date.now();
-                scheduleNextFetch(UPDATE_INTERVAL);
-            });
+            runPollCycle();
         }
 
         // --- Start ---

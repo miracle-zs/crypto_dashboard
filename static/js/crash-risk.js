@@ -1,6 +1,9 @@
 (function () {
+    const crashRiskRoot = document.querySelector('.crash-risk-main');
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
-        window.lucide.createIcons({ attrs: { 'stroke-width': 1.6 } });
+        window.lucide.createIcons(
+            crashRiskRoot ? { nodes: [crashRiskRoot], attrs: { 'stroke-width': 1.6 } } : { attrs: { 'stroke-width': 1.6 } }
+        );
     }
     if (typeof window.initThemeToggle === 'function') {
         window.initThemeToggle();
@@ -17,6 +20,7 @@
         summaryWarning: document.getElementById('summary-warning'),
         summaryWatch: document.getElementById('summary-watch'),
         tableBody: document.getElementById('crash-risk-body'),
+        cards: document.getElementById('crash-risk-cards'),
         tableShell: document.querySelector('.table-shell'),
         emptyState: document.getElementById('crash-risk-empty'),
         emptyStateTitle: document.getElementById('crash-risk-empty-title'),
@@ -101,7 +105,14 @@
 
     function setRefreshState(text, tone = 'watch') {
         if (!els.refreshState) return;
-        els.refreshState.innerHTML = `<span class="status-dot"></span><span>${text}</span>`;
+        clearNode(els.refreshState);
+        const dot = document.createElement('span');
+        dot.className = 'status-dot';
+        dot.setAttribute('aria-hidden', 'true');
+        const label = document.createElement('span');
+        label.textContent = text;
+        els.refreshState.appendChild(dot);
+        els.refreshState.appendChild(label);
         els.refreshState.className = `status-pill ${tone}`;
     }
 
@@ -200,10 +211,10 @@
         }
 
         componentOrder.forEach((key) => {
-            const value = Number(componentScores[key] || 0);
+            const rawValue = componentScores[key];
             const chip = document.createElement('span');
             chip.className = 'component-chip';
-            chip.textContent = `${componentLabels[key] || key}: ${formatScore(value)}`;
+            chip.textContent = `${componentLabels[key] || key}: ${formatScore(rawValue)}`;
             els.detailComponents.appendChild(chip);
         });
 
@@ -230,9 +241,22 @@
         return scoreClass(row?.risk_score);
     }
 
+    function isDesktopViewport() {
+        return typeof window.matchMedia === 'function'
+            ? window.matchMedia('(min-width: 768px)').matches
+            : window.innerWidth >= 768;
+    }
+
+    function selectCrashRiskRow(row, rank, payload) {
+        state.selectedSymbol = row.symbol || null;
+        highlightSelectedRow();
+        renderDetail(row, rank, payload);
+    }
+
     function renderRows(payload) {
         const rows = Array.isArray(payload?.rows) ? payload.rows : [];
         clearNode(els.tableBody);
+        clearNode(els.cards);
 
         if (els.tableShell) {
             els.tableShell.classList.toggle('hidden', rows.length === 0);
@@ -241,55 +265,91 @@
             els.emptyState.classList.toggle('hidden', rows.length !== 0);
         }
 
+        const desktop = isDesktopViewport();
+        const fragment = document.createDocumentFragment();
+
         rows.forEach((row, index) => {
-            const tr = document.createElement('tr');
-            tr.dataset.symbol = row.symbol || '';
-            tr.tabIndex = 0;
-            tr.innerHTML = `
-                <td class="font-mono">${index + 1}</td>
-                <td class="symbol-cell">${escapeHtml(row.symbol)}</td>
-                <td><span class="score-pill ${rowRankClass(row)}">${formatScore(row.risk_score)}</span></td>
-                <td><span class="stage-pill ${stageClass(row.stage)}">${escapeHtml(formatStage(row.stage))}</span></td>
-                <td>
-                    <div class="driver-list">
-                        ${(Array.isArray(row.drivers) && row.drivers.length
-                            ? row.drivers.map((driver) => `<span class="driver-chip">${escapeHtml(driver)}</span>`).join('')
-                            : '<span class="driver-chip">No major driver</span>')}
-                    </div>
-                </td>
-                <td>
-                    <div class="flex flex-wrap gap-2">
-                        ${componentOrder
-                            .filter((key) => Object.prototype.hasOwnProperty.call(row.component_scores || {}, key))
-                            .map((key) => {
-                                const value = row.component_scores[key];
-                                const label = componentLabels[key] || key;
-                                return `<span class="component-chip">${label}: ${formatScore(value)}</span>`;
-                            })
-                            .join('')}
-                    </div>
-                </td>
-            `;
+            const driversHtml = (Array.isArray(row.drivers) && row.drivers.length
+                ? row.drivers.map((driver) => `<span class="driver-chip">${escapeHtml(driver)}</span>`).join('')
+                : '<span class="driver-chip">No major driver</span>');
+            const componentsHtml = componentOrder
+                .filter((key) => Object.prototype.hasOwnProperty.call(row.component_scores || {}, key))
+                .map((key) => {
+                    const value = row.component_scores[key];
+                    const label = componentLabels[key] || key;
+                    return `<span class="component-chip">${label}: ${formatScore(value)}</span>`;
+                })
+                .join('');
 
-            tr.addEventListener('click', () => {
-                state.selectedSymbol = row.symbol || null;
-                highlightSelectedRow();
-                renderDetail(row, index + 1, payload);
-            });
+            if (desktop && els.tableBody) {
+                const tr = document.createElement('tr');
+                tr.dataset.symbol = row.symbol || '';
+                tr.tabIndex = 0;
+                tr.innerHTML = `
+                    <td class="font-mono">${index + 1}</td>
+                    <td class="symbol-cell">${escapeHtml(row.symbol)}</td>
+                    <td><span class="score-pill ${rowRankClass(row)}">${formatScore(row.risk_score)}</span></td>
+                    <td><span class="stage-pill ${stageClass(row.stage)}">${escapeHtml(formatStage(row.stage))}</span></td>
+                    <td>
+                        <div class="driver-list">${driversHtml}</div>
+                    </td>
+                    <td>
+                        <div class="flex flex-wrap gap-2">${componentsHtml}</div>
+                    </td>
+                `;
 
-            tr.addEventListener('keydown', (event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    tr.click();
+                tr.addEventListener('click', () => selectCrashRiskRow(row, index + 1, payload));
+                tr.addEventListener('keydown', (event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        tr.click();
+                    }
+                });
+
+                if (row.symbol && row.symbol === state.selectedSymbol) {
+                    tr.classList.add('selected');
                 }
-            });
+                fragment.appendChild(tr);
+            } else if (!desktop && els.cards) {
+                const card = document.createElement('div');
+                card.className = 'mobile-row cursor-pointer';
+                card.dataset.symbol = row.symbol || '';
+                card.tabIndex = 0;
+                card.innerHTML = `
+                    <div class="flex justify-between items-center gap-2 mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-xs">#${index + 1}</span>
+                            <span class="symbol-cell text-base">${escapeHtml(row.symbol)}</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="score-pill ${rowRankClass(row)}">${formatScore(row.risk_score)}</span>
+                            <span class="stage-pill ${stageClass(row.stage)}">${escapeHtml(formatStage(row.stage))}</span>
+                        </div>
+                    </div>
+                    <div class="driver-list mt-2">${driversHtml}</div>
+                    ${componentsHtml ? `<div class="flex flex-wrap gap-2 mt-2">${componentsHtml}</div>` : ''}
+                `;
 
-            if (row.symbol && row.symbol === state.selectedSymbol) {
-                tr.classList.add('selected');
+                card.addEventListener('click', () => selectCrashRiskRow(row, index + 1, payload));
+                card.addEventListener('keydown', (event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        card.click();
+                    }
+                });
+
+                if (row.symbol && row.symbol === state.selectedSymbol) {
+                    card.classList.add('selected');
+                }
+                fragment.appendChild(card);
             }
-
-            els.tableBody.appendChild(tr);
         });
+
+        if (desktop && els.tableBody) {
+            els.tableBody.appendChild(fragment);
+        } else if (!desktop && els.cards) {
+            els.cards.appendChild(fragment);
+        }
 
         let selectedRow = rows.find((item) => item.symbol === state.selectedSymbol) || null;
         if (!selectedRow && rows.length > 0) {
@@ -302,10 +362,16 @@
     }
 
     function highlightSelectedRow() {
-        if (!els.tableBody) return;
-        Array.from(els.tableBody.querySelectorAll('tr')).forEach((tr) => {
-            tr.classList.toggle('selected', tr.dataset.symbol === state.selectedSymbol);
-        });
+        if (els.tableBody) {
+            Array.from(els.tableBody.querySelectorAll('tr')).forEach((tr) => {
+                tr.classList.toggle('selected', tr.dataset.symbol === state.selectedSymbol);
+            });
+        }
+        if (els.cards) {
+            Array.from(els.cards.querySelectorAll('[data-symbol]')).forEach((card) => {
+                card.classList.toggle('selected', card.dataset.symbol === state.selectedSymbol);
+            });
+        }
     }
 
     function setEmptyState(kind = 'empty') {
@@ -356,6 +422,7 @@
                 setEmptyState('error');
             }
             clearNode(els.tableBody);
+            clearNode(els.cards);
             renderDetail(null, 0, null);
             throw error;
         } finally {
@@ -379,6 +446,20 @@
         els.refreshBtn.addEventListener('click', () => {
             refreshCrashRisk().catch(() => {});
         });
+    }
+
+    if (typeof window.matchMedia === 'function') {
+        const desktopMq = window.matchMedia('(min-width: 768px)');
+        const onViewportChange = () => {
+            if (state.payload) {
+                renderRows(state.payload);
+            }
+        };
+        if (typeof desktopMq.addEventListener === 'function') {
+            desktopMq.addEventListener('change', onViewportChange);
+        } else if (typeof desktopMq.addListener === 'function') {
+            desktopMq.addListener(onViewportChange);
+        }
     }
 
     setEmptyState('empty');

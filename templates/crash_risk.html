@@ -18,7 +18,7 @@
             </div>
             <div class="snapshot-meta flex flex-wrap items-center gap-3">
                 <span id="crash-risk-window">Window: --</span>
-                <span id="crash-risk-refresh-state" class="status-pill"><span class="status-dot"></span><span>Idle</span></span>
+                <span id="crash-risk-refresh-state" class="status-pill"><span class="status-dot" aria-hidden="true"></span><span>Idle</span></span>
                 <button id="refresh-btn" class="refresh-btn" type="button">手动刷新</button>
             </div>
         </section>
@@ -55,21 +55,24 @@
                     </div>
                 </div>
 
-                <div class="table-wrap table-shell" tabindex="0" role="region" aria-label="Crash Risk Table">
-                    <table>
-                        <caption class="sr-only">结构性崩盘预警榜单</caption>
-                        <thead>
-                            <tr>
-                                <th scope="col" class="w-[72px]">Rank</th>
-                                <th scope="col">Symbol</th>
-                                <th scope="col" class="w-[110px]">Score</th>
-                                <th scope="col" class="w-[120px]">Stage</th>
-                                <th scope="col">Drivers</th>
-                                <th scope="col" class="w-[220px]">Components</th>
-                            </tr>
-                        </thead>
-                        <tbody id="crash-risk-body"></tbody>
-                    </table>
+                <div class="table-shell">
+                    <div class="hidden md:block table-wrap" tabindex="0" role="region" aria-label="Crash Risk Table">
+                        <table>
+                            <caption class="sr-only">结构性崩盘预警榜单</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col" class="w-[72px]">Rank</th>
+                                    <th scope="col">Symbol</th>
+                                    <th scope="col" class="w-[110px]">Score</th>
+                                    <th scope="col" class="w-[120px]">Stage</th>
+                                    <th scope="col">Drivers</th>
+                                    <th scope="col" class="w-[220px]">Components</th>
+                                </tr>
+                            </thead>
+                            <tbody id="crash-risk-body"></tbody>
+                        </table>
+                    </div>
+                    <div id="crash-risk-cards" class="md:hidden space-y-3"></div>
                 </div>
 
                 <div id="crash-risk-empty" class="empty-state hidden">

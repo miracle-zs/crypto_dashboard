@@ -16,7 +16,7 @@
                             <div class="metric-label">Total Equity</div>
                             <div class="text-l1 font-bold text-white mt-1 tracking-tight" id="disp-balance">--</div>
                         </div>
-                        <i data-lucide="wallet" class="text-gray-600"></i>
+                        <i data-lucide="wallet" class="text-gray-600" aria-hidden="true"></i>
                     </div>
                     
                     <div class="flex gap-4">
@@ -76,7 +76,7 @@
                 <div class="cyber-panel rounded-xl p-4 mt-6 panel-reveal kpi-card chart-card" role="button" tabindex="0" aria-label="Daily Trades Chart">
                     <div class="flex justify-between items-center mb-2">
                         <h2 class="text-sm font-bold text-gray-300 flex items-center">
-                            <i data-lucide="bar-chart-3" class="mr-2 w-4 h-4 text-cyan-400"></i> DAILY TRADES
+                            <i data-lucide="bar-chart-3" class="mr-2 w-4 h-4 text-cyan-400" aria-hidden="true"></i> DAILY TRADES
                         </h2>
                         <span class="text-[11px] text-gray-500">开单数量 & 金额 · 最近14天 · UTC+8</span>
                     </div>
@@ -87,10 +87,10 @@
                 <div class="cyber-panel rounded-xl p-4 mt-6 panel-reveal chart-card">
                     <div class="flex justify-between items-center mb-3">
                         <h2 class="text-sm font-bold text-gray-300 flex items-center">
-                            <i data-lucide="target" class="mr-2 w-4 h-4 text-emerald-400"></i> MONTHLY TARGET
+                            <i data-lucide="target" class="mr-2 w-4 h-4 text-emerald-400" aria-hidden="true"></i> MONTHLY TARGET
                         </h2>
-                        <button id="btn-open-target-modal" type="button" class="text-[11px] text-gray-500 hover:text-cyan-400 transition-colors" aria-label="设置月度目标">
-                            <i data-lucide="settings" class="w-3 h-3 inline"></i> 设置
+                        <button id="btn-open-target-modal" type="button" aria-haspopup="dialog" aria-controls="targetModal" class="text-[11px] text-gray-500 hover:text-cyan-400 transition-colors" aria-label="设置月度目标">
+                            <i data-lucide="settings" class="w-3 h-3 inline" aria-hidden="true"></i> 设置
                         </button>
                     </div>
                 <div class="flex justify-between items-end mb-2">
@@ -118,7 +118,7 @@
             <div class="cyber-panel rounded-xl p-6 flex flex-col panel-reveal">
             <div class="flex justify-between mb-4">
                 <h2 class="text-sm font-bold text-gray-300 flex items-center">
-                    <i data-lucide="activity" class="mr-2 w-4 h-4 text-cyan-400"></i> CUMULATIVE TRADE PNL
+                    <i data-lucide="activity" class="mr-2 w-4 h-4 text-cyan-400" aria-hidden="true"></i> CUMULATIVE TRADE PNL
                 </h2>
                 <div class="flex gap-2 text-[11px]">
                     <span class="px-2 py-1 bg-green-500/10 text-green-400 border border-green-500/20 rounded">WIN: <span id="disp-wins">0</span></span>
@@ -131,7 +131,7 @@
             <div class="mt-6 pt-6 border-t border-gray-800">
                 <div class="flex justify-between items-center mb-2">
                     <h2 class="text-sm font-bold text-gray-300 flex items-center">
-                        <i data-lucide="clock" class="mr-2 w-4 h-4 text-pink-400"></i> HOURLY PERFORMANCE
+                        <i data-lucide="clock" class="mr-2 w-4 h-4 text-pink-400" aria-hidden="true"></i> HOURLY PERFORMANCE
                     </h2>
                 </div>
                 <div id="hourlyChart" class="w-full min-h-[160px]"></div>
@@ -141,7 +141,7 @@
             <div class="mt-6 pt-6 border-t border-gray-800">
                 <div class="flex justify-between mb-2">
                     <h2 class="text-sm font-bold text-gray-300 flex items-center">
-                        <i data-lucide="scatter-chart" class="mr-2 w-4 h-4 text-purple-400"></i> DURATION ANALYSIS
+                        <i data-lucide="scatter-chart" class="mr-2 w-4 h-4 text-purple-400" aria-hidden="true"></i> DURATION ANALYSIS
                     </h2>
                     <span class="text-[11px] text-gray-500">Cut Losses Short, Let Profits Run</span>
                 </div>
@@ -332,10 +332,10 @@
 
 {% block modals %}
     <!-- Target Setting Modal -->
-    <dialog id="targetModal" class="cyber-panel rounded-xl p-6 w-80 max-w-[calc(100vw-2rem)] text-white m-auto">
+    <dialog id="targetModal" aria-labelledby="target-modal-title" aria-modal="true" class="cyber-panel rounded-xl p-6 w-80 max-w-[calc(100vw-2rem)] text-white m-auto">
         <form method="dialog">
-            <h2 class="text-lg font-bold text-white mb-4 flex items-center">
-                <i data-lucide="target" class="mr-2 w-5 h-5 text-emerald-400"></i> 设置月度目标
+            <h2 id="target-modal-title" class="text-lg font-bold text-white mb-4 flex items-center">
+                <i data-lucide="target" class="mr-2 w-5 h-5 text-emerald-400" aria-hidden="true"></i> 设置月度目标
             </h2>
             <div class="mb-4">
                 <label for="targetInput" class="text-[11px] text-gray-500 uppercase tracking-wider block">目标金额 (USDT)</label>

@@ -8,6 +8,10 @@
         showToast,
         updateLastUpdated,
         initThemeToggle,
+        formatUsd,
+        formatPct,
+        debounce,
+        createIconsIn,
     } = global;
 
     if (global.lucide && typeof global.lucide.createIcons === 'function') {
@@ -21,11 +25,7 @@
     const DASHBOARD_UPDATE_INTERVAL = 60000;
     const TRADE_LOG_MOBILE_COLLAPSE_LIMIT = 6;
     const TRADE_PAGE_SIZE = 10;
-    const usdFormatter = new Intl.NumberFormat('en-US', {
-        style: 'currency',
-        currency: 'USD',
-        maximumFractionDigits: 2
-    });
+    const mobileMediaQuery = window.matchMedia('(max-width: 767px)');
     let warnedConfig = false;
     let latestTrades = [];
     let tradeLogMobileExpanded = false;
@@ -37,17 +37,14 @@
     let dashboardAbortController = null;
     let tradePageRequestSeq = 0;
     let tradePageAbortController = null;
+    let dashboardPollTimer = null;
+    let lastDashboardFetchAt = 0;
+    let lastModalTriggerEl = null;
 
     function toFiniteNumber(value, fallback = 0) {
         if (value === null || value === undefined || value === '') return fallback;
         const num = Number(value);
         return Number.isFinite(num) ? num : fallback;
-    }
-
-    function formatUsd(value) {
-        if (value === null || value === undefined || value === '') return '--';
-        const amount = Number(value);
-        return Number.isFinite(amount) ? usdFormatter.format(amount) : '--';
     }
 
     function toggleTradeLogMobile() {
@@ -108,9 +105,9 @@
         if (visibleCount > 0) {
             const start = tradePageOffset + 1;
             const end = tradePageOffset + visibleCount;
-            pageInfoEl.innerText = `第 ${pageNumber} 页 · ${start}-${end}`;
+            pageInfoEl.textContent = `第 ${pageNumber} 页 · ${start}-${end}`;
         } else {
-            pageInfoEl.innerText = `第 ${pageNumber} 页 · 0 条`;
+            pageInfoEl.textContent = `第 ${pageNumber} 页 · 0 条`;
         }
 
         prevBtn.disabled = tradePageOffset <= 0;
@@ -195,6 +192,7 @@
             loadFundingSummary();
             await tradesPromise;
             if (requestSeq !== dashboardRequestSeq) return;
+            lastDashboardFetchAt = Date.now();
             updateLastUpdated();
         } catch (error) {
             if (error && error.name === 'AbortError') return;
@@ -254,7 +252,7 @@
         const totalPnl = toFiniteNumber(safeStats.total_pnl, NaN);
         const pnlEl = document.getElementById('disp-pnl');
         if (pnlEl) {
-            pnlEl.innerText = formatUsd(totalPnl);
+            pnlEl.textContent = formatUsd(totalPnl);
             pnlEl.className = `text-l2 font-bold pulse-text ${Number.isFinite(totalPnl) && totalPnl < 0 ? 'text-red-500' : 'text-green-400'}`;
         }
 
@@ -263,51 +261,50 @@
         const roi = initialCapital > 0 && Number.isFinite(totalPnl) ? (totalPnl / initialCapital) * 100 : NaN;
         const roiEl = document.getElementById('disp-roi');
         if (roiEl) {
-            roiEl.innerText = Number.isFinite(roi) ? `${roi.toFixed(2)}%` : '--%';
+            roiEl.textContent = formatPct(roi, 2);
             roiEl.className = `text-l2 font-bold ${Number.isFinite(roi) && roi < 0 ? 'text-red-500' : 'text-green-400'}`;
         }
 
         const feesEl = document.getElementById('disp-fees');
-        if (feesEl) feesEl.innerText = formatUsd(safeStats.total_fees);
+        if (feesEl) feesEl.textContent = formatUsd(safeStats.total_fees);
         const winsEl = document.getElementById('disp-wins');
-        if (winsEl) winsEl.innerText = String(toFiniteNumber(safeStats.win_count, 0));
+        if (winsEl) winsEl.textContent = String(toFiniteNumber(safeStats.win_count, 0));
         const lossesEl = document.getElementById('disp-losses');
-        if (lossesEl) lossesEl.innerText = String(toFiniteNumber(safeStats.loss_count, 0));
+        if (lossesEl) lossesEl.textContent = String(toFiniteNumber(safeStats.loss_count, 0));
 
         // 高级指标
         const winRate = toFiniteNumber(safeStats.win_rate, NaN);
         const winRateEl = document.getElementById('metric-winrate');
         const winRateBar = document.getElementById('bar-winrate');
-        if (winRateEl) winRateEl.innerText = Number.isFinite(winRate) ? `${winRate.toFixed(1)}%` : '--%';
+        if (winRateEl) winRateEl.textContent = formatPct(winRate, 1);
         if (winRateBar) winRateBar.style.width = `${Number.isFinite(winRate) ? Math.min(Math.max(winRate, 0), 100) : 0}%`;
 
         const rr = toFiniteNumber(safeStats.risk_reward_ratio, NaN);
         const rrEl = document.getElementById('metric-rr');
         if (rrEl) {
-            rrEl.innerText = Number.isFinite(rr) ? rr.toFixed(2) : '--';
+            rrEl.textContent = Number.isFinite(rr) ? rr.toFixed(2) : '--';
             rrEl.className = `text-l2 font-bold mt-1 ${Number.isFinite(rr) && rr >= 1.5 ? 'text-amber-400' : 'text-gray-500'}`;
         }
 
         const pf = toFiniteNumber(safeStats.profit_factor, NaN);
         const pfEl = document.getElementById('metric-pf');
         if (pfEl) {
-            pfEl.innerText = Number.isFinite(pf) ? pf.toFixed(2) : '--';
+            pfEl.textContent = Number.isFinite(pf) ? pf.toFixed(2) : '--';
             pfEl.className = `text-l2 font-bold mt-1 ${Number.isFinite(pf) && pf >= 2 ? 'text-green-400' : 'text-gray-400'}`;
         }
 
         const ev = toFiniteNumber(safeStats.expected_value, NaN);
         const evEl = document.getElementById('metric-ev');
         if (evEl) {
-            evEl.innerText = Number.isFinite(ev) ? `$${ev.toFixed(0)}` : '--';
+            evEl.textContent = formatUsd(ev, 0);
             evEl.className = `text-l3 font-bold mt-1 ${Number.isFinite(ev) && ev < 0 ? 'text-red-400' : 'text-emerald-400'}`;
         }
 
         // Kelly
         const kelly = toFiniteNumber(safeStats.kelly_criterion, 0);
-        const kellyPct = (kelly * 100).toFixed(1);
         const kellyEl = document.getElementById('metric-kelly');
         if (kellyEl) {
-            kellyEl.innerText = kelly > 0 ? `${kellyPct}%` : '0%';
+            kellyEl.textContent = kelly > 0 ? formatPct(kelly * 100, 1) : '0%';
             kellyEl.className = `text-l2 font-bold mt-2 ${kelly > 0.2 ? 'text-purple-400' : 'text-gray-500'}`;
         }
 
@@ -315,7 +312,7 @@
         const sqn = toFiniteNumber(safeStats.sqn, NaN);
         const sqnEl = document.getElementById('metric-sqn');
         if (sqnEl) {
-            sqnEl.innerText = Number.isFinite(sqn) ? sqn.toFixed(2) : '--';
+            sqnEl.textContent = Number.isFinite(sqn) ? sqn.toFixed(2) : '--';
             let sqnColor = 'text-gray-500';
             if (Number.isFinite(sqn)) {
                 if (sqn > 1.6) sqnColor = 'text-blue-400';
@@ -329,7 +326,7 @@
         const currentStreak = toFiniteNumber(safeStats.current_streak, 0);
         const streakEl = document.getElementById('metric-streak');
         if (streakEl) {
-            streakEl.innerText = currentStreak > 0 ? `+${currentStreak} W` : `${currentStreak} L`;
+            streakEl.textContent = currentStreak > 0 ? `+${currentStreak} W` : `${currentStreak} L`;
             streakEl.className = `text-l3 font-bold mt-1 ${currentStreak > 0 ? 'text-green-400' : 'text-red-500'}`;
         }
 
@@ -337,20 +334,20 @@
         const worstEl = document.getElementById('metric-streak-worst');
         if (bestEl && worstEl) {
             if (totalTrades > 0) {
-                bestEl.innerText = `+${toFiniteNumber(safeStats.best_win_streak, 0)} W`;
-                worstEl.innerText = `-${Math.abs(toFiniteNumber(safeStats.worst_loss_streak, 0))} L`;
+                bestEl.textContent = `+${toFiniteNumber(safeStats.best_win_streak, 0)} W`;
+                worstEl.textContent = `-${Math.abs(toFiniteNumber(safeStats.worst_loss_streak, 0))} L`;
             } else {
-                bestEl.innerText = '--';
-                worstEl.innerText = '--';
+                bestEl.textContent = '--';
+                worstEl.textContent = '--';
             }
         }
 
         const singleLossEl = document.getElementById('metric-mdd');
         if (singleLossEl) {
             const maxSingleLoss = toFiniteNumber(safeStats.max_single_loss, NaN);
-            singleLossEl.innerText = (safeStats.max_single_loss == null || !Number.isFinite(maxSingleLoss))
+            singleLossEl.textContent = (safeStats.max_single_loss == null || !Number.isFinite(maxSingleLoss))
                 ? '--'
-                : `-$${Math.abs(maxSingleLoss)}`;
+                : formatUsd(-Math.abs(maxSingleLoss), 2);
         }
 
         renderChart(Array.isArray(safeStats.equity_curve) ? safeStats.equity_curve : []);
@@ -376,6 +373,22 @@
     let hourlyChartInstance = null;
     let dailyTradesChartInstance = null;
 
+    function updateDashboardChartsTheme(dark) {
+        const mode = dark ? 'dark' : 'light';
+        const borderColor = dark ? '#334155' : '#e2e8f0';
+        const themeUpdate = {
+            theme: { mode },
+            grid: { borderColor },
+            tooltip: { theme: mode },
+        };
+        [equityChartInstance, durationChartInstance, hourlyChartInstance, dailyTradesChartInstance]
+            .forEach((instance) => {
+                if (instance) {
+                    instance.updateOptions(themeUpdate);
+                }
+            });
+    }
+
     function renderChart(dataPointsRaw) {
         const container = document.querySelector("#equityChart");
         if (!container) return;
@@ -384,16 +397,25 @@
             : [];
         const categories = dataPoints.map((_, i) => i === 0 ? 'Start' : i);
 
+        if (equityChartInstance) {
+            equityChartInstance.updateOptions({
+                xaxis: { categories },
+                series: [{ name: 'Cumulative Trade PnL', data: dataPoints }],
+            });
+            return;
+        }
+
+        const isDark = document.body.classList.contains('dark-mode');
         const options = {
             chart: {
                 type: 'area',
                 height: 250,
                 toolbar: { show: false },
                 background: 'transparent',
-                fontFamily: 'Share Tech Mono'
+                fontFamily: 'Space Mono'
             },
             series: [{ name: 'Cumulative Trade PnL', data: dataPoints }],
-            theme: { mode: document.body.classList.contains('dark-mode') ? 'dark' : 'light' },
+            theme: { mode: isDark ? 'dark' : 'light' },
             stroke: { curve: 'smooth', width: 2.5, colors: ['#0ea5e9'] },
             fill: {
                 type: 'gradient',
@@ -406,7 +428,7 @@
                 }
             },
             dataLabels: { enabled: false },
-            grid: { borderColor: document.body.classList.contains('dark-mode') ? '#334155' : '#e2e8f0', strokeDashArray: 4 },
+            grid: { borderColor: isDark ? '#334155' : '#e2e8f0', strokeDashArray: 4 },
             xaxis: {
                 categories: categories,
                 labels: { style: { colors: '#64748b' }, show: false }, // Hide labels if too many
@@ -422,12 +444,9 @@
                     }
                 }
             },
-            tooltip: { theme: document.body.classList.contains('dark-mode') ? 'dark' : 'light' }
+            tooltip: { theme: isDark ? 'dark' : 'light' }
         };
 
-        if (equityChartInstance) {
-            equityChartInstance.destroy();
-        }
         equityChartInstance = new ApexCharts(container, options);
         equityChartInstance.render();
     }
@@ -456,22 +475,32 @@
             }
         });
 
+        if (durationChartInstance) {
+            durationChartInstance.updateSeries([
+                { name: 'Wins', data: wins },
+                { name: 'Losses', data: losses }
+            ]);
+            return;
+        }
+
+        const isDark = document.body.classList.contains('dark-mode');
         const options = {
             chart: {
                 type: 'scatter',
                 height: 200,
                 toolbar: { show: false },
                 background: 'transparent',
-                fontFamily: 'Share Tech Mono',
+                fontFamily: 'Space Mono',
                 zoom: { enabled: true, type: 'xy' }
             },
+            theme: { mode: isDark ? 'dark' : 'light' },
             series: [
                 { name: 'Wins', data: wins },
                 { name: 'Losses', data: losses }
             ],
             colors: ['#10b981', '#ef4444'], // Green, Red
             grid: {
-                borderColor: document.body.classList.contains('dark-mode') ? '#334155' : '#e2e8f0',
+                borderColor: isDark ? '#334155' : '#e2e8f0',
                 strokeDashArray: 4,
                 xaxis: { lines: { show: true } },
                 yaxis: { lines: { show: true } },
@@ -494,7 +523,7 @@
             },
             markers: { size: 4, strokeWidth: 0, hover: { size: 6 } },
             tooltip: {
-                theme: document.body.classList.contains('dark-mode') ? 'dark' : 'light',
+                theme: isDark ? 'dark' : 'light',
                 custom: function({ seriesIndex, dataPointIndex, w }) {
                     const data = w?.config?.series?.[seriesIndex]?.data?.[dataPointIndex];
                     if (!data) return '';
@@ -513,9 +542,6 @@
             }
         };
 
-        if (durationChartInstance) {
-            durationChartInstance.destroy();
-        }
         durationChartInstance = new ApexCharts(container, options);
         durationChartInstance.render();
     }
@@ -526,15 +552,25 @@
         const source = Array.isArray(hourlyPnlRaw) ? hourlyPnlRaw : [];
         const hourlyPnL = Array.from({ length: 24 }, (_, i) => toFiniteNumber(source[i], 0));
 
+        if (hourlyChartInstance) {
+            hourlyChartInstance.updateSeries([{
+                name: 'Net PnL',
+                data: hourlyPnL
+            }]);
+            return;
+        }
+
+        const isDark = document.body.classList.contains('dark-mode');
         // 2. Configure Chart
         const options = {
             chart: {
                 type: 'bar',
                 height: 200,
                 toolbar: { show: false },
-                fontFamily: 'Share Tech Mono',
+                fontFamily: 'Space Mono',
                 background: 'transparent'
             },
+            theme: { mode: isDark ? 'dark' : 'light' },
             series: [{
                 name: 'Net PnL',
                 data: hourlyPnL
@@ -559,7 +595,7 @@
             },
             dataLabels: { enabled: false },
             grid: {
-                borderColor: document.body.classList.contains('dark-mode') ? '#334155' : '#e2e8f0',
+                borderColor: isDark ? '#334155' : '#e2e8f0',
                 strokeDashArray: 4,
                 yaxis: { lines: { show: true } },
                 xaxis: { lines: { show: false } }
@@ -589,7 +625,7 @@
                 }
             },
             tooltip: {
-                theme: document.body.classList.contains('dark-mode') ? 'dark' : 'light',
+                theme: isDark ? 'dark' : 'light',
                 y: {
                     formatter: function (val) {
                         const n = Number(val);
@@ -599,9 +635,6 @@
             }
         };
 
-        if (hourlyChartInstance) {
-            hourlyChartInstance.destroy();
-        }
         hourlyChartInstance = new ApexCharts(container, options);
         hourlyChartInstance.render();
     }
@@ -629,14 +662,27 @@
         const tradeCounts = recentData.map(d => toFiniteNumber(d?.trade_count, 0));
         const totalAmounts = recentData.map(d => toFiniteNumber(d?.total_amount, 0));
 
+        if (dailyTradesChartInstance) {
+            dailyTradesChartInstance.updateOptions({
+                xaxis: { categories: dates },
+                series: [
+                    { name: '开单数量', type: 'column', data: tradeCounts },
+                    { name: '开单金额', type: 'line', data: totalAmounts }
+                ],
+            });
+            return;
+        }
+
+        const isDark = document.body.classList.contains('dark-mode');
         const options = {
             chart: {
                 type: 'line',
                 height: 180,
                 toolbar: { show: false },
-                fontFamily: 'Share Tech Mono',
+                fontFamily: 'Space Mono',
                 background: 'transparent'
             },
+            theme: { mode: isDark ? 'dark' : 'light' },
             series: [
                 {
                     name: '开单数量',
@@ -662,7 +708,7 @@
             },
             dataLabels: { enabled: false },
             tooltip: {
-                theme: document.body.classList.contains('dark-mode') ? 'dark' : 'light',
+                theme: isDark ? 'dark' : 'light',
                 shared: true,
                 intersect: false,
                 y: {
@@ -676,7 +722,7 @@
                 }
             },
             grid: {
-                borderColor: document.body.classList.contains('dark-mode') ? '#334155' : '#e2e8f0',
+                borderColor: isDark ? '#334155' : '#e2e8f0',
                 strokeDashArray: 4
             },
             xaxis: {
@@ -729,9 +775,6 @@
             }
         };
 
-        if (dailyTradesChartInstance) {
-            dailyTradesChartInstance.destroy();
-        }
         dailyTradesChartInstance = new ApexCharts(container, options);
         dailyTradesChartInstance.render();
     }
@@ -739,148 +782,173 @@
     // ============================================
     // 4. 表格渲染
     // ============================================
+    function htmlToFragment(html) {
+        const tpl = document.createElement('template');
+        tpl.innerHTML = html;
+        const frag = document.createDocumentFragment();
+        frag.appendChild(tpl.content);
+        return frag;
+    }
+
     function renderTable(tradeData) {
         const tbody = document.getElementById('trade-table-body');
         const mobileContainer = document.getElementById('trade-list-mobile');
         const mobileToggleWrap = document.getElementById('trade-list-mobile-toggle-wrap');
         const mobileToggleBtn = document.getElementById('trade-list-mobile-toggle');
-        const isMobile = window.matchMedia('(max-width: 767px)').matches;
-
-        if (tbody) tbody.innerHTML = '';
-        if (mobileContainer) mobileContainer.innerHTML = '';
+        const isMobile = mobileMediaQuery.matches;
 
         // Reverse to show latest first
         const safeTradeData = Array.isArray(tradeData) ? tradeData : [];
         const reversedData = [...safeTradeData].reverse();
 
         if (reversedData.length === 0) {
-            if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="px-6 py-8 text-center text-gray-500">暂无交易记录</td></tr>';
-            if (mobileContainer) mobileContainer.innerHTML = '<div class="text-center text-gray-500 py-8">暂无交易记录</div>';
+            if (isMobile) {
+                if (tbody) tbody.replaceChildren();
+                if (mobileContainer) {
+                    mobileContainer.replaceChildren(htmlToFragment('<div class="text-center text-gray-500 py-8">暂无交易记录</div>'));
+                }
+            } else {
+                if (mobileContainer) mobileContainer.replaceChildren();
+                if (tbody) {
+                    tbody.replaceChildren(htmlToFragment('<tr><td colspan="8" class="px-6 py-8 text-center text-gray-500">暂无交易记录</td></tr>'));
+                }
+            }
             if (mobileToggleWrap) mobileToggleWrap.classList.add('hidden');
             return;
         }
 
         const hasMoreOnMobile = reversedData.length > TRADE_LOG_MOBILE_COLLAPSE_LIMIT;
-        const mobileVisibleData = (isMobile && !tradeLogMobileExpanded)
-            ? reversedData.slice(0, TRADE_LOG_MOBILE_COLLAPSE_LIMIT)
-            : reversedData;
 
-        const rows = reversedData.map(t => {
-            const isWin = toFiniteNumber(t?.pnl_net, 0) > 0;
-            // Parse date string MM-DD HH:MM
-            const rawTime = String(t?.entry_time || '');
-            const dateParts = rawTime.split(' ');
-            const dateStr = dateParts[0] ? dateParts[0].substring(5) : ''; // Remove YYYY-
-            const timeStr = dateParts[1] ? dateParts[1].substring(0, 5) : ''; // HH:MM
-            const safeDateStr = escapeHtml(dateStr);
-            const safeTimeStr = escapeHtml(timeStr);
-            const safeSymbol = escapeHtml(t?.symbol || '--');
-            const safeHoldingTime = escapeHtml(t?.holding_time || '--');
-            const safeSide = escapeHtml(t?.side || '--');
-            const safeEntryPrice = escapeHtml(t?.entry_price ?? '--');
-            const safeExitPrice = escapeHtml(t?.exit_price ?? '--');
-            const safePnlNet = escapeHtml(t?.pnl_net ?? '--');
-            const safeReturnRate = escapeHtml(t?.return_rate ?? '--');
+        if (!isMobile) {
+            if (mobileContainer) mobileContainer.replaceChildren();
+            if (tbody) {
+                const rows = reversedData.map(t => {
+                    const isWin = toFiniteNumber(t?.pnl_net, 0) > 0;
+                    // Parse date string MM-DD HH:MM
+                    const rawTime = String(t?.entry_time || '');
+                    const dateParts = rawTime.split(' ');
+                    const dateStr = dateParts[0] ? dateParts[0].substring(5) : ''; // Remove YYYY-
+                    const timeStr = dateParts[1] ? dateParts[1].substring(0, 5) : ''; // HH:MM
+                    const safeDateStr = escapeHtml(dateStr);
+                    const safeTimeStr = escapeHtml(timeStr);
+                    const safeSymbol = escapeHtml(t?.symbol || '--');
+                    const safeHoldingTime = escapeHtml(t?.holding_time || '--');
+                    const safeSide = escapeHtml(t?.side || '--');
+                    const safeEntryPrice = escapeHtml(t?.entry_price ?? '--');
+                    const safeExitPrice = escapeHtml(t?.exit_price ?? '--');
+                    const safePnlNet = escapeHtml(t?.pnl_net ?? '--');
+                    const safeReturnRate = escapeHtml(t?.return_rate ?? '--');
 
-            // Desktop Table Row
-            return `
-                <tr class="table-row hover:bg-white/5 transition-colors border-b border-gray-800">
-                    <td class="px-6 py-4">
-                        <div class="text-white font-bold">${safeTimeStr}</div>
-                        <div class="text-[11px] text-gray-500">${safeDateStr}</div>
-                    </td>
-                    <td class="px-6 py-4 font-bold text-cyan-400">${safeSymbol}</td>
-                    <td class="px-6 py-4 text-xs font-mono">${safeHoldingTime}</td>
-                    <td class="px-6 py-4">
-                        <span class="${t?.side === 'LONG' ? 'text-green-400 border-green-500/30' : 'text-red-400 border-red-500/30'} text-xs border px-1 rounded">
-                            ${safeSide}
-                        </span>
-                    </td>
-                    <td class="px-6 py-4 text-xs font-mono">${safeEntryPrice} → ${safeExitPrice}</td>
-                    <td class="px-6 py-4 text-right font-mono ${isWin ? 'text-green-400' : 'text-red-500'}">
-                        ${isWin ? '+' : ''}${safePnlNet}
-                    </td>
-                    <td class="px-6 py-4 text-right font-mono ${isWin ? 'text-green-400' : 'text-red-500'}">
-                        ${safeReturnRate}
-                    </td>
-                    <td class="px-6 py-4 text-center">
-                        <span class="text-[11px] px-2 py-1 rounded ${isWin ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'}">
-                            ${isWin ? 'WIN' : 'LOSS'}
-                        </span>
-                    </td>
-                </tr>
-            `;
-        });
-        if (tbody) tbody.innerHTML = rows.join('');
-
-        const cards = mobileVisibleData.map(t => {
-            const isWin = toFiniteNumber(t?.pnl_net, 0) > 0;
-            const rawTime = String(t?.entry_time || '');
-            const dateParts = rawTime.split(' ');
-            const dateStr = dateParts[0] ? dateParts[0].substring(5) : '';
-            const timeStr = dateParts[1] ? dateParts[1].substring(0, 5) : '';
-            const safeDateStr = escapeHtml(dateStr);
-            const safeTimeStr = escapeHtml(timeStr);
-            const safeSymbol = escapeHtml(t?.symbol || '--');
-            const safeHoldingTime = escapeHtml(t?.holding_time || '--');
-            const safeSide = escapeHtml(t?.side || '--');
-            const safeEntryPrice = escapeHtml(t?.entry_price ?? '--');
-            const safeExitPrice = escapeHtml(t?.exit_price ?? '--');
-            const safePnlNet = escapeHtml(t?.pnl_net ?? '--');
-            const safeReturnRate = escapeHtml(t?.return_rate ?? '--');
-
-            return `
-                <div class="p-4 bg-gray-800/30 border border-gray-700/50 rounded-lg hover:border-gray-600 transition-colors">
-                    <div class="flex justify-between items-start mb-3 border-b border-gray-700/50 pb-2">
-                        <div class="flex flex-col">
-                            <span class="font-bold text-white text-base">${safeSymbol}</span>
-                            <span class="text-[10px] text-gray-500">${safeDateStr} ${safeTimeStr}</span>
-                        </div>
-                        <div class="flex flex-col items-end gap-1">
-                            <span class="${t?.side === 'LONG' ? 'text-green-400 border-green-500/30' : 'text-red-400 border-red-500/30'} text-[10px] border px-1.5 py-0.5 rounded font-bold">
-                                ${safeSide}
-                            </span>
-                            <span class="text-[10px] ${isWin ? 'text-green-400' : 'text-red-400'} font-bold">
-                                ${isWin ? 'WIN' : 'LOSS'}
-                            </span>
-                        </div>
-                    </div>
-
-                    <div class="space-y-2 text-sm">
-                        <div class="flex justify-between items-center">
-                            <span class="text-gray-500 text-xs">PnL (Net)</span>
-                            <span class="font-mono font-bold ${isWin ? 'text-green-400' : 'text-red-500'}">
+                    return `
+                        <tr class="table-row hover:bg-white/5 transition-colors border-b border-gray-800">
+                            <td class="px-6 py-4">
+                                <div class="text-white font-bold">${safeTimeStr}</div>
+                                <div class="text-[11px] text-gray-500">${safeDateStr}</div>
+                            </td>
+                            <td class="px-6 py-4 font-bold text-cyan-400">${safeSymbol}</td>
+                            <td class="px-6 py-4 text-xs font-mono">${safeHoldingTime}</td>
+                            <td class="px-6 py-4">
+                                <span class="${t?.side === 'LONG' ? 'text-green-400 border-green-500/30' : 'text-red-400 border-red-500/30'} text-xs border px-1 rounded">
+                                    ${safeSide}
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 text-xs font-mono">${safeEntryPrice} → ${safeExitPrice}</td>
+                            <td class="px-6 py-4 text-right font-mono ${isWin ? 'text-green-400' : 'text-red-500'}">
                                 ${isWin ? '+' : ''}${safePnlNet}
-                            </span>
-                        </div>
-                        <div class="flex justify-between items-center">
-                            <span class="text-gray-500 text-xs">ROI</span>
-                            <span class="font-mono ${isWin ? 'text-green-400' : 'text-red-500'}">
+                            </td>
+                            <td class="px-6 py-4 text-right font-mono ${isWin ? 'text-green-400' : 'text-red-500'}">
                                 ${safeReturnRate}
-                            </span>
+                            </td>
+                            <td class="px-6 py-4 text-center">
+                                <span class="text-[11px] px-2 py-1 rounded ${isWin ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'}">
+                                    ${isWin ? 'WIN' : 'LOSS'}
+                                </span>
+                            </td>
+                        </tr>
+                    `;
+                });
+                tbody.replaceChildren(htmlToFragment(rows.join('')));
+                createIconsIn(tbody);
+            }
+            if (mobileToggleWrap) mobileToggleWrap.classList.add('hidden');
+            return;
+        }
+
+        if (tbody) tbody.replaceChildren();
+        if (mobileContainer) {
+            const mobileVisibleData = !tradeLogMobileExpanded
+                ? reversedData.slice(0, TRADE_LOG_MOBILE_COLLAPSE_LIMIT)
+                : reversedData;
+            const cards = mobileVisibleData.map(t => {
+                const isWin = toFiniteNumber(t?.pnl_net, 0) > 0;
+                const rawTime = String(t?.entry_time || '');
+                const dateParts = rawTime.split(' ');
+                const dateStr = dateParts[0] ? dateParts[0].substring(5) : '';
+                const timeStr = dateParts[1] ? dateParts[1].substring(0, 5) : '';
+                const safeDateStr = escapeHtml(dateStr);
+                const safeTimeStr = escapeHtml(timeStr);
+                const safeSymbol = escapeHtml(t?.symbol || '--');
+                const safeHoldingTime = escapeHtml(t?.holding_time || '--');
+                const safeSide = escapeHtml(t?.side || '--');
+                const safeEntryPrice = escapeHtml(t?.entry_price ?? '--');
+                const safeExitPrice = escapeHtml(t?.exit_price ?? '--');
+                const safePnlNet = escapeHtml(t?.pnl_net ?? '--');
+                const safeReturnRate = escapeHtml(t?.return_rate ?? '--');
+
+                return `
+                    <div class="p-4 bg-gray-800/30 border border-gray-700/50 rounded-lg hover:border-gray-600 transition-colors">
+                        <div class="flex justify-between items-start mb-3 border-b border-gray-700/50 pb-2">
+                            <div class="flex flex-col">
+                                <span class="font-bold text-white text-base">${safeSymbol}</span>
+                                <span class="text-[10px] text-gray-500">${safeDateStr} ${safeTimeStr}</span>
+                            </div>
+                            <div class="flex flex-col items-end gap-1">
+                                <span class="${t?.side === 'LONG' ? 'text-green-400 border-green-500/30' : 'text-red-400 border-red-500/30'} text-[10px] border px-1.5 py-0.5 rounded font-bold">
+                                    ${safeSide}
+                                </span>
+                                <span class="text-[10px] ${isWin ? 'text-green-400' : 'text-red-400'} font-bold">
+                                    ${isWin ? 'WIN' : 'LOSS'}
+                                </span>
+                            </div>
                         </div>
-                         <div class="flex justify-between items-center">
-                            <span class="text-gray-500 text-xs">Price</span>
-                            <span class="font-mono text-xs text-gray-300">
-                                ${safeEntryPrice} → ${safeExitPrice}
-                            </span>
-                        </div>
-                        <div class="flex justify-between items-center">
-                            <span class="text-gray-500 text-xs">Duration</span>
-                            <span class="font-mono text-xs text-gray-300">
-                                ${safeHoldingTime}
-                            </span>
+
+                        <div class="space-y-2 text-sm">
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-500 text-xs">PnL (Net)</span>
+                                <span class="font-mono font-bold ${isWin ? 'text-green-400' : 'text-red-500'}">
+                                    ${isWin ? '+' : ''}${safePnlNet}
+                                </span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-500 text-xs">ROI</span>
+                                <span class="font-mono ${isWin ? 'text-green-400' : 'text-red-500'}">
+                                    ${safeReturnRate}
+                                </span>
+                            </div>
+                             <div class="flex justify-between items-center">
+                                <span class="text-gray-500 text-xs">Price</span>
+                                <span class="font-mono text-xs text-gray-300">
+                                    ${safeEntryPrice} → ${safeExitPrice}
+                                </span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-500 text-xs">Duration</span>
+                                <span class="font-mono text-xs text-gray-300">
+                                    ${safeHoldingTime}
+                                </span>
+                            </div>
                         </div>
                     </div>
-                </div>
-            `;
-        });
-        if (mobileContainer) mobileContainer.innerHTML = cards.join('');
+                `;
+            });
+            mobileContainer.replaceChildren(htmlToFragment(cards.join('')));
+            createIconsIn(mobileContainer);
+        }
 
         if (mobileToggleWrap && mobileToggleBtn) {
-            if (isMobile && hasMoreOnMobile) {
+            if (hasMoreOnMobile) {
                 mobileToggleWrap.classList.remove('hidden');
-                mobileToggleBtn.innerText = tradeLogMobileExpanded
+                mobileToggleBtn.textContent = tradeLogMobileExpanded
                     ? '收起'
                     : `展开全部 (${reversedData.length})`;
             } else {
@@ -1005,13 +1073,13 @@
         const remaining = Math.max(target - current, 0);
 
         // 更新显示
-        currentEl.innerText = `$${current.toLocaleString()}`;
+        currentEl.textContent = formatUsd(current, 0);
         currentEl.className = `text-l2 font-bold ${current >= 0 ? 'text-emerald-400' : 'text-red-400'}`;
 
-        targetEl.innerText = `$${target.toLocaleString()}`;
+        targetEl.textContent = formatUsd(target, 0);
         progressBar.style.width = `${progress}%`;
-        progressPct.innerText = `${progress.toFixed(1)}%`;
-        remainingEl.innerText = `$${remaining.toLocaleString()}`;
+        progressPct.textContent = formatPct(progress, 1);
+        remainingEl.textContent = formatUsd(remaining, 0);
 
         // 根据进度改变颜色
         if (progress >= 100) {
@@ -1027,6 +1095,8 @@
     }
 
     function openTargetModal() {
+        const triggerBtn = document.getElementById('btn-open-target-modal');
+        lastModalTriggerEl = document.activeElement instanceof HTMLElement ? document.activeElement : triggerBtn;
         const modal = document.getElementById('targetModal');
         if (modal && typeof modal.showModal === 'function') {
             if (!modal.open) {
@@ -1044,17 +1114,30 @@
             .catch(error => console.error("Error fetching monthly target:", error));
     }
 
+    function restoreTargetModalFocus() {
+        const focusTarget = (lastModalTriggerEl && lastModalTriggerEl.isConnected)
+            ? lastModalTriggerEl
+            : document.getElementById('btn-open-target-modal');
+        lastModalTriggerEl = null;
+        if (focusTarget && typeof focusTarget.focus === 'function') {
+            focusTarget.focus();
+        }
+    }
+
     function closeTargetModal() {
         const modal = document.getElementById('targetModal');
         if (modal && typeof modal.close === 'function') {
             if (modal.open) {
                 modal.close();
+                return;
             }
         }
+        restoreTargetModalFocus();
     }
 
     const targetModalElement = document.getElementById('targetModal');
     if (targetModalElement) {
+        targetModalElement.addEventListener('close', restoreTargetModalFocus);
         targetModalElement.addEventListener('click', (e) => {
             const rect = targetModalElement.getBoundingClientRect();
             const isInDialog = (
@@ -1114,17 +1197,62 @@
     global.goToNextTradePage = goToNextTradePage;
     global.jumpToTradePage = jumpToTradePage;
 
+    function clearDashboardPollTimer() {
+        if (dashboardPollTimer !== null) {
+            clearTimeout(dashboardPollTimer);
+            dashboardPollTimer = null;
+        }
+    }
+
+    function scheduleDashboardPoll(delay = DASHBOARD_UPDATE_INTERVAL) {
+        clearDashboardPollTimer();
+        if (document.hidden) return;
+        dashboardPollTimer = setTimeout(async () => {
+            dashboardPollTimer = null;
+            if (document.hidden) return;
+            await fetchDashboardData();
+            scheduleDashboardPoll(DASHBOARD_UPDATE_INTERVAL);
+        }, delay);
+    }
+
+    function handleDashboardVisibilityChange() {
+        if (document.hidden) {
+            clearDashboardPollTimer();
+            return;
+        }
+        const elapsed = Date.now() - lastDashboardFetchAt;
+        if (lastDashboardFetchAt === 0 || elapsed >= DASHBOARD_UPDATE_INTERVAL) {
+            clearDashboardPollTimer();
+            fetchDashboardData().finally(() => {
+                scheduleDashboardPoll(DASHBOARD_UPDATE_INTERVAL);
+            });
+        } else {
+            scheduleDashboardPoll(Math.max(1000, DASHBOARD_UPDATE_INTERVAL - elapsed));
+        }
+    }
+
+    const onDashboardBreakpointChange = debounce(() => {
+        renderTable(latestTrades);
+    }, 100);
+    if (typeof mobileMediaQuery.addEventListener === 'function') {
+        mobileMediaQuery.addEventListener('change', onDashboardBreakpointChange);
+    } else if (typeof mobileMediaQuery.addListener === 'function') {
+        mobileMediaQuery.addListener(onDashboardBreakpointChange);
+    }
+
+    document.addEventListener('visibilitychange', handleDashboardVisibilityChange);
+
     // 启动
-    fetchDashboardData();
-    setInterval(fetchDashboardData, DASHBOARD_UPDATE_INTERVAL);
+    fetchDashboardData().finally(() => {
+        scheduleDashboardPoll(DASHBOARD_UPDATE_INTERVAL);
+    });
     fetchMonthlyProgress();
 
     // Theme Handling
     initThemeToggle({
-        onChange: (_dark, { isInit }) => {
+        onChange: (dark, { isInit }) => {
             if (!isInit) {
-                // Refresh data to update charts theme
-                fetchDashboardData();
+                updateDashboardChartsTheme(dark);
             }
         }
     });

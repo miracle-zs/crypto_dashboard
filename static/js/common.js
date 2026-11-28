@@ -1,4 +1,57 @@
 (function (global) {
+    const usdFormatters = new Map();
+
+    function getUsdFormatter(decimals) {
+        if (!usdFormatters.has(decimals)) {
+            usdFormatters.set(decimals, new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals,
+            }));
+        }
+        return usdFormatters.get(decimals);
+    }
+
+    function formatUsd(val, decimals = 2) {
+        if (val === null || val === undefined || val === '') return '--';
+        const num = Number(val);
+        if (!Number.isFinite(num)) return '--';
+        const safeDecimals = Number.isInteger(decimals) && decimals >= 0 && decimals <= 20 ? decimals : 2;
+        const normalized = Object.is(num, -0) ? 0 : num;
+        return getUsdFormatter(safeDecimals).format(normalized);
+    }
+
+    function formatPct(val, decimals = 2, showPlus = false) {
+        if (val === null || val === undefined || val === '') return '--';
+        const num = Number(val);
+        if (!Number.isFinite(num)) return '--';
+        const safeDecimals = Number.isInteger(decimals) && decimals >= 0 && decimals <= 20 ? decimals : 2;
+        const normalized = Math.abs(num) < 1e-12 ? 0 : num;
+        const prefix = showPlus && normalized > 0 ? '+' : '';
+        return `${prefix}${normalized.toFixed(safeDecimals)}%`;
+    }
+
+    function debounce(fn, waitMs = 150) {
+        let timerId = null;
+        return function debounced(...args) {
+            if (timerId !== null) {
+                clearTimeout(timerId);
+            }
+            timerId = setTimeout(() => {
+                timerId = null;
+                fn.apply(this, args);
+            }, waitMs);
+        };
+    }
+
+    function createIconsIn(rootEl) {
+        if (!rootEl || typeof rootEl.querySelectorAll !== 'function') return;
+        if (global.lucide && typeof global.lucide.createIcons === 'function') {
+            global.lucide.createIcons({ nodes: [rootEl], attrs: { 'stroke-width': 1.6 } });
+        }
+    }
+
     function escapeHtml(value) {
         if (value === null || value === undefined) return '';
         return String(value)
@@ -116,6 +169,7 @@
 
         const iconEl = document.createElement('i');
         iconEl.setAttribute('data-lucide', iconName);
+        iconEl.setAttribute('aria-hidden', 'true');
         iconEl.className = `w-5 h-5 ${iconColor}`;
 
         const textSpan = document.createElement('span');
@@ -125,9 +179,7 @@
         toast.appendChild(textSpan);
         container.appendChild(toast);
 
-        if (global.lucide && typeof global.lucide.createIcons === 'function') {
-            global.lucide.createIcons();
-        }
+        createIconsIn(toast);
 
         setTimeout(() => {
             toast.style.animation = 'toastFadeOut 0.3s forwards';
@@ -139,7 +191,7 @@
         const el = document.getElementById('last-updated');
         if (!el) return;
         const ts = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' });
-        el.innerText = ts;
+        el.textContent = ts;
         if (typeof el.getAnimations === 'function') {
             el.getAnimations().forEach((anim) => anim.cancel());
         }
@@ -165,11 +217,9 @@
             document.body.classList.toggle('dark-mode', nextDark);
             if (btnThemeToggle) {
                 btnThemeToggle.innerHTML = nextDark
-                    ? '<i data-lucide="sun" class="w-4 h-4"></i>'
-                    : '<i data-lucide="moon" class="w-4 h-4"></i>';
-            }
-            if (global.lucide && typeof global.lucide.createIcons === 'function') {
-                global.lucide.createIcons();
+                    ? '<i data-lucide="sun" class="w-4 h-4" aria-hidden="true"></i>'
+                    : '<i data-lucide="moon" class="w-4 h-4" aria-hidden="true"></i>';
+                createIconsIn(btnThemeToggle);
             }
             if (onChange) {
                 onChange(nextDark, { isInit });
@@ -191,6 +241,10 @@
         };
     }
 
+    global.formatUsd = formatUsd;
+    global.formatPct = formatPct;
+    global.debounce = debounce;
+    global.createIconsIn = createIconsIn;
     global.escapeHtml = escapeHtml;
     global.fetchJson = fetchJson;
     global.adminFetch = adminFetch;

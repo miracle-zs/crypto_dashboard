@@ -18,7 +18,7 @@
     {% endif %}
 </head>
 <body class="min-h-screen p-3 sm:p-4 md:p-8 relative theme-brutal {% block body_class %}{% endblock %}">
-    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[200] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-amber-400 focus:text-gray-900 focus:font-bold">Skip to main content</a>
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[200] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-amber-400 focus:text-gray-900 focus:font-bold">跳到主内容</a>
 
     <!-- Toast Notifications Container -->
     <div id="toast-container" role="region" aria-label="Notifications" aria-live="polite"></div>
@@ -26,7 +26,7 @@
     <header class="topbar flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 mb-6 sm:mb-8 relative z-50">
         <div class="flex flex-col gap-3 text-center lg:text-left items-center lg:items-start">
             <div class="status-pill">
-                <span class="status-dot"></span>
+                <span class="status-dot" aria-hidden="true"></span>
                 SYSTEM ONLINE
             </div>
             <div>
@@ -34,17 +34,18 @@
                 <div class="brand-sub">{% block page_subtitle %}CRYPTO SHORTING COCKPIT{% endblock %}</div>
             </div>
         </div>
-        <nav aria-label="Primary navigation" class="flex items-center flex-wrap gap-3 text-sm justify-center lg:justify-start w-full lg:w-auto">
-            <a href="/" class="nav-link {% if active_nav == 'trades' %}active{% endif %}" {% if active_nav == 'trades' %}aria-current="page"{% endif %}>TRADES</a>
-            <a href="/live-monitor" class="nav-link {% if active_nav == 'live-monitor' %}active{% endif %}" {% if active_nav == 'live-monitor' %}aria-current="page"{% endif %}>LIVE MONITOR</a>
-            <a href="/leaderboard" class="nav-link {% if active_nav == 'leaderboard' %}active{% endif %}" {% if active_nav == 'leaderboard' %}aria-current="page"{% endif %}>LEADERBOARD</a>
-            <a href="/crash-risk" class="nav-link {% if active_nav == 'crash-risk' %}active{% endif %}" {% if active_nav == 'crash-risk' %}aria-current="page"{% endif %}>CRASH RISK</a>
-            <a href="/metrics" class="nav-link {% if active_nav == 'metrics' %}active{% endif %}" {% if active_nav == 'metrics' %}aria-current="page"{% endif %}>METRICS</a>
-            <a href="/logs" class="nav-link {% if active_nav == 'logs' %}active{% endif %}" {% if active_nav == 'logs' %}aria-current="page"{% endif %}>LOGS</a>
+        {% set current_path = request.url.path if request is defined else '' %}
+        <nav aria-label="主导航" class="flex items-center flex-wrap gap-3 text-sm justify-center lg:justify-start w-full lg:w-auto">
+            <a href="/" class="nav-link {% if active_nav == 'trades' or current_path == '/' %}active{% endif %}" {% if active_nav == 'trades' or current_path == '/' %}aria-current="page"{% endif %}>TRADES</a>
+            <a href="/live-monitor" class="nav-link {% if active_nav == 'live-monitor' or current_path == '/live-monitor' %}active{% endif %}" {% if active_nav == 'live-monitor' or current_path == '/live-monitor' %}aria-current="page"{% endif %}>LIVE MONITOR</a>
+            <a href="/leaderboard" class="nav-link {% if active_nav == 'leaderboard' or current_path == '/leaderboard' %}active{% endif %}" {% if active_nav == 'leaderboard' or current_path == '/leaderboard' %}aria-current="page"{% endif %}>LEADERBOARD</a>
+            <a href="/crash-risk" class="nav-link {% if active_nav == 'crash-risk' or current_path == '/crash-risk' %}active{% endif %}" {% if active_nav == 'crash-risk' or current_path == '/crash-risk' %}aria-current="page"{% endif %}>CRASH RISK</a>
+            <a href="/metrics" class="nav-link {% if active_nav == 'metrics' or current_path == '/metrics' %}active{% endif %}" {% if active_nav == 'metrics' or current_path == '/metrics' %}aria-current="page"{% endif %}>METRICS</a>
+            <a href="/logs" class="nav-link {% if active_nav == 'logs' or current_path == '/logs' %}active{% endif %}" {% if active_nav == 'logs' or current_path == '/logs' %}aria-current="page"{% endif %}>LOGS</a>
         </nav>
         <div class="text-center lg:text-right space-y-2 flex flex-col items-center lg:items-end">
-            <button id="btn-theme-toggle" type="button" class="theme-toggle mb-2" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
-                <i data-lucide="moon" class="w-4 h-4"></i>
+            <button id="btn-theme-toggle" type="button" class="theme-toggle mb-2" title="切换明暗主题" aria-label="切换明暗主题">
+                <i data-lucide="moon" class="w-4 h-4" aria-hidden="true"></i>
             </button>
             <div class="panel-meta">Trading Philosophy</div>
             <div class="text-sm font-semibold text-teal-200 font-mono">轻仓分散做空 · 宽止损 · 固定止盈</div>

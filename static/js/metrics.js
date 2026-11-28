@@ -2,7 +2,8 @@
     'use strict';
 
     if (global.lucide && typeof global.lucide.createIcons === 'function') {
-        global.lucide.createIcons({ attrs: { 'stroke-width': 1.6 } });
+        const metricsRoot = document.querySelector('.metrics-main') || document.body;
+        global.lucide.createIcons({ nodes: [metricsRoot], attrs: { 'stroke-width': 1.6 } });
     }
     if (typeof global.initThemeToggle === 'function') {
         global.initThemeToggle();
