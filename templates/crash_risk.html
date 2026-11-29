@@ -2,15 +2,11 @@
 {% set active_nav = 'crash-risk' %}
 
 {% block title %}ZS's CRYPTO SHORTING COCKPIT // CRASH RISK{% endblock %}
-{% block page_title %}结构性崩盘预警{% endblock %}
+{% block page_title %}慢就是快 · 结构性崩盘预警{% endblock %}
 {% block page_subtitle %}CRYPTO SHORTING COCKPIT · CRASH RISK{% endblock %}
 {% block main_class %}crash-risk-main max-w-[1440px] mx-auto{% endblock %}
 
 {% block content %}
-        <p class="mb-4 text-[13px] leading-6 text-[color:var(--muted)]">
-            基于最新 Leaderboard 与 7D/30D/60D/365D 反弹快照候选池，识别“价格仍强但结构开始变脆”的标的。
-        </p>
-
         <section class="snapshot-banner cyber-panel panel-tier-subtle">
             <div class="snapshot-main">
                 <strong id="crash-risk-as-of">--</strong>
@@ -113,17 +109,17 @@
                     </div>
 
                     <div class="detail-section">
-                        <h3>Drivers</h3>
+                        <h3>驱动因子</h3>
                         <ul id="crash-risk-detail-drivers" class="detail-list"></ul>
                     </div>
 
                     <div class="detail-section">
-                        <h3>Component Scores</h3>
+                        <h3>分项评分</h3>
                         <div id="crash-risk-detail-components" class="driver-list"></div>
                     </div>
 
                     <div class="detail-section">
-                        <h3>Source Snapshot</h3>
+                        <h3>来源快照</h3>
                         <ul id="crash-risk-detail-source" class="detail-list"></ul>
                         <p id="crash-risk-detail-asof" class="mt-3 text-xs leading-5 text-[color:var(--muted)]"></p>
                     </div>

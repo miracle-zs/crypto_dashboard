@@ -385,7 +385,7 @@ import { createMetricsPanelsRenderer } from './leaderboard/metrics-panels.js';
         if (icon) {
             icon.classList.toggle('animate-spin', loading);
         }
-        labelEl.textContent = loading ? '刷新中...' : 'REFRESH';
+        labelEl.textContent = loading ? '刷新中...' : '手动刷新';
     }
 
     async function loadMetricsHistory() {

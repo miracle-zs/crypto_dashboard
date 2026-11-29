@@ -318,8 +318,8 @@ export function createReviewAndWatch({
                                     ? 'text-muted'
                                     : (deltaVal > 0 ? 'text-pos font-bold' : (deltaVal < 0 ? 'text-neg font-bold' : 'text-ink'));
                                 const statusLabel = status === 'not_cut'
-                                    ? '<span class="text-warn-tone font-mono" title="午间未止损，持有至夜间复盘">NOT_CUT (未砍)</span>'
-                                    : '<span class="text-muted font-mono" title="夜间复盘前已平仓">CLOSED (已平)</span>';
+                                    ? '<span class="text-warn-tone font-mono" title="午间未止损，持有至夜间复盘">未砍</span>'
+                                    : '<span class="text-muted font-mono" title="夜间复盘前已平仓">已平</span>';
                                 return `
                                     <div class="p-2.5 surface-inset text-xs">
                                         <div class="flex items-center justify-between mb-1">
@@ -348,7 +348,7 @@ export function createReviewAndWatch({
                             ` : `<span class="font-mono text-xs font-bold text-ink">${m.snapshotDate}</span>`}
                             <span class="text-xs font-bold ${m.conclusionClass}">${m.conclusion}</span>
                         </div>
-                        <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 mt-2 text-[11px]">
+                        <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 mt-2 text-xs">
                             <div class="flex justify-between"><span class="text-muted">Noon Cnt</span><span class="font-mono ${m.noonLossCount > 0 ? 'text-warn-tone' : 'text-pos'}">${m.noonLossCount}</span></div>
                             <div class="flex justify-between"><span class="text-muted">Not Cut</span><span class="font-mono ${m.reviewReady ? (m.notCutCount > 0 ? 'text-warn-tone' : 'text-pos') : 'text-muted'}">${m.reviewReady ? m.notCutCount : '--'}</span></div>
                             <div class="flex justify-between"><span class="text-muted">Noon Cut</span><span class="font-mono ${m.noonCut === null ? 'text-muted' : (m.noonCut < 0 ? 'text-neg' : 'text-pos')}">${formatSignedU(m.noonCut)}</span></div>
@@ -370,10 +370,10 @@ export function createReviewAndWatch({
         const rowsHtml = rows.map((row) => {
             const m = getRowModel(row);
             const detailBody = !m.hasDetails
-                ? '<div class="text-[11px] text-muted">暂无币种明细</div>'
+                ? '<div class="text-xs text-muted">暂无币种明细</div>'
                 : `
                     <div class="overflow-x-auto" tabindex="0" role="region" aria-label="${m.snapshotDate} 币种复盘明细">
-                        <table class="w-full text-[11px] min-w-[680px]">
+                        <table class="w-full text-xs min-w-[680px]">
                             <caption class="sr-only">${m.snapshotDate} 币种复盘明细</caption>
                             <thead class="text-muted uppercase tracking-wide font-mono">
                                 <tr>
@@ -397,8 +397,8 @@ export function createReviewAndWatch({
                                         ? 'text-muted'
                                         : (deltaVal > 0 ? 'text-pos font-bold' : (deltaVal < 0 ? 'text-neg font-bold' : 'text-ink'));
                                     const statusLabel = status === 'not_cut'
-                                        ? '<span class="text-warn-tone font-mono" title="午间未止损，持有至夜间复盘">NOT_CUT (未砍)</span>'
-                                        : '<span class="text-muted font-mono" title="夜间复盘前已平仓">CLOSED (已平)</span>';
+                                        ? '<span class="text-warn-tone font-mono" title="午间未止损，持有至夜间复盘">未砍</span>'
+                                        : '<span class="text-muted font-mono" title="夜间复盘前已平仓">已平</span>';
 
                                     return `
                                         <tr>

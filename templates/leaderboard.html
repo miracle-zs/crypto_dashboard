@@ -19,7 +19,7 @@
                     <option value="">LATEST</option>
                 </select>
                 <button id="btn-refresh" type="button" aria-label="刷新快照" class="refresh-btn whitespace-nowrap inline-flex items-center gap-1.5">
-                    <i data-lucide="refresh-cw" class="w-4 h-4" aria-hidden="true"></i>REFRESH
+                    <i data-lucide="refresh-cw" class="w-4 h-4" aria-hidden="true"></i>手动刷新
                 </button>
             </div>
             <div class="grid grid-cols-3 gap-2 sm:gap-3 w-full xl:w-auto xl:min-w-[420px]">
@@ -51,16 +51,15 @@
                 <div class="glass-panel panel-tier-1 overflow-hidden core-board-panel h-full">
                     <div class="px-4 py-3 border-b border-rule flex flex-wrap justify-between items-center gap-3 core-board-head">
                         <h2 class="text-sm font-bold text-ink flex items-center">
-                            <i data-lucide="list-ordered" class="mr-2 w-4 h-4 text-cyan-tone" aria-hidden="true"></i>
+                            <i data-lucide="list-ordered" class="mr-2 w-4 h-4 text-muted" aria-hidden="true"></i>
                             <span id="gainers-title">GAINERS TOP N</span>
                         </h2>
                         <div class="text-right">
-                            <div class="text-xs font-mono text-muted">Top movers by change</div>
-                            <div class="text-xs text-muted">Daily snapshot @ {{ leaderboard_snapshot_time_label }}</div>
+                            <div class="text-xs font-mono text-muted">当日涨幅排序 @ {{ leaderboard_snapshot_time_label }}</div>
                         </div>
                     </div>
                     <div class="px-4 py-2 text-xs text-muted border-b border-rule core-board-subhead">
-                        当日涨幅排序（Top N）
+                        做空候选核心涨幅池
                     </div>
 
                     <div class="hidden md:block overflow-x-auto core-board-table-wrap" tabindex="0" role="region" aria-label="Gainers Top N Leaderboard Table">
@@ -91,12 +90,12 @@
                 <div class="glass-panel panel-tier-1 overflow-hidden core-board-panel h-full">
                     <div class="px-4 py-3 border-b border-rule flex flex-wrap justify-between items-center gap-3 core-board-head">
                         <h2 class="text-sm font-bold text-ink flex items-center">
-                            <i data-lucide="trending-down" class="mr-2 w-4 h-4 text-neg" aria-hidden="true"></i>
+                            <i data-lucide="trending-down" class="mr-2 w-4 h-4 text-muted" aria-hidden="true"></i>
                             <span id="losers-title">LOSERS TOP N</span>
                         </h2>
                         <div class="text-right">
                             <div id="losers-hit-summary" title="M1: 前一日涨幅榜 Top10 今日落入跌幅榜的命中率" class="text-xs font-mono text-muted">M1 反转命中 --/-- · 概率 --</div>
-                            <div class="text-xs text-muted">Daily snapshot @ {{ leaderboard_snapshot_time_label }}</div>
+                            <div class="text-xs text-muted">快照 @ {{ leaderboard_snapshot_time_label }}</div>
                         </div>
                     </div>
                     <div id="losers-hit-symbols" class="px-4 py-2 text-xs text-muted border-b border-rule core-board-subhead">
@@ -147,7 +146,7 @@
                     </h2>
                     <div class="text-right">
                         <div id="rebound-7-summary" class="text-xs font-mono text-muted">Top -- · --</div>
-                        <div class="text-xs text-muted">Daily snapshot @ {{ rebound_snapshot_time_label }}</div>
+                        <div class="text-xs text-muted">快照 @ {{ rebound_snapshot_time_label }}</div>
                     </div>
                 </div>
                 <div id="rebound-7-window" class="px-4 py-2 text-xs text-muted border-b border-rule">
@@ -183,7 +182,7 @@
                     </h2>
                     <div class="text-right">
                         <div id="rebound-30-summary" class="text-xs font-mono text-muted">Top -- · --</div>
-                        <div class="text-xs text-muted">Daily snapshot @ {{ rebound_snapshot_time_label }}</div>
+                        <div class="text-xs text-muted">快照 @ {{ rebound_snapshot_time_label }}</div>
                     </div>
                 </div>
                 <div id="rebound-30-window" class="px-4 py-2 text-xs text-muted border-b border-rule">
@@ -219,7 +218,7 @@
                     </h2>
                     <div class="text-right">
                         <div id="rebound-60-summary" class="text-xs font-mono text-muted">Top -- · --</div>
-                        <div class="text-xs text-muted">Daily snapshot @ {{ rebound_snapshot_time_label }}</div>
+                        <div class="text-xs text-muted">快照 @ {{ rebound_snapshot_time_label }}</div>
                     </div>
                 </div>
                 <div id="rebound-60-window" class="px-4 py-2 text-xs text-muted border-b border-rule">
@@ -255,7 +254,7 @@
                     </h2>
                     <div class="text-right">
                         <div id="rebound-365-summary" class="text-xs font-mono text-muted">Top -- · --</div>
-                        <div class="text-xs text-muted">Daily snapshot @ {{ rebound_snapshot_time_label }}</div>
+                        <div class="text-xs text-muted">快照 @ {{ rebound_snapshot_time_label }}</div>
                     </div>
                 </div>
                 <div id="rebound-365-window" class="px-4 py-2 text-xs text-muted border-b border-rule">
@@ -306,7 +305,7 @@
                     命中 symbols: --
                 </div>
                 <div id="metric2-sample-note" class="px-4 py-2 text-xs text-muted border-b border-rule">
-                    样本信息: --
+                    样本: --
                 </div>
                 <div id="metric2-continuation-pool" class="px-4 py-2 text-xs text-muted border-b border-rule">
                     延续上涨池: --
@@ -336,12 +335,12 @@
             <div class="glass-panel panel-tier-1 overflow-hidden panel-reveal">
                 <div class="px-4 py-3 border-b border-rule flex flex-wrap justify-between items-center gap-3">
                     <h2 class="text-sm font-bold text-ink flex items-center">
-                        <i data-lucide="clock-3" class="mr-2 w-4 h-4 text-blue-tone" aria-hidden="true"></i> 48H CHANGE OUTCOME
+                        <i data-lucide="clock-3" class="mr-2 w-4 h-4 text-muted" aria-hidden="true"></i> 48H CHANGE OUTCOME
                     </h2>
                     <div id="metric3-summary" class="text-xs font-mono text-muted">下跌占比 -- · &lt;-10%占比 -- · &gt;+10%占比 --</div>
                 </div>
                 <div id="metric3-sample-note" class="px-4 py-2 text-xs text-muted border-b border-rule">
-                    样本信息: --
+                    样本: --
                 </div>
                 <div class="px-4 py-2 border-b border-rule">
                     <div class="flex items-center justify-between text-xs text-muted">
@@ -379,7 +378,7 @@
             <div class="glass-panel panel-tier-1 overflow-hidden panel-reveal">
                 <div class="px-4 py-3 border-b border-rule flex flex-wrap justify-between items-center gap-3">
                     <h2 class="text-sm font-bold text-ink flex items-center">
-                        <i data-lucide="line-chart" class="mr-2 w-4 h-4 text-purple-tone" aria-hidden="true"></i> METRICS HISTORY
+                        <i data-lucide="line-chart" class="mr-2 w-4 h-4 text-muted" aria-hidden="true"></i> METRICS HISTORY
                     </h2>
                     <div class="text-xs text-muted">最近 30 天 · <abbr title="前一日涨幅榜 Top10 今日落入跌幅榜占比">M1</abbr> / <abbr title="前一日涨幅榜 Top10 次日跌破 -10% 占比">M2</abbr> / <abbr title="两日前涨幅榜 Top10 48H 涨跌幅区间占比">M3</abbr></div>
                 </div>

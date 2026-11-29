@@ -66,7 +66,7 @@ export function createLeaderboardFormatters({ escapeHtml, global }) {
 
     function renderSectionError(tableTarget, cardTarget, colspan, message, onRetry) {
         const safeMessage = escapeHtml(message);
-        const errorBoxHtml = `<div class="inline-error-box rounded-lg px-4 py-3 flex items-center justify-between gap-3 text-xs"><span>${safeMessage}</span><button type="button" class="btn-retry px-3 py-1 rounded font-mono text-xs">Retry</button></div>`;
+        const errorBoxHtml = `<div class="inline-error-box rounded-lg px-4 py-3 flex items-center justify-between gap-3 text-xs"><span>${safeMessage}</span><button type="button" class="btn-retry px-3 py-1 rounded font-mono text-xs">重试</button></div>`;
         if (tableTarget) {
             tableTarget.innerHTML = `<tr><td class="px-4 py-6" colspan="${colspan}">${errorBoxHtml}</td></tr>`;
             tableTarget.querySelector('.btn-retry')?.addEventListener('click', onRetry);

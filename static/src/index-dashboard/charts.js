@@ -142,7 +142,7 @@ export function createDashboardCharts({ escapeHtml, formatUsd, toFiniteNumber })
         return {
             categories: dates,
             labels: {
-                style: { colors: axisLabelColor, fontSize: '9px' },
+                style: { colors: axisLabelColor, fontSize: '10px' },
                 rotate: -45,
                 rotateAlways: true,
             },

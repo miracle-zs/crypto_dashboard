@@ -50,7 +50,7 @@
                         <div class="w-full progress-track h-2.5 rounded-full overflow-hidden border border-rule relative">
                             <div id="bar-dd" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="回撤风险进度" class="h-full w-0 transition-all duration-500"></div>
                         </div>
-                        <div class="mt-2 flex justify-between text-[11px] text-muted font-mono">
+                        <div class="mt-2 flex justify-between text-xs text-muted font-mono">
                             <span>0</span>
                             <span>50</span>
                             <span>80</span>
@@ -69,12 +69,12 @@
                 </div>
             </div>
 
-            <div class="glass-panel panel-tier-2 p-5 rounded-xl flex flex-col items-center justify-center py-6 panel-reveal">
-                <div class="w-full flex items-center justify-between gap-2 mb-3">
-                    <div class="text-muted text-xs font-mono uppercase tracking-wider">Account Health <span class="text-muted">账户健康度</span></div>
+            <div class="glass-panel panel-tier-2 p-4 rounded-xl flex flex-col items-center justify-center panel-reveal">
+                <div class="w-full flex items-center justify-between gap-2 mb-2.5">
+                    <div class="text-muted text-xs font-mono uppercase tracking-wider">Account Health</div>
                     <span id="health-band-badge" class="risk-pill risk-safe">--</span>
                 </div>
-                <div class="relative w-32 h-32">
+                <div class="relative w-28 h-28">
                     <svg viewBox="0 0 128 128" aria-hidden="true" class="w-full h-full transform -rotate-90">
                         <circle cx="64" cy="64" r="56" stroke="currentColor" stroke-opacity="0.16" stroke-width="8" fill="transparent"></circle>
                         <circle id="health-ring" cx="64" cy="64" r="56" stroke="#64748b" stroke-width="8" fill="transparent" 
@@ -82,7 +82,7 @@
                     </svg>
                     <div class="absolute inset-0 flex flex-col items-center justify-center">
                         <span class="text-l2 font-bold tabular-nums font-mono text-ink" id="disp-score">--</span>
-                        <span class="text-[11px] text-muted uppercase">Health Score</span>
+                        <span class="text-xs text-muted uppercase">健康度</span>
                     </div>
                 </div>
             </div>
@@ -94,7 +94,7 @@
                 <div class="flex flex-col gap-3 mb-3 px-1">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-sm font-bold text-ink flex items-center gap-2 whitespace-nowrap">
-                            <i data-lucide="activity" class="text-cyan-tone w-4 h-4" aria-hidden="true"></i> LIVE EQUITY CURVE
+                            <i data-lucide="activity" class="text-accent-tone w-4 h-4" aria-hidden="true"></i> LIVE EQUITY CURVE
                         </h2>
                         <div class="segmented-group">
                             <button id="btn-view-equity" type="button" aria-pressed="true" class="monitor-seg-btn">累计净值</button>
@@ -193,9 +193,9 @@
                 </div>
             </div>
 
-            <div class="glass-panel panel-tier-2 p-4 rounded-xl flex flex-col panel-reveal">
+            <div class="glass-panel panel-tier-2 p-4 rounded-xl flex flex-col flex-1 panel-reveal">
                 <div class="text-muted text-xs font-mono uppercase border-b border-rule pb-2 mb-2">System Log</div>
-                <div id="system-log" class="surface-inset p-2.5 overflow-y-auto text-xs font-mono space-y-1 h-32" tabindex="0" role="region" aria-label="System Log">
+                <div id="system-log" class="surface-inset p-2.5 overflow-y-auto text-xs font-mono space-y-1 flex-1 min-h-[8rem] max-h-64" tabindex="0" role="region" aria-label="System Log">
                 </div>
             </div>
         </div>
@@ -279,7 +279,7 @@
                         <div class="metric-label flex flex-wrap items-center justify-between gap-2 mb-3">
                             <span>复盘对比（最近14天）</span>
                             <div class="flex items-baseline whitespace-nowrap">
-                                <span id="daily-review-delta-sum" title="历史已复盘日累计对比差额（午间全砍 vs 持有至夜间；正值表示不砍更差）" class="text-[11px] tracking-tight text-muted cursor-help">Σ Delta(All) --</span>
+                                <span id="daily-review-delta-sum" title="历史已复盘日累计对比差额（午间全砍 vs 持有至夜间；正值表示不砍更差）" class="text-xs tracking-tight text-muted cursor-help">Σ Delta(All) --</span>
                             </div>
                         </div>
                         <div class="hidden md:block overflow-x-auto surface-inset" tabindex="0" role="region" aria-label="复盘历史 / Daily Review History">
@@ -346,31 +346,31 @@
                     <div class="glass-panel panel-tier-1 rounded-xl p-4 panel-reveal">
                         <div class="metric-label flex flex-wrap items-center justify-between gap-2 mb-2">
                             <span>Risk Protocols</span>
-                            <span class="text-[11px] text-muted">AUTO-MONITOR</span>
+                            <span class="text-xs text-muted">AUTO-MONITOR</span>
                         </div>
-                        <div class="space-y-2">
-                            <div class="flex items-center justify-between surface-inset p-2.5" title="持仓超过48小时触发 WARNING（已标记长期 LT 除外）">
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between surface-inset p-2" title="持仓超过48小时触发 WARNING（已标记长期 LT 除外）">
                                 <div class="flex flex-col">
                                     <span class="text-xs text-ink font-bold">STALE POSITION <span class="font-normal text-muted">超期持仓</span></span>
-                                    <span class="text-[11px] text-muted">Rule: Alert if &gt; 48 Hours</span>
+                                    <span class="text-xs text-muted">&gt; 48H 未平仓触发</span>
                                 </div>
                                 <div id="proto-stale" class="badge-neutral">
                                     CHECKING
                                 </div>
                             </div>
-                            <div class="flex items-center justify-between surface-inset p-2.5" title="午间检查存在 24h 浮亏仓位时触发 FAILED，无触发则 PASS">
+                            <div class="flex items-center justify-between surface-inset p-2" title="午间检查存在 24h 浮亏仓位时触发 FAILED，无触发则 PASS">
                                 <div class="flex flex-col">
                                     <span class="text-xs text-ink font-bold">RECENT LOSS <span class="font-normal text-muted">午间浮亏</span></span>
-                                    <span class="text-[11px] text-muted">Rule: 24h Loss &gt; 0 @ Noon</span>
+                                    <span class="text-xs text-muted">午间 24H 浮亏 &gt; 0</span>
                                 </div>
                                 <div id="proto-loss" class="badge-neutral">
                                     CHECKING
                                 </div>
                             </div>
-                            <div class="flex items-center justify-between surface-inset p-2.5" title="隔夜持有超过 5 个币种时触发 RISK，否则 PASS">
+                            <div class="flex items-center justify-between surface-inset p-2" title="隔夜持有超过 5 个币种时触发 RISK，否则 PASS">
                                 <div class="flex flex-col">
                                     <span class="text-xs text-ink font-bold">OVERNIGHT CAP <span class="font-normal text-muted">隔夜上限</span></span>
-                                    <span class="text-[11px] text-muted">Rule: Max 5 Symbols @ {{ noon_review_time_label }}</span>
+                                    <span class="text-xs text-muted">上限 5 币种 @ {{ noon_review_time_label }}</span>
                                 </div>
                                 <div id="proto-cap" class="badge-neutral">
                                     CHECKING
@@ -378,12 +378,12 @@
                             </div>
                         </div>
 
-                        <div class="mt-4 pt-4 border-t border-rule">
+                        <div class="mt-3.5 pt-3.5 border-t border-rule">
                             <div class="metric-label flex items-center justify-between mb-2">
                                 <span>每日统计</span>
-                                <span class="text-[11px] text-muted">NOON RISK</span>
+                                <span class="text-xs text-muted">NOON RISK</span>
                             </div>
-                            <div class="space-y-2 text-xs">
+                            <div class="space-y-1.5 text-xs">
                                 <div class="flex items-center justify-between surface-inset p-2">
                                     <span class="text-ink font-bold">24H 浮亏仓位数</span>
                                     <span id="daily-recent-loss-count" class="font-mono text-ink">0</span>
@@ -401,14 +401,13 @@
                                     <span id="daily-stop-loss-snapshot-time" class="font-mono text-muted">--</span>
                                 </div>
                                 <div class="surface-inset p-2">
-                                    <div class="text-[11px] text-muted">建议</div>
+                                    <div class="text-xs text-muted">风控建议</div>
                                     <div id="daily-stop-loss-note" class="text-xs text-ink mt-1">暂无风险触发</div>
                                 </div>
                             </div>
-                            <div class="mt-3 pt-3 border-t border-rule space-y-2">
-                                <div class="text-[11px] text-muted uppercase tracking-wide">夜间复盘提示</div>
-                                <div class="surface-inset p-2">
-                                    <div class="text-[11px] text-muted">复盘结论</div>
+                            <div class="mt-3 pt-3 border-t border-rule">
+                                <div class="surface-inset p-2" title="夜间复盘结论摘要">
+                                    <div class="text-xs text-muted">夜间复盘结论</div>
                                     <div id="daily-review-note" class="text-xs text-ink mt-1">详见左侧复盘对比表</div>
                                 </div>
                             </div>
