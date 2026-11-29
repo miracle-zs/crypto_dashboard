@@ -12,17 +12,17 @@
         <div class="log-panel rounded-xl p-4 mb-4 flex flex-wrap items-center justify-between gap-4 relative z-20 panel-reveal">
             <div class="flex items-center gap-4">
                 <div class="flex items-center gap-2">
-                    <i data-lucide="terminal" class="w-5 h-5 text-cyan-400" aria-hidden="true"></i>
-                    <span class="text-white font-bold">系统日志</span>
+                    <i data-lucide="terminal" class="w-5 h-5 text-cyan-tone" aria-hidden="true"></i>
+                    <span class="text-ink font-bold">系统日志</span>
                 </div>
-                <div class="text-xs text-gray-500">
-                    <span id="log-count" class="text-l3 text-white font-mono">0</span> 行
+                <div class="text-xs text-muted">
+                    <span id="log-count" class="text-l3 text-ink font-mono font-bold">0</span> 行
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 md:gap-3">
                 <!-- 筛选 -->
                 <label for="levelFilter" class="sr-only">按日志级别筛选</label>
-                <select id="levelFilter" aria-label="按日志级别筛选" class="app-input border-2 rounded-lg px-3 py-1.5 text-sm">
+                <select id="levelFilter" aria-label="按日志级别筛选" class="app-input border-2 rounded-lg px-3 py-1.5 text-sm font-mono">
                     <option value="all">全部级别</option>
                     <option value="ERROR">ERROR</option>
                     <option value="WARN">WARNING</option>
@@ -40,14 +40,14 @@
                 </button>
 
                 <!-- 自动刷新 -->
-                <label class="touch-check-label flex items-center gap-1.5 text-xs md:text-sm text-gray-400 cursor-pointer">
+                <label class="touch-check-label flex items-center gap-1.5 text-xs md:text-sm text-muted cursor-pointer">
                     <input type="checkbox" id="autoRefresh" checked>
                     <span class="hidden sm:inline">自动刷新</span>
                     <span class="sm:hidden">自动</span>
                     <span id="refreshIndicator" class="w-2 h-2 bg-green-500 rounded-full" aria-hidden="true"></span>
                 </label>
 
-                <label class="touch-check-label flex items-center gap-1.5 text-xs md:text-sm text-gray-400 cursor-pointer">
+                <label class="touch-check-label flex items-center gap-1.5 text-xs md:text-sm text-muted cursor-pointer">
                     <input type="checkbox" id="autoScrollLogs">
                     <span>跟随最新</span>
                 </label>

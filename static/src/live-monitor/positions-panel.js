@@ -29,37 +29,37 @@ export function createPositionsPanel({
         const safeEntryTime = escapeHtml(pos.entry_time || '--');
         const safeHoldingTime = escapeHtml(pos.holding_time || '--');
         const sideClass = pos.side === 'LONG'
-            ? 'text-emerald-400 border-emerald-500/30'
-            : 'text-rose-400 border-rose-500/30';
+            ? 'badge-pos'
+            : 'badge-neg';
         const pnlVal = toFiniteNumber(pos.unrealized_pnl);
         const pnlClass = pnlVal === null
-            ? 'text-gray-400'
-            : (pnlVal >= 0 ? 'text-emerald-400' : 'text-rose-400');
+            ? 'text-muted'
+            : (pnlVal >= 0 ? 'text-pos' : 'text-neg');
         const pnlPctVal = toFiniteNumber(pos.unrealized_pnl_pct);
         const pnlPctClass = pnlPctVal === null
-            ? 'text-gray-400'
-            : (pnlPctVal >= 0 ? 'text-emerald-400' : 'text-rose-400');
+            ? 'text-muted'
+            : (pnlPctVal >= 0 ? 'text-pos' : 'text-neg');
         const isProfitAlertHit = pnlPctVal !== null && pnlPctVal >= profitAlertThresholdPct;
         const isProfitAlerted = pos.profit_alerted === true;
         const profitAlertBadge = isProfitAlertHit
-            ? `<span class="text-[11px] bg-amber-900/30 text-amber-300 px-1 rounded">≥${profitAlertThresholdPct.toFixed(0)}%</span>`
+            ? `<span class="badge-warn">≥${profitAlertThresholdPct.toFixed(0)}%</span>`
             : '';
         const notifiedBadge = isProfitAlerted
-            ? '<span class="text-[11px] bg-emerald-900/30 text-emerald-300 px-1 rounded">已提醒</span>'
+            ? '<span class="badge-pos">已提醒</span>'
             : '';
         const isStale = (pos.holding_minutes || 0) > 2880;
         const isLongTerm = pos.is_long_term === true;
         const incompleteBadge = pos.is_incomplete
-            ? '<span class="text-[11px] bg-amber-900/30 text-amber-300 px-1 rounded">明细不完整</span>'
+            ? '<span class="badge-warn">明细不完整</span>'
             : '';
         const priceBadge = pos.price_stale
-            ? `<span class="text-[11px] bg-amber-900/30 text-amber-300 px-1 rounded" title="${escapeHtml(pos.price_as_of || '行情时间未知')}">${pos.mark_price == null ? '行情缺失' : '行情过期'}</span>`
+            ? `<span class="badge-warn" title="${escapeHtml(pos.price_as_of || '行情时间未知')}">${pos.mark_price == null ? '行情缺失' : '行情过期'}</span>`
             : '';
         const rowStateClass = isLongTerm ? 'row-long-term' : '';
-        const holdingStyle = isStale && !isLongTerm ? 'text-orange-400 font-bold' : 'text-xs font-mono';
+        const holdingStyle = isStale && !isLongTerm ? 'text-warn-tone font-bold font-mono' : 'text-xs font-mono text-ink';
         const holdingIcon = isLongTerm
-            ? '<i data-lucide="timer" aria-hidden="true" class="w-3 h-3 inline mr-1 text-cyan-400"></i>'
-            : (isStale ? '<i data-lucide="alert-triangle" aria-hidden="true" class="w-3 h-3 inline mr-1 text-orange-400"></i>' : '');
+            ? '<i data-lucide="timer" aria-hidden="true" class="w-3 h-3 inline mr-1 text-cyan-tone"></i>'
+            : (isStale ? '<i data-lucide="alert-triangle" aria-hidden="true" class="w-3 h-3 inline mr-1 text-warn-tone"></i>' : '');
         const safeOrderId = Number(pos.order_id) || 0;
 
         return {
@@ -156,25 +156,25 @@ export function createPositionsPanel({
                         const m = buildPositionViewModel(rawPos, profitAlertThresholdPct);
                         const pos = m.pos;
                         return `
-                            <tr class="table-row hover:bg-white/5 transition-colors border-b border-gray-800 ${m.rowStateClass}">
-                                <td class="px-6 py-4 font-bold text-cyan-400">
+                            <tr class="table-row table-row-hover transition-colors border-b border-rule ${m.rowStateClass}">
+                                <td class="px-6 py-4 font-bold font-mono text-cyan-tone">
                                     ${m.safeSymbol}
                                     ${m.incompleteBadge}
                                     ${m.priceBadge}
-                                    ${m.isLongTerm ? '<span class="text-[11px] bg-cyan-900/40 text-cyan-400 px-1 rounded ml-1">LT</span>' : ''}
+                                    ${m.isLongTerm ? '<span class="badge-cyan ml-1">LT</span>' : ''}
                                     ${m.notifiedBadge}
                                 </td>
                                 <td class="px-6 py-4">
-                                    <span class="${m.sideClass} text-xs border px-1 rounded">${m.safeSide}</span>
+                                    <span class="${m.sideClass}">${m.safeSide}</span>
                                 </td>
-                                <td class="px-6 py-4 text-xs font-mono">${m.safeEntryTime}</td>
+                                <td class="px-6 py-4 text-xs font-mono text-ink">${m.safeEntryTime}</td>
                                 <td class="px-6 py-4 ${m.holdingStyle}">
                                     ${m.holdingIcon}${m.safeHoldingTime}
                                 </td>
-                                <td class="px-6 py-4 text-right font-mono">${formatNumber(pos.entry_price, 3)}</td>
-                                <td class="px-6 py-4 text-right font-mono">${formatNumber(pos.mark_price, 3)}</td>
-                                <td class="px-6 py-4 text-right font-mono">${formatUsd(pos.notional, 0)}</td>
-                                <td class="px-6 py-4 text-right font-mono ${m.pnlClass}">${formatSignedMoney(pos.unrealized_pnl, 0, formatUsd)}</td>
+                                <td class="px-6 py-4 text-right font-mono text-ink">${formatNumber(pos.entry_price, 3)}</td>
+                                <td class="px-6 py-4 text-right font-mono text-ink">${formatNumber(pos.mark_price, 3)}</td>
+                                <td class="px-6 py-4 text-right font-mono text-ink">${formatUsd(pos.notional, 0)}</td>
+                                <td class="px-6 py-4 text-right font-mono font-bold ${m.pnlClass}">${formatSignedMoney(pos.unrealized_pnl, 0, formatUsd)}</td>
                                 <td class="px-6 py-4 text-right font-mono ${m.pnlPctClass}">
                                     <span>${sharedFormatPct(pos.unrealized_pnl_pct, 2)}</span>
                                     ${m.profitAlertBadge}
@@ -187,7 +187,7 @@ export function createPositionsPanel({
                                                data-order-id="${m.safeOrderId}"
                                                aria-label="标记${m.safeSymbol}为长期持仓"
                                                ${m.isLongTerm ? 'checked' : ''}
-                                               class="w-4 h-4 rounded border-gray-700 bg-gray-800 text-cyan-600 focus:ring-cyan-500 cursor-pointer">
+                                               class="w-4 h-4 cursor-pointer">
                                     </label>
                                 </td>
                             </tr>
@@ -210,17 +210,17 @@ export function createPositionsPanel({
                             <div class="mobile-row ${m.rowStateClass}">
                                 <div class="flex justify-between items-start mb-3">
                                     <div>
-                                        <div class="font-bold text-cyan-400 flex items-center gap-2">
+                                        <div class="font-bold font-mono text-cyan-tone flex items-center gap-2 flex-wrap">
                                             ${m.safeSymbol}
                                             ${m.incompleteBadge}
                                             ${m.priceBadge}
-                                            ${m.isLongTerm ? '<span class="text-[11px] bg-cyan-900/40 text-cyan-400 px-1.5 rounded">LT</span>' : ''}
+                                            ${m.isLongTerm ? '<span class="badge-cyan">LT</span>' : ''}
                                             ${m.notifiedBadge}
                                         </div>
-                                        <div class="text-[11px] text-gray-500 mt-1">${m.safeEntryTime}</div>
+                                        <div class="text-[11px] font-mono text-muted mt-1">${m.safeEntryTime}</div>
                                     </div>
                                     <div class="flex flex-col items-end gap-1">
-                                        <span class="${m.sideClass} text-[11px] border px-1.5 py-0.5 rounded font-bold">${m.safeSide}</span>
+                                        <span class="${m.sideClass}">${m.safeSide}</span>
                                         <div class="flex items-center gap-1">
                                             <span class="${m.pnlPctClass} text-xs font-bold font-mono">${sharedFormatPct(pos.unrealized_pnl_pct, 2)}</span>
                                             ${m.profitAlertBadge}
@@ -230,23 +230,23 @@ export function createPositionsPanel({
 
                                 <div class="space-y-2 text-xs">
                                     <div class="flex justify-between">
-                                        <span class="text-gray-500">Unrealized PnL</span>
+                                        <span class="text-muted">Unrealized PnL</span>
                                         <span class="${m.pnlClass} font-mono font-bold">${formatSignedMoney(pos.unrealized_pnl, 0, formatUsd)}</span>
                                     </div>
                                     <div class="flex justify-between">
-                                        <span class="text-gray-500">Notional</span>
-                                        <span class="text-gray-300 font-mono">${formatUsd(pos.notional, 0)}</span>
+                                        <span class="text-muted">Notional</span>
+                                        <span class="text-ink font-mono">${formatUsd(pos.notional, 0)}</span>
                                     </div>
                                     <div class="flex justify-between">
-                                        <span class="text-gray-500">Price</span>
-                                        <span class="text-gray-400 font-mono">${formatNumber(pos.entry_price, 3)} → ${formatNumber(pos.mark_price, 3)}</span>
+                                        <span class="text-muted">Price</span>
+                                        <span class="text-muted font-mono">${formatNumber(pos.entry_price, 3)} → ${formatNumber(pos.mark_price, 3)}</span>
                                     </div>
                                     <div class="flex justify-between items-center">
-                                        <span class="text-gray-500">Holding</span>
+                                        <span class="text-muted">Holding</span>
                                         <span class="${m.holdingStyle} font-mono">${m.holdingIcon}${m.safeHoldingTime}</span>
                                     </div>
-                                    <div class="flex justify-between items-center pt-2 border-t border-gray-800/50">
-                                        <span class="text-gray-500">Long-term</span>
+                                    <div class="flex justify-between items-center pt-2 border-t border-rule">
+                                        <span class="text-muted">Long-term</span>
                                         <label class="touch-check-label">
                                             <input type="checkbox"
                                                    data-action="toggle-long-term"
@@ -254,7 +254,7 @@ export function createPositionsPanel({
                                                    data-order-id="${m.safeOrderId}"
                                                    aria-label="标记${m.safeSymbol}为长期持仓"
                                                    ${m.isLongTerm ? 'checked' : ''}
-                                                   class="w-4 h-4 rounded border-gray-700 bg-gray-800 text-cyan-600 focus:ring-cyan-500 cursor-pointer">
+                                                   class="w-4 h-4 cursor-pointer">
                                         </label>
                                     </div>
                                 </div>
@@ -304,10 +304,10 @@ export function createPositionsPanel({
         if (totalUpnlEl) {
             totalUpnlEl.textContent = formatSignedMoney(totalUpnl, 0, formatUsd);
             const totalUpnlNum = toFiniteNumber(totalUpnl);
-            totalUpnlEl.className = `text-l3 font-bold tabular-nums ${
+            totalUpnlEl.className = `text-l3 font-bold font-mono tabular-nums ${
                 totalUpnlNum === null
-                    ? 'text-gray-400'
-                    : (totalUpnlNum >= 0 ? 'text-emerald-400' : 'text-rose-400')
+                    ? 'text-muted'
+                    : (totalUpnlNum >= 0 ? 'text-pos' : 'text-neg')
             }`;
         }
         if (netExposureEl) netExposureEl.textContent = formatSignedMoney(netExposure, 0, formatUsd);
@@ -319,10 +319,10 @@ export function createPositionsPanel({
         if (symbolCountEl) {
             symbolCountEl.textContent = String(uniqueSymbolCount);
             if (uniqueSymbolCount > 5) {
-                symbolCountEl.className = 'text-amber-400 font-bold pulse-text';
+                symbolCountEl.className = 'text-warn-tone font-mono font-bold pulse-text';
                 if (symbolCountLabelEl) symbolCountLabelEl.textContent = 'Symbols(!)';
             } else {
-                symbolCountEl.className = 'text-gray-300';
+                symbolCountEl.className = 'text-ink font-mono font-bold';
                 if (symbolCountLabelEl) symbolCountLabelEl.textContent = 'Symbols';
             }
         }
@@ -336,9 +336,9 @@ export function createPositionsPanel({
 
         if (listEl) {
             if (!positions.length) {
-                listEl.innerHTML = '<div class="text-[11px] text-gray-500">暂无仓位</div>';
+                listEl.innerHTML = '<div class="text-[11px] text-muted">暂无仓位</div>';
             } else if (totalNotional == null) {
-                listEl.innerHTML = '<div class="text-[11px] text-gray-500">行情不完整</div>';
+                listEl.innerHTML = '<div class="text-[11px] text-muted">行情不完整</div>';
             } else {
                 const symbolTotals = {};
                 positions.forEach((pos) => {
@@ -356,8 +356,8 @@ export function createPositionsPanel({
                     return `
                         <div class="space-y-1">
                             <div class="flex items-center justify-between text-xs">
-                                <span class="text-white font-mono">${safeSymbol}</span>
-                                <span class="text-gray-400 font-mono">${pct}%</span>
+                                <span class="text-ink font-mono font-bold">${safeSymbol}</span>
+                                <span class="text-muted font-mono">${pct}%</span>
                             </div>
                             <div class="h-1.5 progress-track rounded-full overflow-hidden">
                                 <div class="h-full bg-amber-400" style="width: ${pct}%"></div>
@@ -390,21 +390,21 @@ export function createPositionsPanel({
         if (dailyLossCountEl) {
             dailyLossCountEl.textContent = String(recentLossCount);
             dailyLossCountEl.className = `text-[12px] font-mono ${
-                !noonSnapshotReady ? 'text-gray-500' : (recentLossCount > 0 ? 'text-rose-400 font-bold' : 'text-emerald-400')
+                !noonSnapshotReady ? 'text-muted' : (recentLossCount > 0 ? 'text-neg font-bold' : 'text-pos')
             }`;
         }
 
         if (dailyStopLossTotalEl) {
             dailyStopLossTotalEl.textContent = `${stopLossTotal.toFixed(2)} U`;
             dailyStopLossTotalEl.className = `text-[12px] font-mono ${
-                !noonSnapshotReady ? 'text-gray-500' : (stopLossTotal > 0 ? 'text-rose-400 font-bold' : 'text-emerald-400')
+                !noonSnapshotReady ? 'text-muted' : (stopLossTotal > 0 ? 'text-neg font-bold' : 'text-pos')
             }`;
         }
 
         if (dailyStopLossPctEl) {
             dailyStopLossPctEl.textContent = `${stopLossPct.toFixed(2)}%`;
             dailyStopLossPctEl.className = `text-[12px] font-mono ${
-                !noonSnapshotReady ? 'text-gray-500' : (stopLossPct > 0 ? 'text-rose-400 font-bold' : 'text-emerald-400')
+                !noonSnapshotReady ? 'text-muted' : (stopLossPct > 0 ? 'text-neg font-bold' : 'text-pos')
             }`;
         }
 
@@ -412,41 +412,41 @@ export function createPositionsPanel({
             dailyStopLossSnapshotTimeEl.textContent = noonSnapshotReady
                 ? noonSnapshotTime
                 : `等待 ${noonLossCheckTimeLabel} 快照`;
-            dailyStopLossSnapshotTimeEl.className = `text-[11px] font-mono ${noonSnapshotReady ? 'text-gray-300' : 'text-gray-500'}`;
+            dailyStopLossSnapshotTimeEl.className = `text-[11px] font-mono ${noonSnapshotReady ? 'text-ink' : 'text-muted'}`;
         }
 
         if (dailyStopLossNoteEl) {
             if (!noonSnapshotReady) {
                 dailyStopLossNoteEl.textContent = `今日午间快照未生成（${noonLossCheckTimeLabel} 自动记录）`;
-                dailyStopLossNoteEl.className = 'text-[11px] text-gray-500 mt-1';
+                dailyStopLossNoteEl.className = 'text-[11px] text-muted mt-1';
             } else if (recentLossCount > 0) {
                 dailyStopLossNoteEl.textContent = `建议全部止损，预计总亏损 ${stopLossTotal.toFixed(2)} U（占余额 ${stopLossPct.toFixed(2)}%）`;
-                dailyStopLossNoteEl.className = 'text-[11px] text-rose-300 mt-1';
+                dailyStopLossNoteEl.className = 'text-[11px] text-neg mt-1';
             } else {
                 dailyStopLossNoteEl.textContent = '午间快照正常：无浮亏仓位触发';
-                dailyStopLossNoteEl.className = 'text-[11px] text-emerald-300 mt-1';
+                dailyStopLossNoteEl.className = 'text-[11px] text-pos mt-1';
             }
         }
 
         if (dailyReviewNoteEl) {
             if (!noonReviewReady) {
                 dailyReviewNoteEl.textContent = `夜间复盘未生成（${noonReviewTimeLabel} 自动记录），请看左侧对比表。`;
-                dailyReviewNoteEl.className = 'text-[11px] text-gray-500 mt-1';
+                dailyReviewNoteEl.className = 'text-[11px] text-muted mt-1';
             } else if (!noonSnapshotReady) {
                 dailyReviewNoteEl.textContent = '今日无午间快照，左侧对比表仅供历史参考。';
-                dailyReviewNoteEl.className = 'text-[11px] text-gray-400 mt-1';
+                dailyReviewNoteEl.className = 'text-[11px] text-muted mt-1';
             } else if (noonReviewNotCutCount <= 0) {
                 dailyReviewNoteEl.textContent = '今日复盘：午间风险币已处理或离场，详见左侧对比表。';
-                dailyReviewNoteEl.className = 'text-[11px] text-emerald-300 mt-1';
+                dailyReviewNoteEl.className = 'text-[11px] text-pos mt-1';
             } else if (noonReviewDeltaPnl > 0) {
                 dailyReviewNoteEl.textContent = `今日复盘：不砍更差，PnL 低了 ${noonReviewDeltaPnl.toFixed(2)} U（看左侧明细）。`;
-                dailyReviewNoteEl.className = 'text-[11px] text-emerald-300 mt-1';
+                dailyReviewNoteEl.className = 'text-[11px] text-pos mt-1';
             } else if (noonReviewDeltaPnl < 0) {
                 dailyReviewNoteEl.textContent = `今日复盘：不砍更好，PnL 高出 ${Math.abs(noonReviewDeltaPnl).toFixed(2)} U（看左侧明细）。`;
-                dailyReviewNoteEl.className = 'text-[11px] text-rose-300 mt-1';
+                dailyReviewNoteEl.className = 'text-[11px] text-neg mt-1';
             } else {
                 dailyReviewNoteEl.textContent = '今日复盘：两种处理结果接近，详见左侧对比表。';
-                dailyReviewNoteEl.className = 'text-[11px] text-gray-300 mt-1';
+                dailyReviewNoteEl.className = 'text-[11px] text-ink mt-1';
             }
         }
 
@@ -454,33 +454,33 @@ export function createPositionsPanel({
         if (staleEl) {
             if (hasStale) {
                 staleEl.textContent = 'WARNING';
-                staleEl.className = 'px-2 py-1 rounded text-[11px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20 animate-pulse';
+                staleEl.className = 'badge-neg animate-pulse';
             } else {
                 staleEl.textContent = 'PASS';
-                staleEl.className = 'px-2 py-1 rounded text-[11px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+                staleEl.className = 'badge-pos';
             }
         }
 
         if (lossEl) {
             if (!noonSnapshotReady) {
                 lossEl.textContent = `WAIT ${noonLossCheckTimeLabel}`;
-                lossEl.className = 'px-2 py-1 rounded text-[11px] font-bold bg-gray-800 text-gray-500 border border-gray-700';
+                lossEl.className = 'badge-neutral';
             } else if (recentLossCount > 0) {
                 lossEl.textContent = `${recentLossCount} FAILED`;
-                lossEl.className = 'px-2 py-1 rounded text-[11px] font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20 animate-pulse';
+                lossEl.className = 'badge-neg animate-pulse';
             } else {
                 lossEl.textContent = 'PASS';
-                lossEl.className = 'px-2 py-1 rounded text-[11px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+                lossEl.className = 'badge-pos';
             }
         }
 
         if (capEl) {
             if (uniqueSymbolCount > 5) {
                 capEl.textContent = `RISK: ${uniqueSymbolCount}`;
-                capEl.className = 'px-2 py-1 rounded text-[11px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20 animate-pulse';
+                capEl.className = 'badge-warn animate-pulse';
             } else {
                 capEl.textContent = 'PASS';
-                capEl.className = 'px-2 py-1 rounded text-[11px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+                capEl.className = 'badge-pos';
             }
         }
     }

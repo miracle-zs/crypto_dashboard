@@ -9,143 +9,143 @@
         <div id="dashboard-error-banner" class="hidden mb-6" role="alert"></div>
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8 relative z-20">
             
-            <div class="lg:col-span-4 space-y-6">
+            <div class="lg:col-span-4 space-y-5">
                 <div class="section-label">CORE METRICS</div>
-                <div class="cyber-panel rounded-xl p-6 panel-reveal kpi-card kpi-primary">
+                <div class="cyber-panel panel-tier-1 rounded-xl p-6 panel-reveal kpi-card kpi-primary">
                     <div class="flex justify-between items-start mb-4">
                         <div>
                             <div class="metric-label">Total Equity</div>
-                            <div class="text-l1 font-bold text-white mt-1 tracking-tight font-mono tabular-nums" id="disp-balance">--</div>
+                            <div class="text-l1 font-bold text-ink mt-1 tracking-tight font-mono tabular-nums" id="disp-balance">--</div>
                         </div>
-                        <i data-lucide="wallet" class="text-gray-600" aria-hidden="true"></i>
+                        <i data-lucide="wallet" class="text-muted" aria-hidden="true"></i>
                     </div>
                     
-                    <div class="flex gap-4">
+                    <div class="grid grid-cols-2 gap-4">
                         <div>
-                            <div class="metric-label">Trade PnL <span class="text-gray-600">交易盈亏</span></div>
-                            <div class="text-l2 font-bold pulse-text font-mono tabular-nums" id="disp-pnl">--</div>
+                            <div class="metric-label">Trade PnL <span class="text-muted">交易盈亏</span></div>
+                            <div class="text-l2 font-bold pulse-text font-mono tabular-nums mt-1" id="disp-pnl">--</div>
                         </div>
                         <div>
                             <div class="metric-label">ROI ($24K basis)</div>
-                            <div class="text-l2 font-bold font-mono tabular-nums" id="disp-roi">--%</div>
+                            <div class="text-l2 font-bold font-mono tabular-nums mt-1" id="disp-roi">--%</div>
                         </div>
                     </div>
                     
-                    <div class="mt-4 pt-4 border-t border-gray-800 text-xs flex justify-between text-gray-400">
-                        <span>Trading Fees: <span class="text-red-400 font-mono tabular-nums" id="disp-fees">--</span></span>
+                    <div class="mt-4 pt-3 border-t border-rule text-xs flex justify-between text-muted">
+                        <span>Trading Fees: <span class="text-neg font-mono font-bold tabular-nums" id="disp-fees">--</span></span>
                     </div>
-                    <div class="mt-3 text-xs text-gray-400">
+                    <div class="mt-3 p-3 surface-inset text-xs text-muted">
                         <div class="flex justify-between gap-2">
                             <span>已记录资金费（USDT）</span>
-                            <span id="disp-funding" class="font-mono tabular-nums">--</span>
+                            <span id="disp-funding" class="font-mono font-bold text-ink tabular-nums">--</span>
                         </div>
-                        <div id="funding-range" class="mt-1 text-gray-500">--</div>
-                        <div class="mt-1 text-gray-500">交易盈亏已扣手续费；资金费单独统计，记录区间外未验证。</div>
+                        <div id="funding-range" class="mt-1 text-muted">--</div>
+                        <div class="mt-1 text-muted">交易盈亏已扣手续费；资金费单独统计，记录区间外未验证。</div>
                     </div>
                 </div>
 
                 <div class="grid grid-cols-2 gap-4">
-                    <div class="cyber-panel rounded-xl p-4 text-center panel-reveal kpi-card kpi-secondary">
-                        <div class="metric-label text-purple-400">Kelly Criterion <span class="text-gray-600">凯利公式</span></div>
-                        <div class="text-l2 font-bold text-white mt-2 font-mono tabular-nums" id="metric-kelly">--%</div>
-                        <div class="text-xs text-gray-500 mt-1">建议仓位比例</div>
+                    <div class="cyber-panel panel-tier-2 rounded-xl p-4 text-center panel-reveal kpi-card kpi-secondary">
+                        <div class="metric-label text-purple-tone">Kelly Criterion <span class="text-muted">凯利公式</span></div>
+                        <div class="text-l2 font-bold text-ink mt-2 font-mono tabular-nums" id="metric-kelly">--%</div>
+                        <div class="text-xs text-muted mt-1">建议仓位比例</div>
                     </div>
-                    <div class="cyber-panel rounded-xl p-4 text-center panel-reveal kpi-card kpi-secondary">
-                        <div class="metric-label text-yellow-400">System Quality (SQN) <span class="text-gray-600">系统质量</span></div>
-                        <div class="text-l2 font-bold text-white mt-2 font-mono tabular-nums" id="metric-sqn">--</div>
-                        <div class="text-xs text-gray-500 mt-1">&gt;2.0 = 优秀</div>
+                    <div class="cyber-panel panel-tier-2 rounded-xl p-4 text-center panel-reveal kpi-card kpi-secondary">
+                        <div class="metric-label text-accent-tone">System Quality (SQN) <span class="text-muted">系统质量</span></div>
+                        <div class="text-l2 font-bold text-ink mt-2 font-mono tabular-nums" id="metric-sqn">--</div>
+                        <div class="text-xs text-muted mt-1">&gt;2.0 = 优秀</div>
                     </div>
                 </div>
                 
-                <div class="cyber-panel rounded-xl p-4 flex justify-between items-center panel-reveal kpi-card kpi-secondary">
+                <div class="cyber-panel panel-tier-2 rounded-xl p-4 flex justify-between items-center panel-reveal kpi-card kpi-secondary">
                     <div>
-                        <div class="metric-label">Current Streak <span class="text-gray-600">连胜/连败</span></div>
-                        <div class="text-l3 font-bold text-white mt-1 font-mono tabular-nums" id="metric-streak">--</div>
-                        <div class="text-xs text-gray-500 mt-1 flex flex-wrap items-center gap-x-1.5">
-                            <span>Best <span class="text-green-400 font-mono tabular-nums whitespace-nowrap" id="metric-streak-best">--</span></span>
-                            <span class="text-gray-400">/</span>
-                            <span>Worst <span class="text-red-400 font-mono tabular-nums whitespace-nowrap" id="metric-streak-worst">--</span></span>
+                        <div class="metric-label">Current Streak <span class="text-muted">连胜/连败</span></div>
+                        <div class="text-l3 font-bold text-ink mt-1 font-mono tabular-nums" id="metric-streak">--</div>
+                        <div class="text-xs text-muted mt-1 flex flex-wrap items-center gap-x-1.5">
+                            <span>Best <span class="text-pos font-mono font-bold tabular-nums whitespace-nowrap" id="metric-streak-best">--</span></span>
+                            <span class="text-muted">/</span>
+                            <span>Worst <span class="text-neg font-mono font-bold tabular-nums whitespace-nowrap" id="metric-streak-worst">--</span></span>
                         </div>
                     </div>
                     <div class="text-right">
-                        <div class="metric-label">Expectancy (EV) <span class="text-gray-600">单笔期望</span></div>
-                        <div class="text-l3 font-bold text-emerald-400 mt-1 font-mono tabular-nums" id="metric-ev">--</div>
+                        <div class="metric-label">Expectancy (EV) <span class="text-muted">单笔期望</span></div>
+                        <div class="text-l3 font-bold text-pos mt-1 font-mono tabular-nums" id="metric-ev">--</div>
                     </div>
                 </div>
 
                 <!-- Daily Trade Stats Chart -->
-                <div class="cyber-panel rounded-xl p-4 mt-6 panel-reveal chart-card">
+                <div class="cyber-panel panel-tier-2 rounded-xl p-4 panel-reveal chart-card">
                     <div class="flex justify-between items-center gap-2 mb-2">
-                        <h2 class="text-sm font-bold text-gray-300 flex items-center whitespace-nowrap">
-                            <i data-lucide="bar-chart-3" class="mr-2 w-4 h-4 text-cyan-400" aria-hidden="true"></i> DAILY TRADES
+                        <h2 class="text-sm font-bold text-ink flex items-center whitespace-nowrap">
+                            <i data-lucide="bar-chart-3" class="mr-2 w-4 h-4 text-cyan-tone" aria-hidden="true"></i> DAILY TRADES
                         </h2>
-                        <span class="text-[11px] text-gray-500">最近14天 · UTC+8</span>
+                        <span class="text-[11px] font-mono text-muted">最近14天 · UTC+8</span>
                     </div>
                     <div id="dailyTradesChart" class="w-full min-h-[180px]"></div>
                 </div>
 
                 <!-- Monthly Target Progress -->
-                <div class="cyber-panel rounded-xl p-4 mt-6 panel-reveal chart-card">
+                <div class="cyber-panel panel-tier-2 rounded-xl p-4 panel-reveal chart-card">
                     <div class="flex justify-between items-center mb-3">
-                        <h2 class="text-sm font-bold text-gray-300 flex items-center">
-                            <i data-lucide="target" class="mr-2 w-4 h-4 text-emerald-400" aria-hidden="true"></i> MONTHLY TARGET
+                        <h2 class="text-sm font-bold text-ink flex items-center">
+                            <i data-lucide="target" class="mr-2 w-4 h-4 text-pos" aria-hidden="true"></i> MONTHLY TARGET
                         </h2>
                         <button id="btn-open-target-modal" type="button" aria-haspopup="dialog" aria-controls="targetModal" class="trade-page-btn rounded-lg px-2.5 py-1 text-xs inline-flex items-center gap-1" aria-label="设置月度目标">
                             <i data-lucide="settings" class="w-3.5 h-3.5" aria-hidden="true"></i> 设置
                         </button>
                     </div>
-                <div class="flex justify-between items-end mb-2">
-                    <div>
-                        <div class="text-xs text-gray-500">本月盈亏 (UTC+8)</div>
-                        <div class="text-l2 font-bold font-mono tabular-nums" id="monthly-current">--</div>
+                    <div class="flex justify-between items-end mb-2">
+                        <div>
+                            <div class="text-xs text-muted">本月盈亏 (UTC+8)</div>
+                            <div class="text-l2 font-bold font-mono tabular-nums" id="monthly-current">--</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-xs text-muted">目标</div>
+                            <div class="text-l3 font-bold text-muted font-mono tabular-nums" id="monthly-target">--</div>
+                        </div>
                     </div>
-                    <div class="text-right">
-                        <div class="text-xs text-gray-500">目标</div>
-                        <div class="text-l3 font-bold text-gray-400 font-mono tabular-nums" id="monthly-target">--</div>
+                    <div class="w-full progress-track h-3 rounded-full overflow-hidden border border-rule">
+                        <div id="monthly-progress-bar" role="progressbar" aria-label="月度目标完成进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" class="h-full rounded-full transition-all duration-500" style="width: 0%; background: linear-gradient(90deg, #10b981, #34d399);"></div>
                     </div>
+                    <div class="flex justify-between mt-2 text-xs">
+                        <span class="text-muted">进度: <span id="monthly-progress-pct" class="text-pos font-bold font-mono tabular-nums">--</span></span>
+                        <span class="text-muted">剩余: <span id="monthly-remaining" class="text-warn-tone font-bold font-mono tabular-nums">--</span></span>
+                    </div>
+                    <div id="monthly-progress-error" class="hidden mt-3"></div>
                 </div>
-                <div class="w-full progress-track h-3 rounded-full overflow-hidden">
-                    <div id="monthly-progress-bar" role="progressbar" aria-label="月度目标完成进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" class="h-full rounded-full transition-all duration-500" style="width: 0%; background: linear-gradient(90deg, #10b981, #34d399);"></div>
-                </div>
-                <div class="flex justify-between mt-2 text-xs">
-                    <span class="text-gray-500">进度: <span id="monthly-progress-pct" class="text-emerald-400 font-bold font-mono tabular-nums">--</span></span>
-                    <span class="text-gray-500">剩余: <span id="monthly-remaining" class="text-yellow-400 font-bold font-mono tabular-nums">--</span></span>
-                </div>
-                <div id="monthly-progress-error" class="hidden mt-3"></div>
             </div>
-        </div>
 
         <div class="lg:col-span-8">
             <div class="section-label mb-4">ANALYSIS</div>
-            <div class="cyber-panel rounded-xl p-6 flex flex-col panel-reveal">
+            <div class="cyber-panel panel-tier-1 rounded-xl p-6 flex flex-col panel-reveal">
             <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
-                <h2 class="text-sm font-bold text-gray-300 flex items-center">
-                    <i data-lucide="activity" class="mr-2 w-4 h-4 text-cyan-400" aria-hidden="true"></i> CUMULATIVE TRADE PNL
+                <h2 class="text-sm font-bold text-ink flex items-center">
+                    <i data-lucide="activity" class="mr-2 w-4 h-4 text-cyan-tone" aria-hidden="true"></i> CUMULATIVE TRADE PNL
                 </h2>
                 <div class="flex gap-2 text-xs">
-                    <span class="px-2 py-1 bg-green-500/10 text-green-400 border border-green-500/20 rounded font-mono font-bold">WIN: <span id="disp-wins">0</span></span>
-                    <span class="px-2 py-1 bg-red-500/10 text-red-400 border border-red-500/20 rounded font-mono font-bold">LOSS: <span id="disp-losses">0</span></span>
+                    <span class="badge-pos">WIN: <span id="disp-wins">0</span></span>
+                    <span class="badge-neg">LOSS: <span id="disp-losses">0</span></span>
                 </div>
             </div>
             <div id="equityChart" class="w-full min-h-[200px]"></div>
 
             <!-- Hourly Analysis Chart -->
-            <div class="mt-6 pt-6 border-t border-gray-800">
+            <div class="mt-6 pt-6 border-t border-rule">
                 <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
-                    <h2 class="text-sm font-bold text-gray-300 flex items-center">
-                        <i data-lucide="clock" class="mr-2 w-4 h-4 text-pink-400" aria-hidden="true"></i> HOURLY PERFORMANCE
+                    <h2 class="text-sm font-bold text-ink flex items-center">
+                        <i data-lucide="clock" class="mr-2 w-4 h-4 text-accent-tone" aria-hidden="true"></i> HOURLY PERFORMANCE
                     </h2>
                 </div>
                 <div id="hourlyChart" class="w-full min-h-[160px]"></div>
             </div>
 
             <!-- Duration Scatter Plot -->
-            <div class="mt-6 pt-6 border-t border-gray-800">
+            <div class="mt-6 pt-6 border-t border-rule">
                 <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
-                    <h2 class="text-sm font-bold text-gray-300 flex items-center">
-                        <i data-lucide="scatter-chart" class="mr-2 w-4 h-4 text-purple-400" aria-hidden="true"></i> DURATION ANALYSIS
+                    <h2 class="text-sm font-bold text-ink flex items-center">
+                        <i data-lucide="scatter-chart" class="mr-2 w-4 h-4 text-purple-tone" aria-hidden="true"></i> DURATION ANALYSIS
                     </h2>
-                    <span class="text-xs text-gray-500">Cut Losses Short, Let Profits Run</span>
+                    <span class="text-xs font-mono text-muted">Cut Losses Short, Let Profits Run</span>
                 </div>
                 <div id="durationChart" class="w-full min-h-[160px]"></div>
             </div>
@@ -156,39 +156,39 @@
 
     <div class="section-label mb-4 relative z-20">STRATEGY METRICS</div>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8 relative z-20">
-        <div class="cyber-panel rounded-lg p-4 border-t-2 border-blue-500 panel-reveal kpi-card kpi-small">
-            <div class="metric-label">Win Rate <span class="text-gray-600">胜率</span></div>
-            <div class="text-l2 font-bold text-white mt-1 font-mono tabular-nums" id="metric-winrate">--%</div>
+        <div class="cyber-panel panel-tier-2 rounded-lg p-4 border-t-2 border-blue-500 panel-reveal kpi-card kpi-small">
+            <div class="metric-label">Win Rate <span class="text-muted">胜率</span></div>
+            <div class="text-l2 font-bold text-ink mt-1 font-mono tabular-nums" id="metric-winrate">--%</div>
             <div class="w-full progress-track h-1.5 mt-2 rounded overflow-hidden">
                 <div id="bar-winrate" role="progressbar" aria-label="策略胜率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" class="bg-blue-500 h-full" style="width: 0%"></div>
             </div>
         </div>
-        <div class="cyber-panel rounded-lg p-4 border-t-2 border-yellow-500 panel-reveal kpi-card kpi-small">
-            <div class="metric-label">R/R Ratio <span class="text-gray-600">盈亏比</span></div>
-            <div class="text-l2 font-bold text-white mt-1 font-mono tabular-nums" id="metric-rr">--</div>
-            <div class="text-xs text-gray-500 mt-1">Target: &gt; 1.5</div>
+        <div class="cyber-panel panel-tier-2 rounded-lg p-4 border-t-2 border-yellow-500 panel-reveal kpi-card kpi-small">
+            <div class="metric-label">R/R Ratio <span class="text-muted">盈亏比</span></div>
+            <div class="text-l2 font-bold text-ink mt-1 font-mono tabular-nums" id="metric-rr">--</div>
+            <div class="text-xs text-muted mt-1">Target: &gt; 1.5</div>
         </div>
-        <div class="cyber-panel rounded-lg p-4 border-t-2 border-green-500 panel-reveal kpi-card kpi-small">
-            <div class="metric-label">Profit Factor <span class="text-gray-600">盈利因子</span></div>
-            <div class="text-l2 font-bold text-white mt-1 font-mono tabular-nums" id="metric-pf">--</div>
-            <div class="text-xs text-gray-500 mt-1">Gross Win / Gross Loss</div>
+        <div class="cyber-panel panel-tier-2 rounded-lg p-4 border-t-2 border-green-500 panel-reveal kpi-card kpi-small">
+            <div class="metric-label">Profit Factor <span class="text-muted">盈利因子</span></div>
+            <div class="text-l2 font-bold text-ink mt-1 font-mono tabular-nums" id="metric-pf">--</div>
+            <div class="text-xs text-muted mt-1">Gross Win / Gross Loss</div>
         </div>
-        <div class="cyber-panel rounded-lg p-4 border-t-2 border-red-500 panel-reveal kpi-card kpi-small">
-            <div class="metric-label">Max Single Loss <span class="text-gray-600">单笔最大亏损</span></div>
-            <div class="text-l2 font-bold text-red-400 mt-1 font-mono tabular-nums" id="metric-mdd">--</div>
-            <div class="text-xs text-gray-500 mt-1">单笔最大亏损额</div>
+        <div class="cyber-panel panel-tier-2 rounded-lg p-4 border-t-2 border-red-500 panel-reveal kpi-card kpi-small">
+            <div class="metric-label">Max Single Loss <span class="text-muted">单笔最大亏损</span></div>
+            <div class="text-l2 font-bold text-neg mt-1 font-mono tabular-nums" id="metric-mdd">--</div>
+            <div class="text-xs text-muted mt-1">单笔最大亏损额</div>
         </div>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8 relative z-20">
         <div class="lg:col-span-8">
             <div class="section-label mb-4">TRADE LOG</div>
-            <div class="cyber-panel rounded-xl overflow-hidden panel-reveal min-h-[300px]">
+            <div class="cyber-panel panel-tier-1 rounded-xl overflow-hidden panel-reveal min-h-[300px]">
                 <!-- Desktop Table View -->
                 <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="近期成交记录">
-                    <table class="w-full text-left text-xs text-gray-400">
+                    <table class="w-full text-left text-xs text-muted">
                         <caption class="sr-only">近期成交记录</caption>
-                        <thead class="sticky-thead text-xs uppercase text-gray-500 font-bold sticky top-0 z-10 backdrop-blur">
+                        <thead class="table-head-bar text-xs uppercase font-mono font-bold">
                             <tr>
                                 <th scope="col" class="px-2.5 py-3 whitespace-nowrap">Time</th>
                                 <th scope="col" class="px-2.5 py-3 whitespace-nowrap">Symbol</th>
@@ -200,7 +200,7 @@
                                 <th scope="col" class="px-2.5 py-3 text-center whitespace-nowrap">Status</th>
                             </tr>
                         </thead>
-                        <tbody id="trade-table-body" class="divide-y divide-gray-800">
+                        <tbody id="trade-table-body" class="divide-y divide-rule">
                             <tr class="animate-pulse">
                                 <td class="px-2.5 py-3"><div class="h-4 skeleton-bar rounded w-16"></div></td>
                                 <td class="px-2.5 py-3"><div class="h-4 skeleton-bar rounded w-14"></div></td>
@@ -248,8 +248,8 @@
                         展开全部
                     </button>
                 </div>
-                <div class="px-4 pb-4 pt-3 border-t border-gray-800 flex flex-wrap items-center justify-between gap-3">
-                    <div id="trade-page-info" class="text-xs font-mono muted-copy">第 1 页</div>
+                <div class="px-4 pb-4 pt-3 border-t border-rule flex flex-wrap items-center justify-between gap-3">
+                    <div id="trade-page-info" class="text-xs font-mono text-muted">第 1 页</div>
                     <div class="flex items-center gap-2 flex-wrap">
                         <button
                             id="trade-page-prev"
@@ -289,15 +289,15 @@
         </div>
         <div class="lg:col-span-4">
             <div class="section-label mb-4">SYMBOL RANK</div>
-            <div class="cyber-panel rounded-xl p-4 panel-reveal">
+            <div class="cyber-panel panel-tier-2 rounded-xl p-4 panel-reveal">
                 <div class="flex justify-between items-center mb-3">
-                    <div class="metric-label">Red &amp; Black List <span class="text-gray-600">红黑榜</span></div>
-                    <div class="text-xs text-gray-500">Top 5</div>
+                    <div class="metric-label">Red &amp; Black List <span class="text-muted">红黑榜</span></div>
+                    <div class="text-xs font-mono text-muted">Top 5</div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
                     <div>
-                        <div class="text-xs font-bold text-green-400 mb-2">盈利榜</div>
-                        <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] items-center gap-1 sm:gap-2 text-[11px] uppercase text-gray-500 mb-2">
+                        <div class="text-xs font-bold text-pos mb-2">盈利榜</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] items-center gap-1 sm:gap-2 text-[11px] uppercase text-muted mb-2">
                             <span>Symbol</span>
                             <span class="grid grid-cols-[7ch_6ch_6ch_6ch] gap-2 text-right font-mono tabular-nums justify-self-end">
                                 <span class="text-right">PnL</span>
@@ -309,8 +309,8 @@
                         <div id="redlist" class="space-y-3 text-xs"></div>
                     </div>
                     <div>
-                        <div class="text-xs font-bold text-red-400 mb-2">亏损榜</div>
-                        <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] items-center gap-1 sm:gap-2 text-[11px] uppercase text-gray-500 mb-2">
+                        <div class="text-xs font-bold text-neg mb-2">亏损榜</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] items-center gap-1 sm:gap-2 text-[11px] uppercase text-muted mb-2">
                             <span>Symbol</span>
                             <span class="grid grid-cols-[7ch_6ch_6ch_6ch] gap-2 text-right font-mono tabular-nums justify-self-end">
                                 <span class="text-right">PnL</span>
@@ -322,7 +322,7 @@
                         <div id="blacklist" class="space-y-3 text-xs"></div>
                     </div>
                 </div>
-                <div class="text-xs text-gray-500 mt-3 border-t border-gray-800 pt-2">
+                <div class="text-xs text-muted mt-3 border-t border-rule pt-2">
                     按净盈亏 (USDT) 统计
                 </div>
             </div>
@@ -332,15 +332,15 @@
 
 {% block modals %}
     <!-- Target Setting Modal -->
-    <dialog id="targetModal" aria-labelledby="target-modal-title" aria-modal="true" class="cyber-panel rounded-xl p-6 w-80 max-w-[calc(100vw-2rem)] text-white m-auto">
+    <dialog id="targetModal" aria-labelledby="target-modal-title" aria-modal="true" class="cyber-panel rounded-xl p-6 w-80 max-w-[calc(100vw-2rem)] text-ink m-auto">
         <form method="dialog" novalidate>
-            <h2 id="target-modal-title" class="text-lg font-bold text-white mb-4 flex items-center">
-                <i data-lucide="target" class="mr-2 w-5 h-5 text-emerald-400" aria-hidden="true"></i> 设置月度目标
+            <h2 id="target-modal-title" class="text-lg font-bold text-ink mb-4 flex items-center">
+                <i data-lucide="target" class="mr-2 w-5 h-5 text-pos" aria-hidden="true"></i> 设置月度目标
             </h2>
             <div class="mb-4">
-                <label for="targetInput" class="text-xs text-gray-500 uppercase tracking-wider block">目标金额 (USDT)</label>
+                <label for="targetInput" class="text-xs text-muted uppercase tracking-wider block">目标金额 (USDT)</label>
                 <input type="number" id="targetInput" autofocus
-                    class="w-full mt-2 px-4 py-3 app-input border-2 rounded-lg text-xl font-bold focus:border-cyan-500"
+                    class="w-full mt-2 px-4 py-3 app-input border-2 rounded-lg text-xl font-bold font-mono focus:border-amber-500"
                     placeholder="30000" min="1" step="1000">
             </div>
             <div class="flex gap-3">

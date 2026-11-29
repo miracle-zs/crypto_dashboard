@@ -46,7 +46,7 @@ export function createReviewAndWatch({
         if (countEl) countEl.textContent = String(safeItems.length);
 
         if (!safeItems.length) {
-            listEl.replaceChildren(htmlToFragment('<div class="text-[11px] text-gray-500">暂无记录</div>'));
+            listEl.replaceChildren(htmlToFragment('<div class="text-[11px] text-muted">暂无记录</div>'));
             return;
         }
 
@@ -56,10 +56,10 @@ export function createReviewAndWatch({
             const notedAt = escapeHtml(item.noted_at || '--');
 
             return `
-                <div class="flex items-center justify-between p-2 rounded border border-gray-800/80 bg-black/20">
+                <div class="flex items-center justify-between p-2.5 surface-inset">
                     <div class="min-w-0">
-                        <div class="text-sm font-mono font-bold text-cyan-400 truncate">${symbol}</div>
-                        <div class="text-[11px] text-gray-500">${notedAt}</div>
+                        <div class="text-sm font-mono font-bold text-cyan-tone truncate">${symbol}</div>
+                        <div class="text-[11px] font-mono text-muted">${notedAt}</div>
                     </div>
                     <button
                         type="button"
@@ -67,7 +67,7 @@ export function createReviewAndWatch({
                         data-note-id="${id}"
                         data-symbol="${symbol}"
                         aria-label="删除观察币种 ${symbol}"
-                        class="ml-3 px-3 py-1.5 min-h-[36px] inline-flex items-center justify-center rounded border border-rose-500/20 text-rose-400 text-[11px] font-bold hover:bg-rose-500/10 transition-colors"
+                        class="ml-3 px-3 py-1.5 min-h-[36px] inline-flex items-center justify-center badge-neg hover:opacity-80 transition-opacity cursor-pointer"
                     >
                         删除
                     </button>
@@ -184,32 +184,32 @@ export function createReviewAndWatch({
         const caret = isExpanded ? '▼' : '▶';
 
         let conclusion = '等待复盘';
-        let conclusionClass = 'text-gray-500';
+        let conclusionClass = 'text-muted';
         if (reviewReady) {
             if (noonLossCount <= 0) {
                 conclusion = '无午间风险';
-                conclusionClass = 'text-gray-400';
+                conclusionClass = 'text-muted';
             } else if (notCutCount <= 0) {
                 conclusion = '已处理/离场';
-                conclusionClass = 'text-emerald-300';
+                conclusionClass = 'text-pos';
             } else if (delta !== null && delta > 0) {
                 conclusion = '不砍更差';
-                conclusionClass = 'text-emerald-300';
+                conclusionClass = 'text-pos';
             } else if (delta !== null && delta < 0) {
                 conclusion = '不砍更好';
-                conclusionClass = 'text-rose-300';
+                conclusionClass = 'text-neg';
             } else {
                 conclusion = '结果接近';
-                conclusionClass = 'text-gray-300';
+                conclusionClass = 'text-ink';
             }
         }
 
         const deltaClass = !reviewReady || delta === null
-            ? 'text-gray-500'
-            : (delta > 0 ? 'text-emerald-400 font-bold' : (delta < 0 ? 'text-rose-400 font-bold' : 'text-gray-300'));
+            ? 'text-muted'
+            : (delta > 0 ? 'text-pos font-bold' : (delta < 0 ? 'text-neg font-bold' : 'text-ink'));
         const holdClass = !reviewReady || holdLoss === null
-            ? 'text-gray-500'
-            : (holdLoss < 0 ? 'text-rose-400' : 'text-emerald-400');
+            ? 'text-muted'
+            : (holdLoss < 0 ? 'text-neg' : 'text-pos');
         const sortedDetails = [...details].sort((a, b) => (
             Math.abs(toFiniteNumber(b.delta_loss) ?? 0) - Math.abs(toFiniteNumber(a.delta_loss) ?? 0)
         ));
@@ -276,10 +276,10 @@ export function createReviewAndWatch({
         if (deltaSumEl) {
             if (!reviewedCountAll || !Number.isFinite(deltaSum)) {
                 deltaSumEl.textContent = 'Σ Delta(All) -- (0)';
-                deltaSumEl.className = 'text-[11px] text-gray-500';
+                deltaSumEl.className = 'text-[11px] font-mono text-muted';
             } else {
                 deltaSumEl.textContent = `Σ Delta(All) ${formatSignedU(deltaSum)} (${reviewedCountAll})`;
-                deltaSumEl.className = `text-[11px] ${deltaSum >= 0 ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold'}`;
+                deltaSumEl.className = `text-[11px] font-mono ${deltaSum >= 0 ? 'text-pos font-bold' : 'text-neg font-bold'}`;
             }
         }
 
@@ -306,7 +306,7 @@ export function createReviewAndWatch({
                 const detailHtml = !m.hasDetails
                     ? ''
                     : `
-                        <div class="${m.isExpanded ? 'mt-3 pt-2 border-t border-gray-800/80 space-y-2' : 'hidden'}">
+                        <div class="${m.isExpanded ? 'mt-3 pt-2 border-t border-rule space-y-2' : 'hidden'}">
                             ${m.sortedDetails.map((d) => {
                                 const symbol = escapeHtml(d.symbol || '--');
                                 const status = escapeHtml(d.status || '--');
@@ -315,21 +315,21 @@ export function createReviewAndWatch({
                                 const nightLossVal = toFiniteNumber(d.night_loss);
                                 const deltaVal = toFiniteNumber(d.delta_loss);
                                 const deltaColor = deltaVal === null
-                                    ? 'text-gray-400'
-                                    : (deltaVal > 0 ? 'text-emerald-300 font-bold' : (deltaVal < 0 ? 'text-rose-300 font-bold' : 'text-gray-300'));
+                                    ? 'text-muted'
+                                    : (deltaVal > 0 ? 'text-pos font-bold' : (deltaVal < 0 ? 'text-neg font-bold' : 'text-ink'));
                                 const statusLabel = status === 'not_cut'
-                                    ? '<span class="text-amber-300" title="午间未止损，持有至夜间复盘">NOT_CUT (未砍)</span>'
-                                    : '<span class="text-gray-500" title="夜间复盘前已平仓">CLOSED (已平)</span>';
+                                    ? '<span class="text-warn-tone font-mono" title="午间未止损，持有至夜间复盘">NOT_CUT (未砍)</span>'
+                                    : '<span class="text-muted font-mono" title="夜间复盘前已平仓">CLOSED (已平)</span>';
                                 return `
-                                    <div class="p-2.5 rounded bg-black/30 border border-gray-800/70 text-xs">
+                                    <div class="p-2.5 surface-inset text-xs">
                                         <div class="flex items-center justify-between mb-1">
-                                            <span class="font-mono font-bold text-gray-200">${symbol} <span class="text-gray-400 font-normal">${side}</span></span>
+                                            <span class="font-mono font-bold text-ink">${symbol} <span class="text-muted font-normal">${side}</span></span>
                                             <span>${statusLabel}</span>
                                         </div>
                                         <div class="grid grid-cols-3 gap-2 font-mono">
-                                            <div><span class="text-gray-500 block text-xs">Noon</span><span class="${noonLossVal === null ? 'text-gray-400' : (noonLossVal < 0 ? 'text-rose-300' : 'text-emerald-300')}">${formatSignedU(noonLossVal)}</span></div>
-                                            <div><span class="text-gray-500 block text-xs">Hold</span><span class="${nightLossVal === null ? 'text-gray-400' : (nightLossVal < 0 ? 'text-rose-300' : 'text-emerald-300')}">${formatSignedU(nightLossVal)}</span></div>
-                                            <div class="text-right"><span class="text-gray-500 block text-xs">Delta</span><span class="${deltaColor}">${formatSignedU(deltaVal)}</span></div>
+                                            <div><span class="text-muted block text-xs">Noon</span><span class="${noonLossVal === null ? 'text-muted' : (noonLossVal < 0 ? 'text-neg' : 'text-pos')}">${formatSignedU(noonLossVal)}</span></div>
+                                            <div><span class="text-muted block text-xs">Hold</span><span class="${nightLossVal === null ? 'text-muted' : (nightLossVal < 0 ? 'text-neg' : 'text-pos')}">${formatSignedU(nightLossVal)}</span></div>
+                                            <div class="text-right"><span class="text-muted block text-xs">Delta</span><span class="${deltaColor}">${formatSignedU(deltaVal)}</span></div>
                                         </div>
                                     </div>
                                 `;
@@ -338,23 +338,23 @@ export function createReviewAndWatch({
                     `;
 
                 return `
-                    <div class="p-3 rounded-lg border border-gray-800/80 bg-black/20">
-                        <div class="flex items-center justify-between gap-2 pb-2 border-b border-gray-800/70">
+                    <div class="mobile-row">
+                        <div class="flex items-center justify-between gap-2 pb-2 border-b border-rule">
                             ${m.hasDetails ? `
-                                <button type="button" data-snapshot-date="${escapeHtml(m.rawDate)}" aria-expanded="${m.isExpanded}" class="font-mono text-xs font-bold text-white hover:text-cyan-400 inline-flex items-center gap-1 min-h-[36px]">
-                                    <span class="text-gray-500" aria-hidden="true">${m.caret}</span>
+                                <button type="button" data-snapshot-date="${escapeHtml(m.rawDate)}" aria-expanded="${m.isExpanded}" class="font-mono text-xs font-bold text-ink hover:text-cyan-tone inline-flex items-center gap-1 min-h-[36px]">
+                                    <span class="text-muted" aria-hidden="true">${m.caret}</span>
                                     <span>${m.snapshotDate}</span>
                                 </button>
-                            ` : `<span class="font-mono text-xs font-bold text-white">${m.snapshotDate}</span>`}
+                            ` : `<span class="font-mono text-xs font-bold text-ink">${m.snapshotDate}</span>`}
                             <span class="text-xs font-bold ${m.conclusionClass}">${m.conclusion}</span>
                         </div>
                         <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 mt-2 text-[11px]">
-                            <div class="flex justify-between"><span class="text-gray-500">Noon Cnt</span><span class="font-mono ${m.noonLossCount > 0 ? 'text-amber-300' : 'text-emerald-400'}">${m.noonLossCount}</span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">Not Cut</span><span class="font-mono ${m.reviewReady ? (m.notCutCount > 0 ? 'text-amber-300' : 'text-emerald-400') : 'text-gray-500'}">${m.reviewReady ? m.notCutCount : '--'}</span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">Noon Cut</span><span class="font-mono ${m.noonCut === null ? 'text-gray-500' : (m.noonCut < 0 ? 'text-rose-300' : 'text-emerald-400')}">${formatSignedU(m.noonCut)}</span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">Hold PnL</span><span class="font-mono ${m.holdClass}">${m.reviewReady ? formatSignedU(m.holdLoss) : '--'}</span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">Delta PnL</span><span class="font-mono ${m.deltaClass}">${m.reviewReady ? formatSignedU(m.delta) : '--'}</span></div>
-                            <div class="flex justify-between"><span class="text-gray-500">Delta %</span><span class="font-mono ${m.reviewReady && m.deltaPct !== null ? (m.deltaPct < 0 ? 'text-rose-300' : 'text-emerald-300') : 'text-gray-500'}">${m.reviewReady ? sharedFormatPct(m.deltaPct, 2, true) : '--'}</span></div>
+                            <div class="flex justify-between"><span class="text-muted">Noon Cnt</span><span class="font-mono ${m.noonLossCount > 0 ? 'text-warn-tone' : 'text-pos'}">${m.noonLossCount}</span></div>
+                            <div class="flex justify-between"><span class="text-muted">Not Cut</span><span class="font-mono ${m.reviewReady ? (m.notCutCount > 0 ? 'text-warn-tone' : 'text-pos') : 'text-muted'}">${m.reviewReady ? m.notCutCount : '--'}</span></div>
+                            <div class="flex justify-between"><span class="text-muted">Noon Cut</span><span class="font-mono ${m.noonCut === null ? 'text-muted' : (m.noonCut < 0 ? 'text-neg' : 'text-pos')}">${formatSignedU(m.noonCut)}</span></div>
+                            <div class="flex justify-between"><span class="text-muted">Hold PnL</span><span class="font-mono ${m.holdClass}">${m.reviewReady ? formatSignedU(m.holdLoss) : '--'}</span></div>
+                            <div class="flex justify-between"><span class="text-muted">Delta PnL</span><span class="font-mono ${m.deltaClass}">${m.reviewReady ? formatSignedU(m.delta) : '--'}</span></div>
+                            <div class="flex justify-between"><span class="text-muted">Delta %</span><span class="font-mono ${m.reviewReady && m.deltaPct !== null ? (m.deltaPct < 0 ? 'text-neg' : 'text-pos') : 'text-muted'}">${m.reviewReady ? sharedFormatPct(m.deltaPct, 2, true) : '--'}</span></div>
                         </div>
                         ${detailHtml}
                     </div>
@@ -370,12 +370,12 @@ export function createReviewAndWatch({
         const rowsHtml = rows.map((row) => {
             const m = getRowModel(row);
             const detailBody = !m.hasDetails
-                ? '<div class="text-[11px] text-gray-500">暂无币种明细</div>'
+                ? '<div class="text-[11px] text-muted">暂无币种明细</div>'
                 : `
                     <div class="overflow-x-auto" tabindex="0" role="region" aria-label="${m.snapshotDate} 币种复盘明细">
                         <table class="w-full text-[11px] min-w-[680px]">
                             <caption class="sr-only">${m.snapshotDate} 币种复盘明细</caption>
-                            <thead class="text-gray-500 uppercase tracking-wide">
+                            <thead class="text-muted uppercase tracking-wide font-mono">
                                 <tr>
                                     <th scope="col" class="px-2 py-1 text-left">Symbol</th>
                                     <th scope="col" class="px-2 py-1 text-left">Status</th>
@@ -385,7 +385,7 @@ export function createReviewAndWatch({
                                     <th scope="col" class="px-2 py-1 text-left">Side</th>
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-gray-800/70">
+                            <tbody class="divide-y divide-rule">
                                 ${m.sortedDetails.map((d) => {
                                     const symbol = escapeHtml(d.symbol || '--');
                                     const status = escapeHtml(d.status || '--');
@@ -394,20 +394,20 @@ export function createReviewAndWatch({
                                     const nightLossVal = toFiniteNumber(d.night_loss);
                                     const deltaVal = toFiniteNumber(d.delta_loss);
                                     const deltaColor = deltaVal === null
-                                        ? 'text-gray-400'
-                                        : (deltaVal > 0 ? 'text-emerald-300 font-bold' : (deltaVal < 0 ? 'text-rose-300 font-bold' : 'text-gray-300'));
+                                        ? 'text-muted'
+                                        : (deltaVal > 0 ? 'text-pos font-bold' : (deltaVal < 0 ? 'text-neg font-bold' : 'text-ink'));
                                     const statusLabel = status === 'not_cut'
-                                        ? '<span class="text-amber-300" title="午间未止损，持有至夜间复盘">NOT_CUT (未砍)</span>'
-                                        : '<span class="text-gray-500" title="夜间复盘前已平仓">CLOSED (已平)</span>';
+                                        ? '<span class="text-warn-tone font-mono" title="午间未止损，持有至夜间复盘">NOT_CUT (未砍)</span>'
+                                        : '<span class="text-muted font-mono" title="夜间复盘前已平仓">CLOSED (已平)</span>';
 
                                     return `
                                         <tr>
-                                            <td class="px-2 py-1 font-mono text-gray-300">${symbol}</td>
+                                            <td class="px-2 py-1 font-mono text-ink">${symbol}</td>
                                             <td class="px-2 py-1">${statusLabel}</td>
-                                            <td class="px-2 py-1 text-right font-mono ${noonLossVal === null ? 'text-gray-400' : (noonLossVal < 0 ? 'text-rose-300' : 'text-emerald-300')}">${formatSignedU(noonLossVal)}</td>
-                                            <td class="px-2 py-1 text-right font-mono ${nightLossVal === null ? 'text-gray-400' : (nightLossVal < 0 ? 'text-rose-300' : 'text-emerald-300')}">${formatSignedU(nightLossVal)}</td>
+                                            <td class="px-2 py-1 text-right font-mono ${noonLossVal === null ? 'text-muted' : (noonLossVal < 0 ? 'text-neg' : 'text-pos')}">${formatSignedU(noonLossVal)}</td>
+                                            <td class="px-2 py-1 text-right font-mono ${nightLossVal === null ? 'text-muted' : (nightLossVal < 0 ? 'text-neg' : 'text-pos')}">${formatSignedU(nightLossVal)}</td>
                                             <td class="px-2 py-1 text-right font-mono ${deltaColor}">${formatSignedU(deltaVal)}</td>
-                                            <td class="px-2 py-1 text-gray-400 font-mono">${side}</td>
+                                            <td class="px-2 py-1 text-muted font-mono">${side}</td>
                                         </tr>
                                     `;
                                 }).join('')}
@@ -417,25 +417,25 @@ export function createReviewAndWatch({
                 `;
 
             return `
-                <tr class="hover:bg-white/5 transition-colors">
-                    <td class="px-2 py-2 font-mono text-gray-300">
+                <tr class="table-row-hover transition-colors">
+                    <td class="px-2.5 py-2 font-mono text-ink">
                         ${m.hasDetails ? `
-                            <button type="button" data-snapshot-date="${escapeHtml(m.rawDate)}" aria-expanded="${m.isExpanded}" class="inline-flex items-center gap-1 font-mono text-gray-300 hover:text-cyan-400 text-left cursor-pointer">
-                                <span class="text-gray-500" aria-hidden="true">${m.caret}</span>
+                            <button type="button" data-snapshot-date="${escapeHtml(m.rawDate)}" aria-expanded="${m.isExpanded}" class="inline-flex items-center gap-1 font-mono text-ink hover:text-cyan-tone text-left cursor-pointer">
+                                <span class="text-muted" aria-hidden="true">${m.caret}</span>
                                 <span>${m.snapshotDate}</span>
                             </button>
                         ` : m.snapshotDate}
                     </td>
-                    <td class="px-2 py-2 text-right font-mono ${m.noonLossCount > 0 ? 'text-amber-300' : 'text-emerald-400'}">${m.noonLossCount}</td>
-                    <td class="px-2 py-2 text-right font-mono ${m.noonCut === null ? 'text-gray-500' : (m.noonCut < 0 ? 'text-rose-300' : 'text-emerald-400')}">${formatSignedU(m.noonCut)}</td>
-                    <td class="px-2 py-2 text-right font-mono ${m.holdClass}">${m.reviewReady ? formatSignedU(m.holdLoss) : '--'}</td>
-                    <td class="px-2 py-2 text-right font-mono ${m.deltaClass}">${m.reviewReady ? formatSignedU(m.delta) : '--'}</td>
-                    <td class="px-2 py-2 text-right font-mono ${m.reviewReady && m.deltaPct !== null ? (m.deltaPct < 0 ? 'text-rose-300' : 'text-emerald-300') : 'text-gray-500'}">${m.reviewReady ? sharedFormatPct(m.deltaPct, 2, true) : '--'}</td>
-                    <td class="px-2 py-2 text-right font-mono ${m.reviewReady ? (m.notCutCount > 0 ? 'text-amber-300' : 'text-emerald-400') : 'text-gray-500'}">${m.reviewReady ? m.notCutCount : '--'}</td>
-                    <td class="px-2 py-2 ${m.conclusionClass}">${m.conclusion}</td>
+                    <td class="px-2.5 py-2 text-right font-mono ${m.noonLossCount > 0 ? 'text-warn-tone' : 'text-pos'}">${m.noonLossCount}</td>
+                    <td class="px-2.5 py-2 text-right font-mono ${m.noonCut === null ? 'text-muted' : (m.noonCut < 0 ? 'text-neg' : 'text-pos')}">${formatSignedU(m.noonCut)}</td>
+                    <td class="px-2.5 py-2 text-right font-mono ${m.holdClass}">${m.reviewReady ? formatSignedU(m.holdLoss) : '--'}</td>
+                    <td class="px-2.5 py-2 text-right font-mono ${m.deltaClass}">${m.reviewReady ? formatSignedU(m.delta) : '--'}</td>
+                    <td class="px-2.5 py-2 text-right font-mono ${m.reviewReady && m.deltaPct !== null ? (m.deltaPct < 0 ? 'text-neg' : 'text-pos') : 'text-muted'}">${m.reviewReady ? sharedFormatPct(m.deltaPct, 2, true) : '--'}</td>
+                    <td class="px-2.5 py-2 text-right font-mono ${m.reviewReady ? (m.notCutCount > 0 ? 'text-warn-tone' : 'text-pos') : 'text-muted'}">${m.reviewReady ? m.notCutCount : '--'}</td>
+                    <td class="px-2.5 py-2 ${m.conclusionClass}">${m.conclusion}</td>
                 </tr>
-                <tr class="${m.isExpanded ? '' : 'hidden'} bg-black/25">
-                    <td colspan="8" class="px-2 py-2">
+                <tr class="${m.isExpanded ? '' : 'hidden'} surface-inset">
+                    <td colspan="8" class="px-3 py-2.5">
                         ${detailBody}
                     </td>
                 </tr>

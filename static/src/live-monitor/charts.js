@@ -93,19 +93,19 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
     };
 
     function buildAxisOptions(isDark, yAxisFormatter) {
-        const axisLabelColor = isDark ? '#94a3b8' : '#64748b';
+        const axisLabelColor = isDark ? '#a1a1aa' : '#4b5563';
         return {
             xaxis: {
                 type: 'datetime',
                 labels: {
-                    style: { colors: axisLabelColor, fontSize: '10px' },
+                    style: { colors: axisLabelColor, fontSize: '10px', fontFamily: 'Space Mono' },
                     formatter: formatXAxisLabel,
                 },
             },
             yaxis: {
                 labels: {
                     formatter: yAxisFormatter,
-                    style: { colors: axisLabelColor, fontSize: '10px' },
+                    style: { colors: axisLabelColor, fontSize: '10px', fontFamily: 'Space Mono' },
                 },
             },
         };
@@ -227,7 +227,7 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
         if (typeof window.ApexCharts !== 'function') return;
         const isDark = Boolean(dark);
         const themeMode = isDark ? 'dark' : 'light';
-        const gridColor = isDark ? '#334155' : '#cbd5e1';
+        const gridColor = isDark ? '#27272a' : '#d6d0c4';
         const legendColor = isDark ? '#a1a1aa' : '#4b5563';
 
         if (chart) {
@@ -300,7 +300,7 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
         if (!seriesData || seriesData.length === 0) {
             avgEl.textContent = '--%';
             deltaEl.textContent = '--';
-            deltaEl.className = 'font-mono ml-1 text-gray-400';
+            deltaEl.className = 'font-mono ml-1 text-muted';
             return;
         }
 
@@ -312,7 +312,7 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
 
         avgEl.textContent = sharedFormatPct(avg, 2);
         deltaEl.textContent = sharedFormatPct(delta, 2, true);
-        deltaEl.className = `font-mono ml-1 ${delta >= 0 ? 'text-red-400' : 'text-emerald-400'}`;
+        deltaEl.className = `font-mono ml-1 font-bold ${delta >= 0 ? 'text-neg' : 'text-pos'}`;
     }
 
     function updateEquityChart({ balanceData, currentView, currentTimeRange, showMarkers, maxDDWindow }) {
@@ -512,10 +512,10 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
 
         if (!chart) {
             const themeMode = isDark ? 'dark' : 'light';
-            const gridColor = isDark ? '#334155' : '#cbd5e1';
+            const gridColor = isDark ? '#27272a' : '#d6d0c4';
 
             const options = {
-                chart: { type: 'area', height: '100%', background: 'transparent', toolbar: { show: false } },
+                chart: { type: 'area', height: '100%', background: 'transparent', toolbar: { show: false }, fontFamily: 'Space Mono' },
                 theme: { mode: themeMode },
                 series: chartSeries,
                 ...axisOptions,

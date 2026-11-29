@@ -183,6 +183,12 @@
 
     function renderEmptyErrorState(container, message) {
         container.textContent = '';
+        if (typeof global.createInlineErrorBox === 'function') {
+            const box = global.createInlineErrorBox(message, '重试', () => fetchLogs({ manual: true }));
+            box.className = 'inline-error-box rounded-lg text-center py-8 px-4 space-y-3';
+            container.appendChild(box);
+            return;
+        }
         const wrapper = document.createElement('div');
         wrapper.className = 'inline-error-box rounded-lg text-center py-8 px-4 space-y-3';
 
@@ -302,7 +308,7 @@
         }
 
         if (filteredEntries.length === 0) {
-            container.innerHTML = '<div class="text-gray-500 text-center py-8">暂无匹配的日志</div>';
+            container.innerHTML = '<div class="text-muted text-center py-8">暂无匹配的日志</div>';
             return;
         }
 

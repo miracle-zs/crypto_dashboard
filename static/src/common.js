@@ -115,6 +115,26 @@
         return frag;
     }
 
+    function createInlineErrorBox(message, retryLabel = '重试', onRetry = null) {
+        const box = document.createElement('div');
+        box.className = 'inline-error-box flex items-center justify-between gap-3 rounded-lg px-3.5 py-2.5 text-xs';
+        box.setAttribute('role', 'alert');
+
+        const msgSpan = document.createElement('span');
+        msgSpan.textContent = String(message ?? '');
+        box.appendChild(msgSpan);
+
+        if (typeof onRetry === 'function') {
+            const retryBtn = document.createElement('button');
+            retryBtn.type = 'button';
+            retryBtn.className = 'btn-retry shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold';
+            retryBtn.textContent = retryLabel || '重试';
+            retryBtn.addEventListener('click', onRetry);
+            box.appendChild(retryBtn);
+        }
+        return box;
+    }
+
     function isDesktopViewport() {
         return typeof global.matchMedia === 'function'
             ? global.matchMedia('(min-width: 768px)').matches
@@ -756,6 +776,7 @@
     global.createIconsIn = createIconsIn;
     global.escapeHtml = escapeHtml;
     global.htmlToFragment = htmlToFragment;
+    global.createInlineErrorBox = createInlineErrorBox;
     global.isDesktopViewport = isDesktopViewport;
     global.watchDesktopViewport = watchDesktopViewport;
     global.setupTablistKeyboard = setupTablistKeyboard;

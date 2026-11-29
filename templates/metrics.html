@@ -22,9 +22,9 @@
     <!-- ==================== TRADES 指标组 ==================== -->
     <div id="sec-trades" class="section-title px-4 py-3 mb-6 relative z-20">
         <h2 class="text-lg font-bold flex items-center gap-2">
-            <i data-lucide="bar-chart-2" class="w-5 h-5 text-cyan-400" aria-hidden="true"></i>
+            <i data-lucide="bar-chart-2" class="w-5 h-5 text-cyan-tone" aria-hidden="true"></i>
             TRADES 交易指标
-            <span class="text-xs text-gray-500 font-normal ml-2">基于历史交易记录计算</span>
+            <span class="text-xs text-muted font-normal ml-2">基于历史交易记录计算</span>
         </h2>
     </div>
 
@@ -34,11 +34,11 @@
         <!-- Kelly Criterion -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6 relative overflow-hidden group">
             <div class="absolute top-0 right-0 p-4 opacity-10">
-                <i data-lucide="calculator" class="w-24 h-24 text-purple-400" aria-hidden="true"></i>
+                <i data-lucide="calculator" class="w-24 h-24 text-purple-tone" aria-hidden="true"></i>
             </div>
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-purple-500/10 rounded text-purple-400"><i data-lucide="pie-chart" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Kelly Criterion <span class="text-gray-500 text-sm">凯利公式</span></h3>
+                <div class="p-2 surface-inset text-purple-tone"><i data-lucide="pie-chart" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Kelly Criterion <span class="text-muted text-sm">凯利公式</span></h3>
             </div>
 
             <p class="text-sm mb-4">
@@ -46,12 +46,12 @@
             </p>
 
             <div class="formula-box p-4 rounded mb-4 text-xs md:text-sm">
-                <div class="mb-2 text-gray-500">// 标准公式 (针对单笔交易)</div>
+                <div class="mb-2 text-muted">// 标准公式 (针对单笔交易)</div>
                 <div class="formula-purple">K% = W - [ (1 - W) / R ]</div>
             </div>
 
-            <div class="text-xs space-y-2 bg-purple-900/10 p-4 rounded border border-purple-500/20">
-                <div class="font-bold text-purple-400 uppercase mb-1">SOP 3.0 实战解读</div>
+            <div class="text-xs space-y-2 surface-inset p-4 border-l-4 border-l-purple-500">
+                <div class="font-bold text-purple-tone uppercase mb-1">SOP 3.0 实战解读</div>
                 <p>• <span class="font-bold">W</span> = 胜率 (Win Rate)</p>
                 <p>• <span class="font-bold">R</span> = 盈亏比 (Avg Win / Avg Loss)</p>
                 <p>• <span class="warn">注意：</span> 此结果为<strong>"单笔建议仓位"</strong>。</p>
@@ -62,8 +62,8 @@
         <!-- Current Streak -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="zap" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Current Streak <span class="text-gray-500 text-sm">连胜/连败</span></h3>
+                <div class="p-2 surface-inset text-accent-tone"><i data-lucide="zap" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Current Streak <span class="text-muted text-sm">连胜/连败</span></h3>
             </div>
 
             <p class="text-sm mb-4">
@@ -75,8 +75,8 @@
                 <div>IF Loss: Streak = -1 (负数)</div>
             </div>
 
-            <div class="text-xs space-y-2 bg-orange-900/10 p-4 rounded border border-orange-500/20">
-                <div class="font-bold text-orange-400 uppercase mb-1">SOP 3.0 熔断机制</div>
+            <div class="text-xs space-y-2 surface-inset p-4 border-l-4 border-l-amber-500">
+                <div class="font-bold text-accent-tone uppercase mb-1">SOP 3.0 熔断机制</div>
                 <p>• <span class="highlight">+3 连胜</span>: 警惕膨胀。建议<span class="info">减仓或提现</span>，防止把利润还给市场。</p>
                 <p>• <span class="warn">-2 连败</span>: <span class="warn">立即停手</span>。关软件休息 4 小时，这是最容易发生报复性交易的时刻。</p>
             </div>
@@ -86,8 +86,8 @@
         <!-- Profit Factor -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-green-500/10 rounded text-green-400"><i data-lucide="trending-up" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Profit Factor <span class="text-gray-500 text-sm">盈利因子</span></h3>
+                <div class="p-2 surface-inset text-pos"><i data-lucide="trending-up" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Profit Factor <span class="text-muted text-sm">盈利因子</span></h3>
             </div>
 
             <p class="text-sm mb-4">
@@ -98,18 +98,18 @@
                 <div>PF = Gross_Win / Gross_Loss</div>
             </div>
 
-            <div class="text-xs space-y-2 bg-green-900/10 p-4 rounded border border-green-500/20">
-                <p>• <span class="font-bold">< 1.0</span>: 亏钱系统。</p>
+            <div class="text-xs space-y-2 surface-inset p-4 border-l-4 border-l-emerald-500">
+                <p>• <span class="font-bold">&lt; 1.0</span>: 亏钱系统。</p>
                 <p>• <span class="font-bold">1.0 - 1.5</span>: 勉强盈利。</p>
-                <p>• <span class="font-bold">> 2.0</span>: <span class="highlight">健康</span> (SOP 3.0 目标)。</p>
+                <p>• <span class="font-bold">&gt; 2.0</span>: <span class="highlight">健康</span> (SOP 3.0 目标)。</p>
             </div>
         </div>
 
         <!-- Max Single Loss -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-red-500/10 rounded text-red-400"><i data-lucide="alert-triangle" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Max Single Loss <span class="text-gray-500 text-sm">单笔最大亏损</span></h3>
+                <div class="p-2 surface-inset text-neg"><i data-lucide="alert-triangle" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Max Single Loss <span class="text-muted text-sm">单笔最大亏损</span></h3>
             </div>
 
             <p class="text-sm mb-4">
@@ -120,7 +120,7 @@
                 <div>Max_Loss = Min(PnL_Net)</div>
             </div>
 
-            <div class="text-xs space-y-2 bg-red-900/10 p-4 rounded border border-red-500/20">
+            <div class="text-xs space-y-2 surface-inset p-4 border-l-4 border-l-red-500">
                 <p>• 关注单笔亏损是否超过 <span class="warn">预期风险</span>。</p>
             </div>
         </div>
@@ -129,8 +129,8 @@
         <!-- SQN -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-yellow-500/10 rounded text-yellow-400"><i data-lucide="award" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">System Quality (SQN) <span class="text-gray-500 text-sm">系统质量</span></h3>
+                <div class="p-2 surface-inset text-warn-tone"><i data-lucide="award" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">System Quality (SQN) <span class="text-muted text-sm">系统质量</span></h3>
             </div>
 
             <p class="text-sm mb-4">
@@ -142,16 +142,16 @@
             </div>
 
             <div class="mt-4 grid grid-cols-3 gap-2 text-center text-[11px]">
-                <div class="bg-gray-800 p-2 rounded border border-gray-700">
-                    <div class="text-gray-400">< 1.6</div>
+                <div class="surface-inset p-2">
+                    <div class="text-muted">&lt; 1.6</div>
                     <div class="warn">很难做</div>
                 </div>
-                <div class="bg-gray-800 p-2 rounded border border-gray-700">
-                    <div class="text-gray-400">2.0 - 3.0</div>
+                <div class="surface-inset p-2">
+                    <div class="text-muted">2.0 - 3.0</div>
                     <div class="info">优秀</div>
                 </div>
-                <div class="bg-gray-800 p-2 rounded border border-gray-700">
-                    <div class="text-gray-400">> 3.0</div>
+                <div class="surface-inset p-2">
+                    <div class="text-muted">&gt; 3.0</div>
                     <div class="highlight">极佳</div>
                 </div>
             </div>
@@ -160,8 +160,8 @@
         <!-- Win Rate & R/R Ratio -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-blue-500/10 rounded text-blue-400"><i data-lucide="scale" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Win Rate & R/R Ratio <span class="text-gray-500 text-sm">胜率与盈亏比</span></h3>
+                <div class="p-2 surface-inset text-blue-tone"><i data-lucide="scale" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Win Rate &amp; R/R Ratio <span class="text-muted text-sm">胜率与盈亏比</span></h3>
             </div>
 
             <p class="text-sm mb-4">
@@ -170,14 +170,14 @@
 
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <div class="text-xs text-gray-400 uppercase mb-1">Win Rate (胜率)</div>
+                    <div class="text-xs text-muted uppercase mb-1">Win Rate (胜率)</div>
                     <div class="formula-box p-2 rounded text-xs mb-2">Win / Total_Trades</div>
-                    <p class="text-[11px]"><span class="info">SOP 目标: > 40%</span></p>
+                    <p class="text-[11px]"><span class="info">SOP 目标: &gt; 40%</span></p>
                 </div>
                 <div>
-                    <div class="text-xs text-gray-400 uppercase mb-1">R/R Ratio (盈亏比)</div>
+                    <div class="text-xs text-muted uppercase mb-1">R/R Ratio (盈亏比)</div>
                     <div class="formula-box p-2 rounded text-xs mb-2">Avg_Win / Avg_Loss</div>
-                    <p class="text-[11px]"><span class="info">SOP 目标: > 2.0</span></p>
+                    <p class="text-[11px]"><span class="info">SOP 目标: &gt; 2.0</span></p>
                 </div>
             </div>
         </div>
@@ -186,8 +186,8 @@
         <!-- Expectancy -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-pink-500/10 rounded text-pink-400"><i data-lucide="crosshair" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Expectancy (EV) <span class="text-gray-500 text-sm">单笔期望</span></h3>
+                <div class="p-2 surface-inset text-accent-tone"><i data-lucide="crosshair" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Expectancy (EV) <span class="text-muted text-sm">单笔期望</span></h3>
             </div>
 
             <p class="text-sm mb-4">
@@ -198,7 +198,7 @@
                 <div>EV = (Win% × Avg_Win) - (Loss% × Avg_Loss)</div>
             </div>
 
-            <p class="text-xs text-gray-400">
+            <p class="text-xs text-muted">
                 单笔期望必须为正；若胜率偏低，必须依靠更高盈亏比维持正期望。
             </p>
         </div>
@@ -206,8 +206,8 @@
         <!-- ROI -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-cyan-500/10 rounded text-cyan-400"><i data-lucide="percent" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">ROI <span class="text-gray-500 text-sm">投资回报率</span></h3>
+                <div class="p-2 surface-inset text-cyan-tone"><i data-lucide="percent" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">ROI <span class="text-muted text-sm">投资回报率</span></h3>
             </div>
 
             <p class="text-sm mb-4">
@@ -218,7 +218,7 @@
                 <div>ROI = (Total_PnL / Initial_Capital) × 100%</div>
             </div>
 
-            <p class="text-xs text-gray-400">
+            <p class="text-xs text-muted">
                 ROI 越高，说明资金利用效率越高。但也要结合风险指标一起看。
             </p>
         </div>
@@ -228,29 +228,29 @@
     <!-- ==================== TECHNICAL SHORT PATTERNS ==================== -->
     <div id="sec-setups" class="section-title px-4 py-3 mb-6 relative z-20">
         <h2 class="text-lg font-bold flex items-center gap-2">
-            <i data-lucide="trending-down" class="w-5 h-5 text-orange-400" aria-hidden="true"></i>
+            <i data-lucide="trending-down" class="w-5 h-5 text-accent-tone" aria-hidden="true"></i>
             SHORT SETUPS 技术面做空经典图形
-            <span class="text-xs text-gray-500 font-normal ml-2">形态识别 · 触发 · 失效</span>
+            <span class="text-xs text-muted font-normal ml-2">形态识别 · 触发 · 失效</span>
         </h2>
     </div>
 
-    <div class="cyber-panel rounded-xl p-4 mb-6 relative z-20 panel-reveal">
+    <div class="cyber-panel panel-tier-2 rounded-xl p-4 mb-6 relative z-20 panel-reveal">
         <div class="flex items-center justify-between mb-3">
-            <div class="metric-label">Setup Cheat Sheet <span class="text-gray-600">做空速查表</span></div>
+            <div class="metric-label">Setup Cheat Sheet <span class="text-muted">做空速查表</span></div>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <div class="cheat-card rounded-lg p-3">
-                <div class="font-bold text-orange-400 uppercase mb-1">触发</div>
+                <div class="font-bold text-accent-tone uppercase mb-1">触发</div>
                 <p>• 破位后<strong>确认</strong>（收盘/放量/反抽失败）。</p>
                 <p>• 优先“第二次机会”而非第一次冲动。</p>
             </div>
             <div class="cheat-card rounded-lg p-3">
-                <div class="font-bold text-orange-400 uppercase mb-1">止损</div>
+                <div class="font-bold text-accent-tone uppercase mb-1">止损</div>
                 <p>• 放在<strong>形态失效点</strong>（高点/上沿）。</p>
                 <p>• 止损必须小于结构性目标空间。</p>
             </div>
             <div class="cheat-card rounded-lg p-3">
-                <div class="font-bold text-orange-400 uppercase mb-1">失效</div>
+                <div class="font-bold text-accent-tone uppercase mb-1">失效</div>
                 <p>• 价格重新站回关键结构并走高。</p>
                 <p>• 结构被“吞没”或量能反向扩张。</p>
             </div>
@@ -262,13 +262,13 @@
         <!-- Double Top -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="layers" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Double Top <span class="text-gray-500 text-sm">双顶</span></h3>
+                <div class="p-2 surface-inset text-accent-tone"><i data-lucide="layers" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Double Top <span class="text-muted text-sm">双顶</span></h3>
             </div>
 
             <div class="flex flex-wrap items-center gap-2 text-xs uppercase mb-3">
-                <span class="px-2 py-1 rounded-full border border-red-500/30 text-red-400 bg-red-500/10">反转</span>
-                <span class="px-2 py-1 rounded-full border border-gray-300/40 text-gray-500 pattern-meta-badge">高位形态</span>
+                <span class="badge-neg">反转</span>
+                <span class="badge-neutral">高位形态</span>
             </div>
             <p class="text-sm mb-4">
                 <span class="caution">高位反转信号。</span>价格两次冲高失败，形成明显颈线支撑。
@@ -286,8 +286,8 @@
                 </svg>
             </div>
 
-            <div class="text-xs space-y-2 bg-orange-900/10 p-4 rounded border border-orange-500/20">
-                <div class="font-bold text-orange-400 uppercase mb-1">交易要点</div>
+            <div class="text-xs space-y-2 surface-inset p-4 border-l-4 border-l-amber-500">
+                <div class="font-bold text-accent-tone uppercase mb-1">交易要点</div>
                 <p>• 触发：颈线下破收盘。</p>
                 <p>• 失效：收回颈线上方。</p>
                 <p>• 止损：右顶高点上方。</p>
@@ -298,13 +298,13 @@
         <!-- Head & Shoulders -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="triangle" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Head & Shoulders <span class="text-gray-500 text-sm">头肩顶</span></h3>
+                <div class="p-2 surface-inset text-accent-tone"><i data-lucide="triangle" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Head &amp; Shoulders <span class="text-muted text-sm">头肩顶</span></h3>
             </div>
 
             <div class="flex flex-wrap items-center gap-2 text-xs uppercase mb-3">
-                <span class="px-2 py-1 rounded-full border border-red-500/30 text-red-400 bg-red-500/10">反转</span>
-                <span class="px-2 py-1 rounded-full border border-gray-300/40 text-gray-500 pattern-meta-badge">高位形态</span>
+                <span class="badge-neg">反转</span>
+                <span class="badge-neutral">高位形态</span>
             </div>
             <p class="text-sm mb-4">
                 <span class="caution">趋势反转经典形态。</span>右肩弱于头部，颈线承压。
@@ -322,8 +322,8 @@
                 </svg>
             </div>
 
-            <div class="text-xs space-y-2 bg-orange-900/10 p-4 rounded border border-orange-500/20">
-                <div class="font-bold text-orange-400 uppercase mb-1">交易要点</div>
+            <div class="text-xs space-y-2 surface-inset p-4 border-l-4 border-l-amber-500">
+                <div class="font-bold text-accent-tone uppercase mb-1">交易要点</div>
                 <p>• 触发：颈线下破反抽失败。</p>
                 <p>• 失效：站回颈线并走高。</p>
                 <p>• 止损：右肩高点上方。</p>
@@ -334,13 +334,13 @@
         <!-- Rising Wedge -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="slash" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Rising Wedge <span class="text-gray-500 text-sm">上升楔形</span></h3>
+                <div class="p-2 surface-inset text-accent-tone"><i data-lucide="slash" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Rising Wedge <span class="text-muted text-sm">上升楔形</span></h3>
             </div>
 
             <div class="flex flex-wrap items-center gap-2 text-xs uppercase mb-3">
-                <span class="px-2 py-1 rounded-full border border-red-500/30 text-red-400 bg-red-500/10">反转</span>
-                <span class="px-2 py-1 rounded-full border border-gray-300/40 text-gray-500 pattern-meta-badge">趋势末端</span>
+                <span class="badge-neg">反转</span>
+                <span class="badge-neutral">趋势末端</span>
             </div>
             <p class="text-sm mb-4">
                 <span class="caution">涨不动的上涨。</span>价格抬高但斜率减弱，成交量常缩减。
@@ -359,8 +359,8 @@
                 </svg>
             </div>
 
-            <div class="text-xs space-y-2 bg-orange-900/10 p-4 rounded border border-orange-500/20">
-                <div class="font-bold text-orange-400 uppercase mb-1">交易要点</div>
+            <div class="text-xs space-y-2 surface-inset p-4 border-l-4 border-l-amber-500">
+                <div class="font-bold text-accent-tone uppercase mb-1">交易要点</div>
                 <p>• 触发：跌破下沿趋势线。</p>
                 <p>• 失效：突破上沿并站稳。</p>
                 <p>• 止损：楔形上沿或近高。</p>
@@ -371,13 +371,13 @@
         <!-- Bear Flag -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="flag" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Bear Flag <span class="text-gray-500 text-sm">熊旗</span></h3>
+                <div class="p-2 surface-inset text-accent-tone"><i data-lucide="flag" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Bear Flag <span class="text-muted text-sm">熊旗</span></h3>
             </div>
 
             <div class="flex flex-wrap items-center gap-2 text-xs uppercase mb-3">
-                <span class="px-2 py-1 rounded-full border border-orange-500/30 text-orange-400 bg-orange-500/10">中继</span>
-                <span class="px-2 py-1 rounded-full border border-gray-300/40 text-gray-500 pattern-meta-badge">趋势中</span>
+                <span class="badge-warn">中继</span>
+                <span class="badge-neutral">趋势中</span>
             </div>
             <p class="text-sm mb-4">
                 <span class="caution">下跌中继。</span>先急跌形成旗杆，随后窄幅反弹或横盘。
@@ -396,8 +396,8 @@
                 </svg>
             </div>
 
-            <div class="text-xs space-y-2 bg-orange-900/10 p-4 rounded border border-orange-500/20">
-                <div class="font-bold text-orange-400 uppercase mb-1">交易要点</div>
+            <div class="text-xs space-y-2 surface-inset p-4 border-l-4 border-l-amber-500">
+                <div class="font-bold text-accent-tone uppercase mb-1">交易要点</div>
                 <p>• 触发：跌破旗形下沿。</p>
                 <p>• 失效：突破旗形上沿。</p>
                 <p>• 止损：旗形上沿上方。</p>
@@ -408,13 +408,13 @@
         <!-- Bull Trap -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="alert-circle" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Bull Trap <span class="text-gray-500 text-sm">多头陷阱</span></h3>
+                <div class="p-2 surface-inset text-accent-tone"><i data-lucide="alert-circle" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Bull Trap <span class="text-muted text-sm">多头陷阱</span></h3>
             </div>
 
             <div class="flex flex-wrap items-center gap-2 text-xs uppercase mb-3">
-                <span class="px-2 py-1 rounded-full border border-red-500/30 text-red-400 bg-red-500/10">反转</span>
-                <span class="px-2 py-1 rounded-full border border-gray-300/40 text-gray-500 pattern-meta-badge">诱多</span>
+                <span class="badge-neg">反转</span>
+                <span class="badge-neutral">诱多</span>
             </div>
             <p class="text-sm mb-4">
                 <span class="caution">假突破诱多。</span>冲破阻力后快速跌回，形成反向信号。
@@ -432,8 +432,8 @@
                 </svg>
             </div>
 
-            <div class="text-xs space-y-2 bg-orange-900/10 p-4 rounded border border-orange-500/20">
-                <div class="font-bold text-orange-400 uppercase mb-1">交易要点</div>
+            <div class="text-xs space-y-2 surface-inset p-4 border-l-4 border-l-amber-500">
+                <div class="font-bold text-accent-tone uppercase mb-1">交易要点</div>
                 <p>• 触发：跌回突破位下方。</p>
                 <p>• 失效：重新站上突破位。</p>
                 <p>• 止损：假突破高点上方。</p>
@@ -444,13 +444,13 @@
         <!-- Range Breakdown -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="minus" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Range Breakdown <span class="text-gray-500 text-sm">区间下破</span></h3>
+                <div class="p-2 surface-inset text-accent-tone"><i data-lucide="minus" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Range Breakdown <span class="text-muted text-sm">区间下破</span></h3>
             </div>
 
             <div class="flex flex-wrap items-center gap-2 text-xs uppercase mb-3">
-                <span class="px-2 py-1 rounded-full border border-amber-500/30 text-amber-400 bg-amber-500/10">延续</span>
-                <span class="px-2 py-1 rounded-full border border-gray-300/40 text-gray-500 pattern-meta-badge">区间破位</span>
+                <span class="badge-warn">延续</span>
+                <span class="badge-neutral">区间破位</span>
             </div>
             <p class="text-sm mb-4">
                 <span class="caution">支撑失效。</span>长时间横盘后向下破位，趋势开始加速。
@@ -469,8 +469,8 @@
                 </svg>
             </div>
 
-            <div class="text-xs space-y-2 bg-orange-900/10 p-4 rounded border border-orange-500/20">
-                <div class="font-bold text-orange-400 uppercase mb-1">交易要点</div>
+            <div class="text-xs space-y-2 surface-inset p-4 border-l-4 border-l-amber-500">
+                <div class="font-bold text-accent-tone uppercase mb-1">交易要点</div>
                 <p>• 触发：支撑下破收盘。</p>
                 <p>• 失效：收回区间并站稳。</p>
                 <p>• 止损：原支撑或中轴上方。</p>
@@ -482,9 +482,9 @@
     <!-- ==================== MONITOR 指标组 ==================== -->
     <div id="sec-monitor" class="section-title px-4 py-3 mb-6">
         <h2 class="text-lg font-bold flex items-center gap-2">
-            <i data-lucide="activity" class="w-5 h-5 text-emerald-400" aria-hidden="true"></i>
+            <i data-lucide="activity" class="w-5 h-5 text-pos" aria-hidden="true"></i>
             MONITOR 监控指标
-            <span class="text-xs text-gray-500 font-normal ml-2">基于实时资金曲线计算</span>
+            <span class="text-xs text-muted font-normal ml-2">基于实时资金曲线计算</span>
         </h2>
     </div>
 
@@ -494,8 +494,8 @@
         <!-- Drawdown -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-red-500/10 rounded text-red-400"><i data-lucide="trending-down" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Drawdown <span class="text-gray-500 text-sm">回撤</span></h3>
+                <div class="p-2 surface-inset text-neg"><i data-lucide="trending-down" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Drawdown <span class="text-muted text-sm">回撤</span></h3>
             </div>
 
             <p class="text-sm mb-4">
@@ -503,14 +503,14 @@
             </p>
 
             <div class="formula-box p-4 rounded mb-4 text-xs md:text-sm">
-                <div class="mb-2 text-gray-500">// Current Drawdown 当前回撤</div>
+                <div class="mb-2 text-muted">// Current Drawdown 当前回撤</div>
                 <div class="warn">DD = (Peak_Equity - Current_Equity) / Peak_Equity × 100%</div>
-                <div class="mt-3 text-gray-500">// Max DD (Period) 周期最大回撤</div>
+                <div class="mt-3 text-muted">// Max DD (Period) 周期最大回撤</div>
                 <div class="caution">Max_DD = Max(DD) in selected period</div>
             </div>
 
-            <div class="text-xs space-y-2 bg-red-900/10 p-4 rounded border border-red-500/20">
-                <div class="font-bold text-red-400 uppercase mb-1">回撤恢复难度</div>
+            <div class="text-xs space-y-2 surface-inset p-4 border-l-4 border-l-red-500">
+                <div class="font-bold text-neg uppercase mb-1">回撤恢复难度</div>
                 <p>• <span class="font-bold">10% 回撤</span>: 需要 11.1% 收益恢复</p>
                 <p>• <span class="font-bold">20% 回撤</span>: 需要 25% 收益恢复</p>
                 <p>• <span class="font-bold">50% 回撤</span>: 需要 <span class="warn">100%</span> 收益恢复</p>
@@ -520,8 +520,8 @@
         <!-- Health Score -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-emerald-500/10 rounded text-emerald-400"><i data-lucide="heart-pulse" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Health Score <span class="text-gray-500 text-sm">账户健康度</span></h3>
+                <div class="p-2 surface-inset text-pos"><i data-lucide="heart-pulse" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Health Score <span class="text-muted text-sm">账户健康度</span></h3>
             </div>
 
             <p class="text-sm mb-4">
@@ -529,16 +529,16 @@
             </p>
 
             <div class="formula-box p-4 rounded mb-4 text-xs md:text-sm">
-                <div class="mb-2 text-gray-500">// 计算公式</div>
+                <div class="mb-2 text-muted">// 计算公式</div>
                 <div class="highlight">Score = 100 - (Drawdown × 5) - (Volatility × 2)</div>
-                <div class="mt-2 text-gray-500">// 结果限制在 0 ~ 100 之间</div>
+                <div class="mt-2 text-muted">// 结果限制在 0 ~ 100 之间</div>
             </div>
 
-            <div class="text-xs space-y-2 bg-emerald-900/10 p-4 rounded border border-emerald-500/20">
-                <div class="font-bold text-emerald-400 uppercase mb-1">健康度等级</div>
-                <p>• <span class="highlight">> 80</span>: 健康 (绿色) - 账户状态良好</p>
+            <div class="text-xs space-y-2 surface-inset p-4 border-l-4 border-l-emerald-500">
+                <div class="font-bold text-pos uppercase mb-1">健康度等级</div>
+                <p>• <span class="highlight">&gt; 80</span>: 健康 (绿色) - 账户状态良好</p>
                 <p>• <span class="caution">50 - 80</span>: 警戒 (黄色) - 需要关注风险</p>
-                <p>• <span class="warn">< 50</span>: 危险 (红色) - 建议减仓或停止交易</p>
+                <p>• <span class="warn">&lt; 50</span>: 危险 (红色) - 建议减仓或停止交易</p>
             </div>
         </div>
 
@@ -546,8 +546,8 @@
         <!-- Sharpe Ratio -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-blue-500/10 rounded text-blue-400"><i data-lucide="line-chart" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Sharpe Ratio <span class="text-gray-500 text-sm">夏普比率</span></h3>
+                <div class="p-2 surface-inset text-blue-tone"><i data-lucide="line-chart" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Sharpe Ratio <span class="text-muted text-sm">夏普比率</span></h3>
             </div>
 
             <p class="text-sm mb-4">
@@ -559,16 +559,16 @@
             </div>
 
             <div class="mt-4 grid grid-cols-3 gap-2 text-center text-[11px]">
-                <div class="bg-gray-800 p-2 rounded border border-gray-700">
-                    <div class="text-gray-400">< 1.0</div>
+                <div class="surface-inset p-2">
+                    <div class="text-muted">&lt; 1.0</div>
                     <div class="warn">较差</div>
                 </div>
-                <div class="bg-gray-800 p-2 rounded border border-gray-700">
-                    <div class="text-gray-400">1.0 - 2.0</div>
+                <div class="surface-inset p-2">
+                    <div class="text-muted">1.0 - 2.0</div>
                     <div class="info">良好</div>
                 </div>
-                <div class="bg-gray-800 p-2 rounded border border-gray-700">
-                    <div class="text-gray-400">> 2.0</div>
+                <div class="surface-inset p-2">
+                    <div class="text-muted">&gt; 2.0</div>
                     <div class="highlight">优秀</div>
                 </div>
             </div>
@@ -577,8 +577,8 @@
         <!-- Calmar Ratio -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-orange-500/10 rounded text-orange-400"><i data-lucide="flame" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Calmar Ratio <span class="text-gray-500 text-sm">卡玛比率</span></h3>
+                <div class="p-2 surface-inset text-accent-tone"><i data-lucide="flame" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Calmar Ratio <span class="text-muted text-sm">卡玛比率</span></h3>
             </div>
 
             <p class="text-sm mb-4">
@@ -590,16 +590,16 @@
             </div>
 
             <div class="mt-4 grid grid-cols-3 gap-2 text-center text-[11px]">
-                <div class="bg-gray-800 p-2 rounded border border-gray-700">
-                    <div class="text-gray-400">< 1.0</div>
+                <div class="surface-inset p-2">
+                    <div class="text-muted">&lt; 1.0</div>
                     <div class="warn">较差</div>
                 </div>
-                <div class="bg-gray-800 p-2 rounded border border-gray-700">
-                    <div class="text-gray-400">1.0 - 2.0</div>
+                <div class="surface-inset p-2">
+                    <div class="text-muted">1.0 - 2.0</div>
                     <div class="info">良好</div>
                 </div>
-                <div class="bg-gray-800 p-2 rounded border border-gray-700">
-                    <div class="text-gray-400">> 2.0</div>
+                <div class="surface-inset p-2">
+                    <div class="text-muted">&gt; 2.0</div>
                     <div class="highlight">优秀</div>
                 </div>
             </div>
@@ -609,8 +609,8 @@
         <!-- Volatility -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-purple-500/10 rounded text-purple-400"><i data-lucide="waves" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Volatility <span class="text-gray-500 text-sm">波动率</span></h3>
+                <div class="p-2 surface-inset text-purple-tone"><i data-lucide="waves" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Volatility <span class="text-muted text-sm">波动率</span></h3>
             </div>
 
             <p class="text-sm mb-4">
@@ -621,7 +621,7 @@
                 <div>Volatility = StdDev(Period_Returns) × 100%</div>
             </div>
 
-            <div class="text-xs space-y-2 bg-purple-900/10 p-4 rounded border border-purple-500/20">
+            <div class="text-xs space-y-2 surface-inset p-4 border-l-4 border-l-purple-500">
                 <p>• <span class="highlight">越低越好</span>：低波动意味着稳定盈利</p>
                 <p>• 高波动可能带来高收益，但也意味着高风险</p>
             </div>
@@ -630,8 +630,8 @@
         <!-- Alpha Velocity -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-yellow-500/10 rounded text-yellow-400"><i data-lucide="rocket" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Alpha Velocity <span class="text-gray-500 text-sm">收益速度</span></h3>
+                <div class="p-2 surface-inset text-warn-tone"><i data-lucide="rocket" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Alpha Velocity <span class="text-muted text-sm">收益速度</span></h3>
             </div>
 
             <p class="text-sm mb-4">
@@ -639,11 +639,11 @@
             </p>
 
             <div class="formula-box p-4 rounded mb-4 text-xs md:text-sm">
-                <div class="mb-2 text-gray-500">// 基于最近 60 个数据点 (约1小时)</div>
+                <div class="mb-2 text-muted">// 基于最近 60 个数据点 (约1小时)</div>
                 <div class="info">Velocity = (Current - Start) / Time_Span × 60</div>
             </div>
 
-            <p class="text-xs text-gray-400">
+            <p class="text-xs text-muted">
                 正值表示资金在增长，负值表示资金在流失。仅供参考，不代表未来表现。
             </p>
         </div>
@@ -652,8 +652,8 @@
         <!-- Win Rate (Time) -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-emerald-500/10 rounded text-emerald-400"><i data-lucide="clock" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Win Rate (Time) <span class="text-gray-500 text-sm">时间胜率</span></h3>
+                <div class="p-2 surface-inset text-pos"><i data-lucide="clock" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Win Rate (Time) <span class="text-muted text-sm">时间胜率</span></h3>
             </div>
 
             <p class="text-sm mb-4">
@@ -664,7 +664,7 @@
                 <div>Time_Win_Rate = Positive_Returns_Count / Total_Periods × 100%</div>
             </div>
 
-            <p class="text-xs text-gray-400">
+            <p class="text-xs text-muted">
                 高时间胜率意味着资金曲线更平滑向上，心理压力更小。
             </p>
         </div>
@@ -672,8 +672,8 @@
         <!-- Peak Equity -->
         <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-cyan-500/10 rounded text-cyan-400"><i data-lucide="mountain" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Peak Equity <span class="text-gray-500 text-sm">峰值净值</span></h3>
+                <div class="p-2 surface-inset text-cyan-tone"><i data-lucide="mountain" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Peak Equity <span class="text-muted text-sm">峰值净值</span></h3>
             </div>
 
             <p class="text-sm mb-4">
@@ -684,7 +684,7 @@
                 <div>Peak = Max(Cumulative_Equity) in selected period</div>
             </div>
 
-            <p class="text-xs text-gray-400">
+            <p class="text-xs text-muted">
                 每次创新高都值得庆祝，但更重要的是守住利润，控制回撤。
             </p>
         </div>
@@ -692,8 +692,8 @@
         <!-- Trading SOP -->
         <div id="sec-sop" class="doc-card panel-reveal rounded-xl p-4 sm:p-6 md:col-span-2">
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-green-500/10 rounded text-green-400"><i data-lucide="workflow" aria-hidden="true"></i></div>
-                <h3 class="text-l2 font-bold">Daily Trading SOP <span class="text-gray-500 text-sm">实盘执行时间轴</span></h3>
+                <div class="p-2 surface-inset text-pos"><i data-lucide="workflow" aria-hidden="true"></i></div>
+                <h3 class="text-l2 font-bold">Daily Trading SOP <span class="text-muted text-sm">实盘执行时间轴</span></h3>
             </div>
 
             <p class="text-sm mb-4">
@@ -702,29 +702,29 @@
 
             <div class="grid gap-3 text-xs md:text-sm">
                 <div class="formula-box p-3 rounded">
-                    <div class="font-mono text-teal-300 mb-1">05:00-08:00 (UTC+8) // Entry Window</div>
+                    <div class="font-mono font-bold text-cyan-tone mb-1">05:00-08:00 (UTC+8) // Entry Window</div>
                     <div>标的池：当日涨幅榜 Top10 + 7D 反弹榜 Top10 + 昨日Top10今日仍上涨延续池。</div>
                     <div>每标的固定 3000U，2x 杠杆，逐仓做空。</div>
                 </div>
 
                 <div class="formula-box p-3 rounded">
-                    <div class="font-mono text-teal-300 mb-1">{{ noon_loss_check_time_label }} // Noon Risk Cut</div>
+                    <div class="font-mono font-bold text-cyan-tone mb-1">{{ noon_loss_check_time_label }} // Noon Risk Cut</div>
                     <div>检查全部持仓，浮亏仓位全部平掉；其余持有。</div>
                 </div>
 
                 <div class="formula-box p-3 rounded">
-                    <div class="font-mono text-teal-300 mb-1">{{ noon_review_time_label }} // Overnight Check</div>
+                    <div class="font-mono font-bold text-cyan-tone mb-1">{{ noon_review_time_label }} // Overnight Check</div>
                     <div>除非整体行情显著偏弱，过夜持仓控制在不超过 5 个标的。</div>
                 </div>
 
                 <div class="formula-box p-3 rounded">
-                    <div class="font-mono text-teal-300 mb-1">Next 05:00-08:00 // Legacy Position Rebalance</div>
+                    <div class="font-mono font-bold text-cyan-tone mb-1">Next 05:00-08:00 // Legacy Position Rebalance</div>
                     <div>旧仓位调至最大杠杆，先设定保护性止盈/出场锚点，再尽量降低保证金占用，释放资金给新仓。</div>
                 </div>
             </div>
 
-            <div class="text-xs space-y-2 bg-green-900/10 p-4 mt-4 rounded border border-green-500/20">
-                <div class="font-bold text-green-400 uppercase mb-1">Execution Notes</div>
+            <div class="text-xs space-y-2 surface-inset p-4 mt-4 border-l-4 border-l-emerald-500">
+                <div class="font-bold text-pos uppercase mb-1">Execution Notes</div>
                 <p>• 核心优势：节奏固定、执行清晰、资金利用率高。</p>
                 <p>• 主要风险：标的池同质化偏高，单边行情下做空逆风概率上升。</p>
                 <p>• 关键前提：升杠杆与减保证金动作，必须在保护单有效后执行。</p>
@@ -736,16 +736,16 @@
     <!-- ==================== 加仓策略组 ==================== -->
     <div id="sec-averaging" class="section-title px-4 py-3 mb-6">
         <h2 class="text-lg font-bold flex items-center gap-2">
-            <i data-lucide="shield" class="w-5 h-5 text-red-400" aria-hidden="true"></i>
+            <i data-lucide="shield" class="w-5 h-5 text-neg" aria-hidden="true"></i>
             做空加仓策略
-            <span class="text-xs text-gray-500 font-normal ml-2">逆势补仓推演表</span>
+            <span class="text-xs text-muted font-normal ml-2">逆势补仓推演表</span>
         </h2>
     </div>
 
     <div class="doc-card panel-reveal rounded-xl p-4 sm:p-6 mb-12">
         <div class="flex items-center gap-3 mb-4">
-            <div class="p-2 bg-red-500/10 rounded text-red-400"><i data-lucide="calculator" aria-hidden="true"></i></div>
-            <h3 class="text-l2 font-bold">加仓推演表 <span class="text-gray-500 text-sm">Averaging Down Strategy</span></h3>
+            <div class="p-2 surface-inset text-neg"><i data-lucide="calculator" aria-hidden="true"></i></div>
+            <h3 class="text-l2 font-bold">加仓推演表 <span class="text-muted text-sm">Averaging Down Strategy</span></h3>
         </div>
 
         <p class="text-sm mb-4">
@@ -753,32 +753,32 @@
         </p>
 
         <div class="formula-box p-4 rounded mb-6 text-xs md:text-sm">
-            <div class="mb-2 text-gray-500">// 前置设定</div>
+            <div class="mb-2 text-muted">// 前置设定</div>
             <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div>
-                    <span class="text-gray-400">初始价格:</span>
-                    <span class="text-white font-bold">1.00</span>
+                    <span class="text-muted">初始价格:</span>
+                    <span class="text-ink font-bold">1.00</span>
                 </div>
                 <div>
-                    <span class="text-gray-400">每次加仓:</span>
-                    <span class="text-cyan-400 font-bold">3000U 仓位</span>
-                    <span class="text-gray-500">(1500U 本金)</span>
+                    <span class="text-muted">每次加仓:</span>
+                    <span class="text-cyan-tone font-bold">3000U 仓位</span>
+                    <span class="text-muted">(1500U 本金)</span>
                 </div>
                 <div>
-                    <span class="text-gray-400">爆仓红线:</span>
-                    <span class="text-red-400 font-bold">均价 +43%</span>
+                    <span class="text-muted">爆仓红线:</span>
+                    <span class="text-neg font-bold">均价 +43%</span>
                 </div>
                 <div>
-                    <span class="text-gray-400">加仓策略:</span>
-                    <span class="text-yellow-400">爆仓价前 3%-5%</span>
+                    <span class="text-muted">加仓策略:</span>
+                    <span class="text-warn-tone font-bold">爆仓价前 3%-5%</span>
                 </div>
             </div>
         </div>
 
-        <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="加仓推演表">
+        <div class="hidden md:block overflow-x-auto surface-inset" tabindex="0" role="region" aria-label="加仓推演表">
             <table class="w-full text-xs md:text-sm">
                 <caption class="sr-only">做空加仓策略逆势补仓推演表</caption>
-                <thead class="bg-black/40 text-[11px] uppercase text-gray-500 font-bold">
+                <thead class="table-head-bar text-[11px] uppercase font-mono font-bold">
                     <tr>
                         <th scope="col" class="px-3 py-3 text-left">阶段</th>
                         <th scope="col" class="px-3 py-3 text-right">累计本金</th>
@@ -790,46 +790,46 @@
                         <th scope="col" class="px-3 py-3 text-left">状态描述</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gray-800">
-                    <tr class="hover:bg-white/5">
-                        <td class="px-3 py-3 text-cyan-400 font-bold">1</td>
-                        <td class="px-3 py-3 text-right text-white">1,500 U</td>
-                        <td class="px-3 py-3 text-right">3,000 U</td>
-                        <td class="px-3 py-3 text-right text-yellow-400 font-mono">1.000</td>
-                        <td class="px-3 py-3 text-right text-red-400 font-mono">1.430</td>
-                        <td class="px-3 py-3 text-right text-gray-500">--</td>
-                        <td class="px-3 py-3 text-right text-green-400 font-mono">0.800</td>
-                        <td class="px-3 py-3 text-gray-400">初始：跌20%赚600U</td>
+                <tbody class="divide-y divide-rule">
+                    <tr class="table-row-hover">
+                        <td class="px-3 py-3 text-cyan-tone font-bold">1</td>
+                        <td class="px-3 py-3 text-right text-ink font-mono">1,500 U</td>
+                        <td class="px-3 py-3 text-right font-mono">3,000 U</td>
+                        <td class="px-3 py-3 text-right text-warn-tone font-mono">1.000</td>
+                        <td class="px-3 py-3 text-right text-neg font-mono">1.430</td>
+                        <td class="px-3 py-3 text-right text-muted font-mono">--</td>
+                        <td class="px-3 py-3 text-right text-pos font-mono">0.800</td>
+                        <td class="px-3 py-3 text-muted">初始：跌20%赚600U</td>
                     </tr>
-                    <tr class="hover:bg-white/5 bg-orange-900/5">
-                        <td class="px-3 py-3 text-cyan-400 font-bold">2</td>
-                        <td class="px-3 py-3 text-right text-white">3,000 U</td>
-                        <td class="px-3 py-3 text-right">6,000 U</td>
-                        <td class="px-3 py-3 text-right text-yellow-400 font-mono">1.166</td>
-                        <td class="px-3 py-3 text-right text-red-400 font-mono">1.667</td>
-                        <td class="px-3 py-3 text-right text-orange-400 font-mono">1.400 <span class="text-gray-500">(+40%)</span></td>
-                        <td class="px-3 py-3 text-right text-green-400 font-mono">0.933</td>
-                        <td class="px-3 py-3 text-gray-400">第1次救火：需回调到0.933赚1200U</td>
+                    <tr class="table-row-hover">
+                        <td class="px-3 py-3 text-cyan-tone font-bold">2</td>
+                        <td class="px-3 py-3 text-right text-ink font-mono">3,000 U</td>
+                        <td class="px-3 py-3 text-right font-mono">6,000 U</td>
+                        <td class="px-3 py-3 text-right text-warn-tone font-mono">1.166</td>
+                        <td class="px-3 py-3 text-right text-neg font-mono">1.667</td>
+                        <td class="px-3 py-3 text-right text-accent-tone font-mono">1.400 <span class="text-muted">(+40%)</span></td>
+                        <td class="px-3 py-3 text-right text-pos font-mono">0.933</td>
+                        <td class="px-3 py-3 text-muted">第1次救火：需回调到0.933赚1200U</td>
                     </tr>
-                    <tr class="hover:bg-white/5">
-                        <td class="px-3 py-3 text-cyan-400 font-bold">3</td>
-                        <td class="px-3 py-3 text-right text-white">4,500 U</td>
-                        <td class="px-3 py-3 text-right">9,000 U</td>
-                        <td class="px-3 py-3 text-right text-yellow-400 font-mono">1.282</td>
-                        <td class="px-3 py-3 text-right text-red-400 font-mono">1.833</td>
-                        <td class="px-3 py-3 text-right text-orange-400 font-mono">1.600 <span class="text-gray-500">(+60%)</span></td>
-                        <td class="px-3 py-3 text-right text-green-400 font-mono">1.197</td>
-                        <td class="px-3 py-3 text-gray-400">第2次救火：回调到1.197赚600U离场</td>
+                    <tr class="table-row-hover">
+                        <td class="px-3 py-3 text-cyan-tone font-bold">3</td>
+                        <td class="px-3 py-3 text-right text-ink font-mono">4,500 U</td>
+                        <td class="px-3 py-3 text-right font-mono">9,000 U</td>
+                        <td class="px-3 py-3 text-right text-warn-tone font-mono">1.282</td>
+                        <td class="px-3 py-3 text-right text-neg font-mono">1.833</td>
+                        <td class="px-3 py-3 text-right text-accent-tone font-mono">1.600 <span class="text-muted">(+60%)</span></td>
+                        <td class="px-3 py-3 text-right text-pos font-mono">1.197</td>
+                        <td class="px-3 py-3 text-muted">第2次救火：回调到1.197赚600U离场</td>
                     </tr>
-                    <tr class="hover:bg-white/5 bg-red-900/5">
-                        <td class="px-3 py-3 text-cyan-400 font-bold">4</td>
-                        <td class="px-3 py-3 text-right text-white">6,000 U</td>
-                        <td class="px-3 py-3 text-right">12,000 U</td>
-                        <td class="px-3 py-3 text-right text-yellow-400 font-mono">1.381</td>
-                        <td class="px-3 py-3 text-right text-red-400 font-mono">1.974</td>
-                        <td class="px-3 py-3 text-right text-orange-400 font-mono">1.800 <span class="text-gray-500">(+80%)</span></td>
-                        <td class="px-3 py-3 text-right text-green-400 font-mono">1.312</td>
-                        <td class="px-3 py-3 text-gray-400">最终防线：回调到1.312安全撤退</td>
+                    <tr class="table-row-hover">
+                        <td class="px-3 py-3 text-cyan-tone font-bold">4</td>
+                        <td class="px-3 py-3 text-right text-ink font-mono">6,000 U</td>
+                        <td class="px-3 py-3 text-right font-mono">12,000 U</td>
+                        <td class="px-3 py-3 text-right text-warn-tone font-mono">1.381</td>
+                        <td class="px-3 py-3 text-right text-neg font-mono">1.974</td>
+                        <td class="px-3 py-3 text-right text-accent-tone font-mono">1.800 <span class="text-muted">(+80%)</span></td>
+                        <td class="px-3 py-3 text-right text-pos font-mono">1.312</td>
+                        <td class="px-3 py-3 text-muted">最终防线：回调到1.312安全撤退</td>
                     </tr>
                 </tbody>
             </table>
@@ -837,25 +837,25 @@
 
         <div class="md:hidden space-y-3 text-xs">
             <div class="mobile-row space-y-1.5">
-                <div class="flex justify-between font-bold"><span class="text-cyan-400">阶段 1</span><span>初始：跌20%赚600U</span></div>
-                <div class="grid grid-cols-2 gap-1 font-mono"><span>本金 1,500 U</span><span class="text-right">仓位 3,000 U</span><span>均价 1.000</span><span class="text-right text-red-400">爆仓 1.430</span><span>加仓 --</span><span class="text-right text-green-400">止盈 0.800</span></div>
+                <div class="flex justify-between font-bold"><span class="text-cyan-tone">阶段 1</span><span>初始：跌20%赚600U</span></div>
+                <div class="grid grid-cols-2 gap-1 font-mono"><span>本金 1,500 U</span><span class="text-right">仓位 3,000 U</span><span>均价 1.000</span><span class="text-right text-neg">爆仓 1.430</span><span>加仓 --</span><span class="text-right text-pos">止盈 0.800</span></div>
             </div>
             <div class="mobile-row space-y-1.5">
-                <div class="flex justify-between font-bold"><span class="text-cyan-400">阶段 2</span><span>第1次救火：回调0.933赚1200U</span></div>
-                <div class="grid grid-cols-2 gap-1 font-mono"><span>本金 3,000 U</span><span class="text-right">仓位 6,000 U</span><span>均价 1.166</span><span class="text-right text-red-400">爆仓 1.667</span><span>加仓 1.400</span><span class="text-right text-green-400">止盈 0.933</span></div>
+                <div class="flex justify-between font-bold"><span class="text-cyan-tone">阶段 2</span><span>第1次救火：回调0.933赚1200U</span></div>
+                <div class="grid grid-cols-2 gap-1 font-mono"><span>本金 3,000 U</span><span class="text-right">仓位 6,000 U</span><span>均价 1.166</span><span class="text-right text-neg">爆仓 1.667</span><span>加仓 1.400</span><span class="text-right text-pos">止盈 0.933</span></div>
             </div>
             <div class="mobile-row space-y-1.5">
-                <div class="flex justify-between font-bold"><span class="text-cyan-400">阶段 3</span><span>第2次救火：回调1.197赚600U</span></div>
-                <div class="grid grid-cols-2 gap-1 font-mono"><span>本金 4,500 U</span><span class="text-right">仓位 9,000 U</span><span>均价 1.282</span><span class="text-right text-red-400">爆仓 1.833</span><span>加仓 1.600</span><span class="text-right text-green-400">止盈 1.197</span></div>
+                <div class="flex justify-between font-bold"><span class="text-cyan-tone">阶段 3</span><span>第2次救火：回调1.197赚600U</span></div>
+                <div class="grid grid-cols-2 gap-1 font-mono"><span>本金 4,500 U</span><span class="text-right">仓位 9,000 U</span><span>均价 1.282</span><span class="text-right text-neg">爆仓 1.833</span><span>加仓 1.600</span><span class="text-right text-pos">止盈 1.197</span></div>
             </div>
             <div class="mobile-row space-y-1.5">
-                <div class="flex justify-between font-bold"><span class="text-cyan-400">阶段 4</span><span>最终防线：回调1.312安全撤退</span></div>
-                <div class="grid grid-cols-2 gap-1 font-mono"><span>本金 6,000 U</span><span class="text-right">仓位 12,000 U</span><span>均价 1.381</span><span class="text-right text-red-400">爆仓 1.974</span><span>加仓 1.800</span><span class="text-right text-green-400">止盈 1.312</span></div>
+                <div class="flex justify-between font-bold"><span class="text-cyan-tone">阶段 4</span><span>最终防线：回调1.312安全撤退</span></div>
+                <div class="grid grid-cols-2 gap-1 font-mono"><span>本金 6,000 U</span><span class="text-right">仓位 12,000 U</span><span>均价 1.381</span><span class="text-right text-neg">爆仓 1.974</span><span>加仓 1.800</span><span class="text-right text-pos">止盈 1.312</span></div>
             </div>
         </div>
 
-        <div class="mt-6 text-xs space-y-2 bg-red-900/10 p-4 rounded border border-red-500/20">
-            <div class="font-bold text-red-400 uppercase mb-2 flex items-center gap-1.5"><i data-lucide="alert-triangle" class="w-4 h-4" aria-hidden="true"></i> 风险提示</div>
+        <div class="mt-6 text-xs space-y-2 surface-inset p-4 border-l-4 border-l-red-500">
+            <div class="font-bold text-neg uppercase mb-2 flex items-center gap-1.5"><i data-lucide="alert-triangle" class="w-4 h-4" aria-hidden="true"></i> 风险提示</div>
             <p>• <span class="warn">止盈价是按照第3、4阶段降低预期计算</span>，只求赚 600U 总利润安全离场。</p>
             <p>• 加仓点设置在爆仓价前 3%-5%，留有安全边际。</p>
             <p>• 此策略适用于<span class="highlight">趋势判断正确但入场时机不佳</span>的情况，不适用于趋势反转。</p>

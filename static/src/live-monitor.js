@@ -85,9 +85,9 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         const logEl = document.getElementById('system-log');
         if (!logEl) return;
         const time = new Date().toLocaleTimeString();
-        let color = 'text-cyan-400';
-        if (type === 'error') color = 'text-red-400';
-        if (type === 'warn') color = 'text-yellow-400';
+        let color = 'text-cyan-tone';
+        if (type === 'error') color = 'text-neg';
+        if (type === 'warn') color = 'text-warn-tone';
 
         const entry = document.createElement('div');
         entry.className = `terminal-text ${color}`;
@@ -169,9 +169,9 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
 
         const leverage = totalNotional / currentEquity;
         levEl.textContent = `${leverage.toFixed(2)}x`;
-        if (leverage > 5) levEl.className = 'text-l3 font-bold tabular-nums text-red-500';
-        else if (leverage > 3) levEl.className = 'text-l3 font-bold tabular-nums text-amber-400';
-        else levEl.className = 'text-l3 font-bold tabular-nums text-cyan-400';
+        if (leverage > 5) levEl.className = 'text-l3 font-bold font-mono tabular-nums text-neg';
+        else if (leverage > 3) levEl.className = 'text-l3 font-bold font-mono tabular-nums text-warn-tone';
+        else levEl.className = 'text-l3 font-bold font-mono tabular-nums text-cyan-tone';
     }
 
     function resetBalanceDisplay() {
@@ -185,7 +185,7 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         const changeEl = document.getElementById('disp-change');
         if (changeEl) {
             changeEl.textContent = '--';
-            changeEl.className = 'text-l3 font-bold tabular-nums text-gray-400';
+            changeEl.className = 'text-l3 font-bold font-mono tabular-nums text-muted';
         }
 
         const rangeLabelMap = { '1h': '1H', '1d': '1D', '1w': '1W', '1m': '1M', '1y': '1Y' };
@@ -200,7 +200,7 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         const ddEl = document.getElementById('disp-dd');
         if (ddEl) {
             ddEl.textContent = '--';
-            ddEl.className = 'text-l1 font-bold tracking-tighter tabular-nums text-gray-400';
+            ddEl.className = 'text-l1 font-bold font-mono tracking-tighter tabular-nums text-muted';
         }
 
         const statusEl = document.getElementById('disp-dd-status');
@@ -251,7 +251,7 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         const totalChange = balances.currentBalance - balances.initialBalance;
         const changeEl = document.getElementById('disp-change');
         changeEl.textContent = formatSignedMoney(totalChange, 2, formatUsd);
-        changeEl.className = `text-l3 font-bold tabular-nums ${totalChange >= 0 ? 'text-green-400' : 'text-red-400'}`;
+        changeEl.className = `text-l3 font-bold font-mono tabular-nums ${totalChange >= 0 ? 'text-pos' : 'text-neg'}`;
         document.body.classList.toggle('mood-down', totalChange < 0);
 
         if (positionsPanel.getLatestData()) {
@@ -271,22 +271,22 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         const statusEl = document.getElementById('disp-dd-status');
         let statusText = 'SAFE';
         let statusClass = 'risk-safe';
-        let ddColor = 'text-emerald-400';
+        let ddColor = 'text-pos';
         if (ddRatio >= 1) {
             statusText = 'STOP';
             statusClass = 'risk-danger';
-            ddColor = 'text-red-400';
+            ddColor = 'text-neg';
         } else if (ddRatio >= 0.8) {
             statusText = 'DANGER';
             statusClass = 'risk-danger';
-            ddColor = 'text-red-400';
+            ddColor = 'text-neg';
         } else if (ddRatio >= 0.5) {
             statusText = 'CAUTION';
             statusClass = 'risk-caution';
-            ddColor = 'text-amber-400';
+            ddColor = 'text-warn-tone';
         }
 
-        if (ddEl) ddEl.className = `text-l1 font-bold tracking-tighter tabular-nums ${ddColor}`;
+        if (ddEl) ddEl.className = `text-l1 font-bold font-mono tracking-tighter tabular-nums ${ddColor}`;
         if (statusEl) {
             statusEl.textContent = statusText;
             statusEl.className = `risk-pill ${statusClass} self-center`;
