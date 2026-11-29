@@ -163,6 +163,27 @@ def test_live_monitor_page_stage1_to_3_fixes(client):
     assert bar_dd.get("aria-valuenow") == "0"
     assert bar_dd.get("aria-label")
 
+    # Risk triage strip & sortable/filterable open positions invariants
+    assert soup.find(id="risk-triage-bar") is not None
+    filter_bar = soup.find(id="positions-filter-bar")
+    assert filter_bar is not None
+    filter_modes = [btn.get("data-pos-filter") for btn in filter_bar.find_all("button")]
+    assert filter_modes == ["all", "losing", "stale", "exclude_lt"]
+
+    pos_table = soup.find("table", id="open-positions-table")
+    assert pos_table is not None
+    sorted_headers = pos_table.find_all("th", attrs={"aria-sort": True})
+    assert len(sorted_headers) == 1
+    assert sorted_headers[0].get("data-sort-key") == "entry_time"
+    assert sorted_headers[0].get("aria-sort") == "descending"
+    sort_buttons = pos_table.find_all("button", attrs={"command": "--sort"})
+    assert len(sort_buttons) == 5
+    for btn in sort_buttons:
+        assert btn.get("commandfor") == "open-positions-table"
+    sort_status = soup.find(id="open-positions-sort-status")
+    assert sort_status is not None
+    assert sort_status.get("role") == "status"
+
 
 def test_leaderboard_page_stage1_to_3_fixes(client):
     resp = client.get("/leaderboard")

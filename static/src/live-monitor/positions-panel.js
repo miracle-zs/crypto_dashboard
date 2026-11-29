@@ -13,6 +13,7 @@ export function createPositionsPanel({
     sharedFormatPct,
     logToTerminal,
     updateLeverage,
+    onRiskSummaryUpdate,
     noonLossCheckTimeLabel,
     noonReviewTimeLabel,
 }) {
@@ -22,6 +23,118 @@ export function createPositionsPanel({
     let latestOpenPositionsVersion = null;
     let openPositionsMobileExpanded = false;
     let openPositionsErrorMessage = null;
+    let activeFilter = 'all';
+    let sortKey = 'entry_time';
+    let sortDirection = 'descending';
+
+    function isPositionStale(pos) {
+        return !pos?.is_long_term && (toFiniteNumber(pos?.holding_minutes) ?? 0) > 2880;
+    }
+
+    function isPositionLosing(pos) {
+        const upnl = toFiniteNumber(pos?.unrealized_pnl);
+        return upnl !== null && upnl < 0;
+    }
+
+    function getSortMetric(pos, key) {
+        if (key === 'entry_time') {
+            return Date.parse(String(pos?.entry_time || '').replace(' ', 'T')) || 0;
+        }
+        const val = toFiniteNumber(pos?.[key]);
+        return val === null ? Number.NEGATIVE_INFINITY : val;
+    }
+
+    function filterPositions(positions) {
+        if (activeFilter === 'losing') {
+            return positions.filter(isPositionLosing);
+        }
+        if (activeFilter === 'stale') {
+            return positions.filter(isPositionStale);
+        }
+        if (activeFilter === 'exclude_lt') {
+            return positions.filter((p) => p?.is_long_term !== true);
+        }
+        return positions;
+    }
+
+    function sortPositionsList(positions) {
+        const factor = sortDirection === 'ascending' ? 1 : -1;
+        return [...positions].sort((a, b) => {
+            const diff = getSortMetric(a, sortKey) - getSortMetric(b, sortKey);
+            if (diff !== 0) return factor * diff;
+            return getSortMetric(b, 'entry_time') - getSortMetric(a, 'entry_time');
+        });
+    }
+
+    function updateFilterCountsAndButtons(positions) {
+        const counts = {
+            all: positions.length,
+            losing: positions.filter(isPositionLosing).length,
+            stale: positions.filter(isPositionStale).length,
+            exclude_lt: positions.filter((p) => p?.is_long_term !== true).length,
+        };
+        const filterBar = document.getElementById('positions-filter-bar');
+        if (filterBar) {
+            filterBar.querySelectorAll('button[data-pos-filter]').forEach((btn) => {
+                const mode = btn.dataset.posFilter;
+                btn.setAttribute('aria-pressed', String(mode === activeFilter));
+                const countSpan = btn.querySelector('[data-filter-count]');
+                if (countSpan && Object.prototype.hasOwnProperty.call(counts, mode)) {
+                    countSpan.textContent = String(counts[mode]);
+                }
+            });
+        }
+        return counts;
+    }
+
+    function syncSortControls() {
+        const table = document.getElementById('open-positions-table');
+        if (table && table.tHead && table.tHead.rows[0]) {
+            Array.from(table.tHead.rows[0].cells).forEach((th) => {
+                if (th.dataset.sortKey === sortKey) {
+                    th.setAttribute('aria-sort', sortDirection);
+                } else {
+                    th.removeAttribute('aria-sort');
+                }
+            });
+        }
+        const mobileSort = document.getElementById('open-positions-mobile-sort');
+        if (mobileSort) {
+            const composed = `${sortKey}:${sortDirection}`;
+            const hasOption = Array.from(mobileSort.options || []).some((opt) => opt.value === composed);
+            if (hasOption) {
+                mobileSort.value = composed;
+            }
+        }
+    }
+
+    function announceSort(label, count) {
+        const statusEl = document.getElementById('open-positions-sort-status');
+        if (!statusEl) return;
+        const dirText = sortDirection === 'ascending' ? '升序' : '降序';
+        statusEl.textContent = `已按 ${label} ${dirText}排列，共 ${count} 条持仓`;
+    }
+
+    function reorderDesktopRowsInPlace() {
+        const tbody = document.getElementById('open-positions-body');
+        if (!tbody) return false;
+        const rows = Array.from(tbody.querySelectorAll('tr[data-pos-uid]'));
+        if (rows.length <= 1) return false;
+        const factor = sortDirection === 'ascending' ? 1 : -1;
+        const attrName = `data-sort-${sortKey.replace(/_/g, '-')}`;
+        const ordered = rows.sort((a, b) => {
+            const av = Number(a.getAttribute(attrName));
+            const bv = Number(b.getAttribute(attrName));
+            const aNum = Number.isFinite(av) ? av : Number.NEGATIVE_INFINITY;
+            const bNum = Number.isFinite(bv) ? bv : Number.NEGATIVE_INFINITY;
+            return factor * (aNum - bNum);
+        });
+        const moveNode = typeof tbody.moveBefore === 'function'
+            ? (row) => tbody.moveBefore(row, null)
+            : (row) => tbody.appendChild(row);
+        ordered.forEach(moveNode);
+        return true;
+    }
 
     function buildPositionViewModel(pos, profitAlertThresholdPct) {
         const safeSymbol = escapeHtml(pos.symbol || '--');
@@ -132,6 +245,9 @@ export function createPositionsPanel({
             priceStatus.title = openData?.price_as_of ? `最早行情时间：${openData.price_as_of}` : '';
         }
 
+        const filterCounts = updateFilterCountsAndButtons(positions);
+        syncSortControls();
+
         if (!positions.length) {
             if (tbody) tbody.replaceChildren();
             if (mobileContainer) mobileContainer.replaceChildren();
@@ -141,45 +257,70 @@ export function createPositionsPanel({
             emptyEl.classList.add('hidden');
         }
 
-        const sortedPositions = [...positions].sort((a, b) => {
-            const aTime = Date.parse(String(a.entry_time || '').replace(' ', 'T')) || 0;
-            const bTime = Date.parse(String(b.entry_time || '').replace(' ', 'T')) || 0;
-            return bTime - aTime;
-        });
+        const filteredPositions = filterPositions(positions);
+        const sortedPositions = sortPositionsList(filteredPositions);
         const hasMoreOnMobile = sortedPositions.length > OPEN_POSITIONS_MOBILE_COLLAPSE_LIMIT;
 
-        if (positions.length > 0) {
+        if (positions.length > 0 && sortedPositions.length === 0) {
+            if (mobileToggleWrap) mobileToggleWrap.classList.add('hidden');
+            if (!isMobile && tbody) {
+                if (mobileContainer) mobileContainer.replaceChildren();
+                tbody.replaceChildren(htmlToFragment(`
+                    <tr>
+                        <td colspan="10" class="px-6 py-8 text-center text-xs text-muted">
+                            <span>当前筛选条件下无匹配持仓</span>
+                            <button type="button" data-action="reset-pos-filter" class="ml-3 btn-secondary px-2.5 py-1 text-xs">显示全部 (${positions.length})</button>
+                        </td>
+                    </tr>
+                `));
+            } else if (isMobile && mobileContainer) {
+                if (tbody) tbody.replaceChildren();
+                mobileContainer.replaceChildren(htmlToFragment(`
+                    <div class="surface-inset p-5 text-center text-xs text-muted space-y-2.5">
+                        <div>当前筛选条件下无匹配持仓</div>
+                        <button type="button" data-action="reset-pos-filter" class="btn-secondary px-3 py-1.5 text-xs">显示全部 (${positions.length})</button>
+                    </div>
+                `));
+            }
+        } else if (sortedPositions.length > 0) {
             if (!isMobile) {
                 if (mobileContainer) mobileContainer.replaceChildren();
                 if (tbody) {
                     const desktopRows = sortedPositions.map((rawPos) => {
                         const m = buildPositionViewModel(rawPos, profitAlertThresholdPct);
                         const pos = m.pos;
+                        const uid = `${m.safeSymbol}-${m.safeOrderId}-${m.safeSide}`;
                         return `
-                            <tr class="table-row table-row-hover transition-colors border-b border-rule ${m.rowStateClass}">
-                                <td class="px-6 py-4 font-bold font-mono text-cyan-tone">
+                            <tr class="table-row table-row-hover transition-colors border-b border-rule ${m.rowStateClass}"
+                                data-pos-uid="${uid}"
+                                data-sort-entry-time="${getSortMetric(pos, 'entry_time')}"
+                                data-sort-holding-minutes="${getSortMetric(pos, 'holding_minutes')}"
+                                data-sort-notional="${getSortMetric(pos, 'notional')}"
+                                data-sort-unrealized-pnl="${getSortMetric(pos, 'unrealized_pnl')}"
+                                data-sort-unrealized-pnl-pct="${getSortMetric(pos, 'unrealized_pnl_pct')}">
+                                <td class="px-4 py-3.5 font-bold font-mono text-cyan-tone whitespace-nowrap">
                                     ${m.safeSymbol}
                                     ${m.incompleteBadge}
                                     ${m.priceBadge}
                                     ${m.isLongTerm ? '<span class="badge-cyan ml-1">LT</span>' : ''}
                                     ${m.notifiedBadge}
                                 </td>
-                                <td class="px-6 py-4">
+                                <td class="px-4 py-3.5 whitespace-nowrap">
                                     <span class="${m.sideClass}">${m.safeSide}</span>
                                 </td>
-                                <td class="px-6 py-4 text-xs font-mono text-ink">${m.safeEntryTime}</td>
-                                <td class="px-6 py-4 ${m.holdingStyle}">
+                                <td class="px-4 py-3.5 text-xs font-mono text-ink whitespace-nowrap">${m.safeEntryTime}</td>
+                                <td class="px-4 py-3.5 whitespace-nowrap ${m.holdingStyle}">
                                     ${m.holdingIcon}${m.safeHoldingTime}
                                 </td>
-                                <td class="px-6 py-4 text-right font-mono text-ink">${formatNumber(pos.entry_price, 3)}</td>
-                                <td class="px-6 py-4 text-right font-mono text-ink">${formatNumber(pos.mark_price, 3)}</td>
-                                <td class="px-6 py-4 text-right font-mono text-ink">${formatUsd(pos.notional, 0)}</td>
-                                <td class="px-6 py-4 text-right font-mono font-bold ${m.pnlClass}">${formatSignedMoney(pos.unrealized_pnl, 0, formatUsd)}</td>
-                                <td class="px-6 py-4 text-right font-mono ${m.pnlPctClass}">
+                                <td class="px-4 py-3.5 text-right font-mono text-ink whitespace-nowrap">${formatNumber(pos.entry_price, 3)}</td>
+                                <td class="px-4 py-3.5 text-right font-mono text-ink whitespace-nowrap">${formatNumber(pos.mark_price, 3)}</td>
+                                <td class="px-4 py-3.5 text-right font-mono text-ink whitespace-nowrap">${formatUsd(pos.notional, 0)}</td>
+                                <td class="px-4 py-3.5 text-right font-mono font-bold whitespace-nowrap ${m.pnlClass}">${formatSignedMoney(pos.unrealized_pnl, 0, formatUsd)}</td>
+                                <td class="px-4 py-3.5 text-right font-mono whitespace-nowrap ${m.pnlPctClass}">
                                     <span>${sharedFormatPct(pos.unrealized_pnl_pct, 2)}</span>
                                     ${m.profitAlertBadge}
                                 </td>
-                                <td class="px-5 py-4 text-center">
+                                <td class="px-4 py-3.5 text-center">
                                     <label class="touch-check-label">
                                         <input type="checkbox"
                                                data-action="toggle-long-term"
@@ -320,10 +461,10 @@ export function createPositionsPanel({
             symbolCountEl.textContent = String(uniqueSymbolCount);
             if (uniqueSymbolCount > 5) {
                 symbolCountEl.className = 'text-warn-tone font-mono font-bold pulse-text';
-                if (symbolCountLabelEl) symbolCountLabelEl.textContent = 'Symbols(!)';
+                if (symbolCountLabelEl) symbolCountLabelEl.textContent = '币种(!)';
             } else {
                 symbolCountEl.className = 'text-ink font-mono font-bold';
-                if (symbolCountLabelEl) symbolCountLabelEl.textContent = 'Symbols';
+                if (symbolCountLabelEl) symbolCountLabelEl.textContent = '币种';
             }
         }
 
@@ -483,6 +624,17 @@ export function createPositionsPanel({
                 capEl.className = 'badge-pos';
             }
         }
+
+        if (typeof onRiskSummaryUpdate === 'function') {
+            onRiskSummaryUpdate({
+                totalUpnl: toFiniteNumber(totalUpnl),
+                losingCount: filterCounts.losing,
+                staleCount: filterCounts.stale,
+                uniqueSymbolCount,
+                noonSnapshotReady,
+                recentLossCount,
+            });
+        }
     }
 
     async function fetchOpenPositions({ forceFull = false } = {}) {
@@ -569,6 +721,57 @@ export function createPositionsPanel({
         }
     }
 
+    function setFilter(mode, options = {}) {
+        const nextMode = ['all', 'losing', 'stale', 'exclude_lt'].includes(mode) ? mode : 'all';
+        activeFilter = nextMode;
+        openPositionsMobileExpanded = false;
+        if (latestOpenPositionsData) {
+            renderOpenPositions(latestOpenPositionsData);
+        } else {
+            updateFilterCountsAndButtons([]);
+        }
+        if (options.scrollIntoView) {
+            const section = document.getElementById('open-positions-section');
+            if (section && typeof section.scrollIntoView === 'function') {
+                const prefersReducedMotion = typeof window !== 'undefined'
+                    && typeof window.matchMedia === 'function'
+                    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                section.scrollIntoView({
+                    behavior: prefersReducedMotion ? 'auto' : 'smooth',
+                    block: 'start',
+                });
+            }
+        }
+    }
+
+    function applySort(nextKey, nextDir, labelText = null) {
+        sortKey = nextKey;
+        sortDirection = nextDir === 'ascending' ? 'ascending' : 'descending';
+        syncSortControls();
+        const visibleCount = latestOpenPositionsData
+            ? filterPositions(latestOpenPositionsData.positions || []).length
+            : 0;
+        if (isDesktopViewport() && reorderDesktopRowsInPlace()) {
+            announceSort(labelText || nextKey, visibleCount);
+            return;
+        }
+        if (latestOpenPositionsData) {
+            renderOpenPositions(latestOpenPositionsData);
+        }
+        announceSort(labelText || nextKey, visibleCount);
+    }
+
+    function sortByHeaderButton(button) {
+        if (!button) return;
+        const th = button.closest('th');
+        const nextKey = th?.dataset?.sortKey;
+        if (!nextKey) return;
+        const currentDir = th.getAttribute('aria-sort');
+        const nextDir = currentDir === 'ascending' ? 'descending' : 'ascending';
+        const label = (button.textContent || nextKey).trim();
+        applySort(nextKey, nextDir, label);
+    }
+
     function bindEvents() {
         const openPositionsMobileToggleBtn = document.getElementById('open-positions-mobile-toggle');
         if (openPositionsMobileToggleBtn) {
@@ -578,6 +781,36 @@ export function createPositionsPanel({
             });
         }
 
+        document.getElementById('positions-filter-bar')?.addEventListener('click', (event) => {
+            const btn = event.target.closest('button[data-pos-filter]');
+            if (!btn) return;
+            setFilter(btn.dataset.posFilter);
+        });
+
+        const tableEl = document.getElementById('open-positions-table');
+        if (tableEl) {
+            tableEl.addEventListener('command', (event) => {
+                if (event.command === '--sort') {
+                    sortByHeaderButton(event.source);
+                }
+            });
+            const supportsInvoker = typeof HTMLButtonElement !== 'undefined'
+                && 'commandForElement' in HTMLButtonElement.prototype;
+            if (!supportsInvoker && tableEl.tHead) {
+                tableEl.tHead.querySelectorAll('button[command="--sort"]').forEach((btn) => {
+                    btn.addEventListener('click', () => sortByHeaderButton(btn));
+                });
+            }
+        }
+
+        document.getElementById('open-positions-mobile-sort')?.addEventListener('change', (event) => {
+            const raw = String(event.target.value || '');
+            const [key, dir] = raw.split(':');
+            if (!key) return;
+            const selectedOption = event.target.options?.[event.target.selectedIndex];
+            applySort(key, dir || 'descending', selectedOption?.textContent?.trim() || key);
+        });
+
         const handleLongTermChange = (event) => {
             const target = event.target;
             if (!target || target.dataset.action !== 'toggle-long-term') return;
@@ -586,7 +819,12 @@ export function createPositionsPanel({
             toggleLongTerm(symbol, orderId, target.checked, target);
         };
 
-        const handleRetryClick = async (event) => {
+        const handleBodyClick = async (event) => {
+            const resetBtn = event.target.closest('button[data-action="reset-pos-filter"]');
+            if (resetBtn) {
+                setFilter('all');
+                return;
+            }
             const btn = event.target.closest('button[data-action="retry-open-positions"]');
             if (!btn || btn.disabled) return;
             btn.disabled = true;
@@ -603,8 +841,8 @@ export function createPositionsPanel({
 
         document.getElementById('open-positions-body')?.addEventListener('change', handleLongTermChange);
         document.getElementById('open-positions-mobile')?.addEventListener('change', handleLongTermChange);
-        document.getElementById('open-positions-body')?.addEventListener('click', handleRetryClick);
-        document.getElementById('open-positions-mobile')?.addEventListener('click', handleRetryClick);
+        document.getElementById('open-positions-body')?.addEventListener('click', handleBodyClick);
+        document.getElementById('open-positions-mobile')?.addEventListener('click', handleBodyClick);
     }
 
     return {
@@ -617,6 +855,9 @@ export function createPositionsPanel({
                 renderOpenPositionsError(openPositionsErrorMessage);
             }
         },
+        setFilter,
+        applySort,
+        getFilterState: () => ({ activeFilter, sortKey, sortDirection }),
         toggleLongTerm,
         getLatestData: () => latestOpenPositionsData,
         bindEvents,

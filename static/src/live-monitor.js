@@ -99,6 +99,100 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         logEl.scrollTop = logEl.scrollHeight;
     }
 
+    const triageState = {
+        ddPct: null,
+        ddRatio: 0,
+        totalUpnl: null,
+        losingCount: 0,
+        staleCount: 0,
+        uniqueSymbolCount: 0,
+        noonSnapshotReady: false,
+        recentLossCount: 0,
+    };
+
+    function renderRiskTriageBar() {
+        const bar = document.getElementById('risk-triage-bar');
+        const badge = document.getElementById('triage-overall-badge');
+        const ddEl = document.getElementById('triage-dd');
+        const upnlEl = document.getElementById('triage-upnl');
+        const losingCountEl = document.getElementById('triage-losing-count');
+        const staleCountEl = document.getElementById('triage-stale-count');
+        const losingBtn = document.getElementById('triage-losing-btn');
+        const staleBtn = document.getElementById('triage-stale-btn');
+        const hintEl = document.getElementById('triage-hint');
+        if (!bar) return;
+
+        if (ddEl) {
+            ddEl.textContent = triageState.ddPct === null ? '--' : sharedFormatPct(triageState.ddPct, 2);
+            ddEl.className = `font-mono font-bold tabular-nums ${
+                triageState.ddRatio >= 0.8
+                    ? 'text-neg'
+                    : (triageState.ddRatio >= 0.5 ? 'text-warn-tone' : 'text-pos')
+            }`;
+        }
+        if (upnlEl) {
+            upnlEl.textContent = formatSignedMoney(triageState.totalUpnl, 0, formatUsd);
+            upnlEl.className = `font-mono font-bold tabular-nums ${
+                triageState.totalUpnl === null
+                    ? 'text-muted'
+                    : (triageState.totalUpnl >= 0 ? 'text-pos' : 'text-neg')
+            }`;
+        }
+        if (losingCountEl) {
+            losingCountEl.textContent = String(triageState.losingCount);
+            losingCountEl.className = `font-mono font-bold tabular-nums ${triageState.losingCount > 0 ? 'text-neg' : 'text-pos'}`;
+        }
+        if (staleCountEl) {
+            staleCountEl.textContent = String(triageState.staleCount);
+            staleCountEl.className = `font-mono font-bold tabular-nums ${triageState.staleCount > 0 ? 'text-warn-tone' : 'text-pos'}`;
+        }
+        losingBtn?.classList.toggle('is-alert', triageState.losingCount > 0);
+        staleBtn?.classList.toggle('is-caution', triageState.staleCount > 0);
+
+        const alerts = [];
+        let severity = 'safe';
+        if (triageState.ddRatio >= 0.8) {
+            severity = 'danger';
+            alerts.push(`回撤已达上限 ${Math.round(triageState.ddRatio * 100)}%`);
+        } else if (triageState.ddRatio >= 0.5) {
+            severity = 'warn';
+            alerts.push('回撤进入警戒区');
+        }
+        if (triageState.noonSnapshotReady && triageState.recentLossCount > 0) {
+            severity = 'danger';
+            alerts.push(`午间浮亏 ${triageState.recentLossCount} 笔`);
+        }
+        if (triageState.staleCount > 0) {
+            if (severity === 'safe') severity = 'warn';
+            alerts.push(`超期持仓 ${triageState.staleCount} 笔`);
+        }
+        if (triageState.uniqueSymbolCount > 5) {
+            if (severity === 'safe') severity = 'warn';
+            alerts.push(`持仓币种 ${triageState.uniqueSymbolCount} 个`);
+        }
+
+        bar.classList.remove('is-warn', 'is-danger');
+        if (severity === 'danger') {
+            bar.classList.add('is-danger');
+            if (badge) {
+                badge.textContent = '风险预警';
+                badge.className = 'risk-pill risk-danger';
+            }
+        } else if (severity === 'warn') {
+            bar.classList.add('is-warn');
+            if (badge) {
+                badge.textContent = '需关注';
+                badge.className = 'risk-pill risk-caution';
+            }
+        } else if (badge) {
+            badge.textContent = '风控正常';
+            badge.className = 'risk-pill risk-safe';
+        }
+        if (hintEl) {
+            hintEl.textContent = alerts.length ? alerts.join(' · ') : '所有风控协议均处于安全区间';
+        }
+    }
+
     const charts = createMonitorCharts({ getDailyTargetValue, sharedFormatPct });
 
     const positionsPanel = createPositionsPanel({
@@ -112,6 +206,10 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         sharedFormatPct,
         logToTerminal,
         updateLeverage,
+        onRiskSummaryUpdate: (summaryState) => {
+            Object.assign(triageState, summaryState);
+            renderRiskTriageBar();
+        },
         noonLossCheckTimeLabel,
         noonReviewTimeLabel,
     });
@@ -190,7 +288,11 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
 
         const rangeLabelMap = { '1h': '1H', '1d': '1D', '1w': '1W', '1m': '1M', '1y': '1Y' };
         const changeLabelEl = document.getElementById('disp-change-label');
-        if (changeLabelEl) changeLabelEl.textContent = `${rangeLabelMap[currentTimeRange] || '1D'} Change`;
+        if (changeLabelEl) changeLabelEl.textContent = `${rangeLabelMap[currentTimeRange] || '1D'} 变动`;
+
+        triageState.ddPct = null;
+        triageState.ddRatio = 0;
+        renderRiskTriageBar();
 
         updateLeverage(positionsPanel.getLatestData());
 
@@ -259,12 +361,15 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         }
 
         const rangeLabelMap = { '1h': '1H', '1d': '1D', '1w': '1W', '1m': '1M', '1y': '1Y' };
-        document.getElementById('disp-change-label').textContent = `${rangeLabelMap[currentTimeRange] || '1D'} Change`;
+        document.getElementById('disp-change-label').textContent = `${rangeLabelMap[currentTimeRange] || '1D'} 变动`;
 
         const ddLimitEl = document.getElementById('disp-dd-limit');
         if (ddLimitEl) ddLimitEl.textContent = sharedFormatPct(DD_LIMIT_PCT, 1);
 
         const ddRatio = DD_LIMIT_PCT > 0 ? drawdown / DD_LIMIT_PCT : 0;
+        triageState.ddPct = drawdown;
+        triageState.ddRatio = ddRatio;
+        renderRiskTriageBar();
         const ddEl = document.getElementById('disp-dd');
         if (ddEl) ddEl.textContent = sharedFormatPct(drawdown, 2);
 
@@ -567,6 +672,16 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         });
         updateMarkerToggle();
     }
+
+    document.getElementById('triage-upnl-btn')?.addEventListener('click', () => {
+        positionsPanel.setFilter('all', { scrollIntoView: true });
+    });
+    document.getElementById('triage-losing-btn')?.addEventListener('click', () => {
+        positionsPanel.setFilter('losing', { scrollIntoView: true });
+    });
+    document.getElementById('triage-stale-btn')?.addEventListener('click', () => {
+        positionsPanel.setFilter('stale', { scrollIntoView: true });
+    });
 
     positionsPanel.bindEvents();
     reviewAndWatch.bindEvents();

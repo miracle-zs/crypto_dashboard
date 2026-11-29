@@ -7,6 +7,29 @@
 {% block main_attrs %}data-noon-loss-check-time="{{ noon_loss_check_time_label }}" data-noon-review-time="{{ noon_review_time_label }}"{% endblock %}
 
 {% block content %}
+        <section id="risk-triage-bar" class="risk-triage-bar mb-4 relative z-20 panel-reveal" aria-label="实时风控速览">
+            <div class="flex flex-wrap items-center gap-2">
+                <span id="triage-overall-badge" class="risk-pill risk-safe">正常</span>
+                <span class="triage-chip">
+                    <span class="text-muted">回撤</span>
+                    <span id="triage-dd" class="font-mono font-bold tabular-nums">--</span>
+                </span>
+                <button id="triage-upnl-btn" type="button" class="triage-chip">
+                    <span class="text-muted">总浮盈亏</span>
+                    <span id="triage-upnl" class="font-mono font-bold tabular-nums">--</span>
+                </button>
+                <button id="triage-losing-btn" type="button" class="triage-chip" title="点击筛选当前浮亏持仓">
+                    <span class="text-muted">浮亏</span>
+                    <span id="triage-losing-count" class="font-mono font-bold tabular-nums">0</span>
+                </button>
+                <button id="triage-stale-btn" type="button" class="triage-chip" title="点击筛选超期 >48H 持仓">
+                    <span class="text-muted">&gt;48H</span>
+                    <span id="triage-stale-count" class="font-mono font-bold tabular-nums">0</span>
+                </button>
+            </div>
+            <div id="triage-hint" class="text-xs font-mono text-muted">实时风控巡检中</div>
+        </section>
+
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 relative z-20">
         
         <div class="lg:col-span-3 flex flex-col gap-4">
@@ -89,7 +112,7 @@
         <div class="lg:col-span-6 flex flex-col gap-4">
             <div class="section-label">净值与表现 · EQUITY</div>
             <div class="glass-panel panel-tier-1 rounded-xl p-4 flex flex-col flex-1 panel-reveal">
-                <div class="flex flex-col gap-3 mb-3 px-1">
+                <div class="flex flex-col gap-2.5 mb-3 px-1">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-sm font-bold text-ink flex items-center gap-2 whitespace-nowrap">
                             <i data-lucide="activity" class="text-accent-tone w-4 h-4" aria-hidden="true"></i> 实时净值曲线
@@ -110,8 +133,8 @@
                             <button type="button" class="time-range-btn monitor-seg-btn font-mono font-bold" data-range="1y" aria-pressed="false">1Y</button>
                         </div>
 
-                        <div class="flex flex-wrap items-center gap-2">
-                            <div class="segmented-group px-2 py-1 gap-1.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <div class="segmented-group px-2 py-0.5 gap-1.5">
                                 <label for="equity-daily-target" class="text-xs text-muted whitespace-nowrap">日目标</label>
                                 <input
                                     id="equity-daily-target"
@@ -119,7 +142,7 @@
                                     min="0"
                                     step="100"
                                     value="1000"
-                                    class="w-20 px-2 py-0.5 text-xs rounded app-input border font-mono text-right focus:border-amber-400"
+                                    class="w-16 sm:w-20 px-1.5 py-0.5 text-xs rounded app-input border font-mono text-right focus:border-amber-400"
                                 />
                             </div>
 
@@ -190,30 +213,78 @@
             <div class="section-label mt-2">持仓与风控 · OPEN POSITIONS</div>
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-4">
                 <div class="lg:col-span-8 flex flex-col gap-4">
-                    <div class="glass-panel panel-tier-1 rounded-xl overflow-hidden panel-reveal min-h-[200px]">
-                        <div class="flex flex-wrap justify-between items-center gap-2 px-6 py-3.5 border-b border-rule">
-                            <h2 class="text-sm font-bold text-ink flex items-center">
-                                <i data-lucide="layers" class="mr-2 w-4 h-4 text-accent-tone" aria-hidden="true"></i> 实时持仓明细
-                            </h2>
-                            <span class="text-xs text-muted font-mono">Floating PnL · Mark Price <span id="open-price-status" class="text-warn-tone"></span></span>
+                    <div id="open-positions-section" class="glass-panel panel-tier-1 rounded-xl overflow-hidden panel-reveal min-h-[200px]">
+                        <div class="flex flex-col gap-2.5 px-4 sm:px-6 py-3.5 border-b border-rule">
+                            <div class="flex flex-wrap justify-between items-center gap-2">
+                                <h2 class="text-sm font-bold text-ink flex items-center">
+                                    <i data-lucide="layers" class="mr-2 w-4 h-4 text-accent-tone" aria-hidden="true"></i> 实时持仓明细
+                                </h2>
+                                <span class="text-xs text-muted font-mono">Floating PnL · Mark Price <span id="open-price-status" class="text-warn-tone"></span></span>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div id="positions-filter-bar" class="filter-pill-group" role="group" aria-label="持仓快捷筛选">
+                                    <button type="button" class="filter-pill" data-pos-filter="all" aria-pressed="true">全部 <span class="font-mono" data-filter-count="all">0</span></button>
+                                    <button type="button" class="filter-pill" data-pos-filter="losing" aria-pressed="false">仅看浮亏 <span class="font-mono" data-filter-count="losing">0</span></button>
+                                    <button type="button" class="filter-pill" data-pos-filter="stale" aria-pressed="false">超期 &gt;48H <span class="font-mono" data-filter-count="stale">0</span></button>
+                                    <button type="button" class="filter-pill" data-pos-filter="exclude_lt" aria-pressed="false">隐藏 LT <span class="font-mono" data-filter-count="exclude_lt">0</span></button>
+                                </div>
+                                <div class="md:hidden flex items-center gap-1.5">
+                                    <label for="open-positions-mobile-sort" class="sr-only">持仓排序方式</label>
+                                    <select id="open-positions-mobile-sort" aria-label="持仓排序方式" class="app-input border rounded-lg px-2 py-1 text-xs font-mono">
+                                        <option value="entry_time:descending">入场最新</option>
+                                        <option value="unrealized_pnl:ascending">uPnL 亏损优先</option>
+                                        <option value="unrealized_pnl:descending">uPnL 盈利优先</option>
+                                        <option value="unrealized_pnl_pct:ascending">uPnL% 最低优先</option>
+                                        <option value="holding_minutes:descending">持仓最久</option>
+                                        <option value="notional:descending">敞口最大</option>
+                                    </select>
+                                </div>
+                            </div>
                         </div>
+
+                        <div id="open-positions-sort-status" class="sr-only" role="status" aria-live="polite"></div>
 
                         <!-- Desktop Table View (Hidden on Mobile) -->
                         <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="未平仓仓位 / Open Positions">
-                            <table class="w-full text-left text-sm text-muted min-w-[760px] md:min-w-full">
+                            <table id="open-positions-table" class="w-full text-left text-sm text-muted min-w-[760px] md:min-w-full">
                                 <caption class="sr-only">未平仓仓位列表 / Open Positions Summary</caption>
                                 <thead class="table-head-bar text-xs uppercase font-mono font-bold">
                                     <tr>
-                                        <th scope="col" class="px-5 py-3.5">Symbol</th>
-                                        <th scope="col" class="px-5 py-3.5">Side</th>
-                                        <th scope="col" class="px-5 py-3.5">Entry Time</th>
-                                        <th scope="col" class="px-5 py-3.5">Holding</th>
-                                        <th scope="col" class="px-5 py-3.5 text-right">Entry</th>
-                                        <th scope="col" class="px-5 py-3.5 text-right">Mark</th>
-                                        <th scope="col" class="px-5 py-3.5 text-right">Notional</th>
-                                        <th scope="col" class="px-5 py-3.5 text-right">uPnL</th>
-                                        <th scope="col" class="px-5 py-3.5 text-right">uPnL %</th>
-                                        <th scope="col" class="px-5 py-3.5 text-center">Long-term</th>
+                                        <th scope="col" class="px-4 py-3">Symbol</th>
+                                        <th scope="col" class="px-4 py-3">Side</th>
+                                        <th scope="col" data-sort-key="entry_time" aria-sort="descending">
+                                            <button type="button" class="sort-btn" commandfor="open-positions-table" command="--sort">
+                                                <span>Entry Time</span>
+                                                <span class="sort-indicator" aria-hidden="true"></span>
+                                            </button>
+                                        </th>
+                                        <th scope="col" data-sort-key="holding_minutes">
+                                            <button type="button" class="sort-btn" commandfor="open-positions-table" command="--sort">
+                                                <span>Holding</span>
+                                                <span class="sort-indicator" aria-hidden="true"></span>
+                                            </button>
+                                        </th>
+                                        <th scope="col" class="px-4 py-3 text-right">Entry</th>
+                                        <th scope="col" class="px-4 py-3 text-right">Mark</th>
+                                        <th scope="col" data-sort-key="notional">
+                                            <button type="button" class="sort-btn is-right" commandfor="open-positions-table" command="--sort">
+                                                <span>Notional</span>
+                                                <span class="sort-indicator" aria-hidden="true"></span>
+                                            </button>
+                                        </th>
+                                        <th scope="col" data-sort-key="unrealized_pnl">
+                                            <button type="button" class="sort-btn is-right" commandfor="open-positions-table" command="--sort">
+                                                <span>uPnL</span>
+                                                <span class="sort-indicator" aria-hidden="true"></span>
+                                            </button>
+                                        </th>
+                                        <th scope="col" data-sort-key="unrealized_pnl_pct">
+                                            <button type="button" class="sort-btn is-right" commandfor="open-positions-table" command="--sort">
+                                                <span>uPnL %</span>
+                                                <span class="sort-indicator" aria-hidden="true"></span>
+                                            </button>
+                                        </th>
+                                        <th scope="col" class="px-4 py-3 text-center">Long-term</th>
                                     </tr>
                                 </thead>
                                 <tbody id="open-positions-body" class="divide-y divide-rule">
