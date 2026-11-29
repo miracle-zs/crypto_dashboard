@@ -10,11 +10,11 @@
         <section class="snapshot-banner cyber-panel panel-tier-subtle">
             <div class="snapshot-main">
                 <strong id="crash-risk-as-of">--</strong>
-                <span id="crash-risk-source">Source: --</span>
+                <span id="crash-risk-source">来源: --</span>
             </div>
             <div class="snapshot-meta flex flex-wrap items-center gap-3">
-                <span id="crash-risk-window">Window: --</span>
-                <span id="crash-risk-refresh-state" class="status-pill"><span class="status-dot" aria-hidden="true"></span><span>Idle</span></span>
+                <span id="crash-risk-window">观察窗口: --</span>
+                <span id="crash-risk-refresh-state" class="status-pill"><span class="status-dot" aria-hidden="true"></span><span>待命</span></span>
                 <button id="refresh-btn" class="refresh-btn" type="button">手动刷新</button>
             </div>
         </section>
@@ -75,7 +75,7 @@
 
                 <div id="crash-risk-empty" class="empty-state hidden">
                     <div>
-                        <div id="crash-risk-empty-title" class="text-base font-semibold text-[color:var(--text)]">暂无风险数据</div>
+                        <div id="crash-risk-empty-title" class="text-base font-semibold text-ink">暂无风险数据</div>
                         <div id="crash-risk-empty-body" class="mt-2">点击“手动刷新”加载最新候选池数据。</div>
                     </div>
                 </div>
@@ -94,15 +94,15 @@
                         </div>
                         <div class="detail-kpis">
                             <div class="detail-kpi">
-                                <div class="label">Risk Score</div>
+                                <div class="label">风险评分</div>
                                 <div id="crash-risk-detail-score" class="value">--</div>
                             </div>
                             <div class="detail-kpi">
-                                <div class="label">Drivers</div>
+                                <div class="label">驱动数</div>
                                 <div id="crash-risk-detail-drivers-count" class="value">0</div>
                             </div>
                             <div class="detail-kpi">
-                                <div class="label">Source</div>
+                                <div class="label">来源</div>
                                 <div id="crash-risk-detail-source-pill" class="value">--</div>
                             </div>
                         </div>
@@ -121,7 +121,7 @@
                     <div class="detail-section">
                         <h3>来源快照</h3>
                         <ul id="crash-risk-detail-source" class="detail-list"></ul>
-                        <p id="crash-risk-detail-asof" class="mt-3 text-xs leading-5 text-[color:var(--muted)]"></p>
+                        <p id="crash-risk-detail-asof" class="mt-3 text-xs leading-5 text-muted"></p>
                     </div>
                 </section>
 

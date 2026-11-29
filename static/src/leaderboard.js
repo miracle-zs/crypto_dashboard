@@ -305,7 +305,7 @@ import { createMetricsPanelsRenderer } from './leaderboard/metrics-panels.js';
             selectedDate,
             fetching,
         };
-        panel.summary.textContent = 'Loading...';
+        panel.summary.textContent = '加载中...';
         panel.window.textContent = '正在加载反弹快照...';
         panel.body.innerHTML = '';
         panel.cards.innerHTML = '';

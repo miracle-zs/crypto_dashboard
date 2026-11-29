@@ -297,20 +297,16 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
             const barPct = Math.min(Math.max(ddRatio * 100, 0), 100);
             bar.style.width = `${barPct}%`;
             bar.setAttribute('aria-valuenow', String(Math.round(barPct)));
-            let barGradient = 'linear-gradient(90deg, #10b981, #059669)';
-            let barGlow = '0 0 8px rgba(16, 185, 129, 0.4)';
+            let barColor = 'var(--success)';
             if (ddRatio >= 1) {
-                barGradient = 'linear-gradient(90deg, #dc2626, #b91c1c)';
-                barGlow = '0 0 10px rgba(220, 38, 38, 0.6)';
+                barColor = 'var(--danger)';
             } else if (ddRatio >= 0.8) {
-                barGradient = 'linear-gradient(90deg, #f97316, #dc2626)';
-                barGlow = '0 0 10px rgba(220, 38, 38, 0.45)';
+                barColor = 'var(--accent)';
             } else if (ddRatio >= 0.5) {
-                barGradient = 'linear-gradient(90deg, #f59e0b, #f97316)';
-                barGlow = '0 0 8px rgba(245, 158, 11, 0.4)';
+                barColor = 'var(--warn)';
             }
-            bar.style.background = barGradient;
-            bar.style.boxShadow = barGlow;
+            bar.style.background = barColor;
+            bar.style.boxShadow = 'none';
         }
 
         const ddAmountEl = document.getElementById('disp-dd-amount');

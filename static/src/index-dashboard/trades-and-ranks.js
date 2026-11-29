@@ -138,16 +138,16 @@ export function createTradesAndRanksPanel({
                         <tr class="table-row table-row-hover transition-colors border-b border-rule">
                             <td class="px-2.5 py-3 whitespace-nowrap">
                                 <div class="text-ink font-bold font-mono">${safeTimeStr}</div>
-                                <div class="text-[11px] text-muted font-mono">${safeDateStr}</div>
+                                <div class="text-xs text-muted font-mono">${safeDateStr}</div>
                             </td>
-                            <td class="px-2.5 py-3 font-bold text-cyan-tone font-mono whitespace-nowrap">${safeSymbol}</td>
+                            <td class="px-2.5 py-3 font-bold text-ink font-mono whitespace-nowrap">${safeSymbol}</td>
                             <td class="px-2.5 py-3 text-xs font-mono text-ink whitespace-nowrap">${safeHoldingTime}</td>
                             <td class="px-2.5 py-3 whitespace-nowrap">
                                 <span class="${t?.side === 'LONG' ? 'badge-pos' : 'badge-neg'}">
                                     ${safeSide}
                                 </span>
                             </td>
-                            <td class="px-2.5 py-3 text-[11px] font-mono tabular-nums text-ink whitespace-nowrap">${safeEntryPrice} → ${safeExitPrice}</td>
+                            <td class="px-2.5 py-3 text-xs font-mono tabular-nums text-ink whitespace-nowrap">${safeEntryPrice} → ${safeExitPrice}</td>
                             <td class="px-2.5 py-3 text-right text-xs font-mono font-bold tabular-nums whitespace-nowrap ${isWin ? 'text-pos' : 'text-neg'}">
                                 ${isWin ? '+' : ''}${safePnlNet}
                             </td>
@@ -194,13 +194,13 @@ export function createTradesAndRanksPanel({
                         <div class="flex justify-between items-start mb-3 border-b border-rule pb-2">
                             <div class="flex flex-col">
                                 <span class="font-bold font-mono text-ink text-base">${safeSymbol}</span>
-                                <span class="text-[11px] font-mono text-muted">${safeDateStr} ${safeTimeStr}</span>
+                                <span class="text-xs font-mono text-muted">${safeDateStr} ${safeTimeStr}</span>
                             </div>
                             <div class="flex flex-col items-end gap-1">
                                 <span class="${t?.side === 'LONG' ? 'badge-pos' : 'badge-neg'}">
                                     ${safeSide}
                                 </span>
-                                <span class="text-[11px] font-mono ${isWin ? 'text-pos' : 'text-neg'} font-bold">
+                                <span class="text-xs font-mono ${isWin ? 'text-pos' : 'text-neg'} font-bold">
                                     ${isWin ? 'WIN' : 'LOSS'}
                                 </span>
                             </div>
@@ -327,7 +327,7 @@ export function createTradesAndRanksPanel({
 
         const renderList = (list, el, positive) => {
             if (!list.length) {
-                el.innerHTML = '<div class="text-[11px] text-muted">暂无数据</div>';
+                el.innerHTML = '<div class="text-xs text-muted">暂无数据</div>';
                 return;
             }
             el.innerHTML = list.map((item) => {

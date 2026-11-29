@@ -630,7 +630,7 @@ async function runCrashRiskChecks() {
     await new Promise(r => setTimeout(r, 20));
     assert.strictEqual(els['crash-risk-body'].children.length, 1);
     assert.strictEqual(els['crash-risk-detail-title'].textContent, 'RISKUSDT');
-    assert.strictEqual(els['crash-risk-refresh-state'].children[1].textContent, 'Refresh failed');
+    assert.strictEqual(els['crash-risk-refresh-state'].children[1].textContent, '刷新失败');
     assert.strictEqual(toasts.some(t => t.m.includes('upstream busy')), true);
 }
 

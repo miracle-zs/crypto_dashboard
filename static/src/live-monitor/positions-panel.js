@@ -210,14 +210,14 @@ export function createPositionsPanel({
                             <div class="mobile-row ${m.rowStateClass}">
                                 <div class="flex justify-between items-start mb-3">
                                     <div>
-                                        <div class="font-bold font-mono text-cyan-tone flex items-center gap-2 flex-wrap">
+                                        <div class="font-bold font-mono text-ink flex items-center gap-2 flex-wrap">
                                             ${m.safeSymbol}
                                             ${m.incompleteBadge}
                                             ${m.priceBadge}
                                             ${m.isLongTerm ? '<span class="badge-cyan">LT</span>' : ''}
                                             ${m.notifiedBadge}
                                         </div>
-                                        <div class="text-[11px] font-mono text-muted mt-1">${m.safeEntryTime}</div>
+                                        <div class="text-xs font-mono text-muted mt-1">${m.safeEntryTime}</div>
                                     </div>
                                     <div class="flex flex-col items-end gap-1">
                                         <span class="${m.sideClass}">${m.safeSide}</span>
@@ -336,9 +336,9 @@ export function createPositionsPanel({
 
         if (listEl) {
             if (!positions.length) {
-                listEl.innerHTML = '<div class="text-[11px] text-muted">暂无仓位</div>';
+                listEl.innerHTML = '<div class="text-xs text-muted">暂无仓位</div>';
             } else if (totalNotional == null) {
-                listEl.innerHTML = '<div class="text-[11px] text-muted">行情不完整</div>';
+                listEl.innerHTML = '<div class="text-xs text-muted">行情不完整</div>';
             } else {
                 const symbolTotals = {};
                 positions.forEach((pos) => {
@@ -389,21 +389,21 @@ export function createPositionsPanel({
 
         if (dailyLossCountEl) {
             dailyLossCountEl.textContent = String(recentLossCount);
-            dailyLossCountEl.className = `text-[12px] font-mono ${
+            dailyLossCountEl.className = `text-xs font-mono ${
                 !noonSnapshotReady ? 'text-muted' : (recentLossCount > 0 ? 'text-neg font-bold' : 'text-pos')
             }`;
         }
 
         if (dailyStopLossTotalEl) {
             dailyStopLossTotalEl.textContent = `${stopLossTotal.toFixed(2)} U`;
-            dailyStopLossTotalEl.className = `text-[12px] font-mono ${
+            dailyStopLossTotalEl.className = `text-xs font-mono ${
                 !noonSnapshotReady ? 'text-muted' : (stopLossTotal > 0 ? 'text-neg font-bold' : 'text-pos')
             }`;
         }
 
         if (dailyStopLossPctEl) {
             dailyStopLossPctEl.textContent = `${stopLossPct.toFixed(2)}%`;
-            dailyStopLossPctEl.className = `text-[12px] font-mono ${
+            dailyStopLossPctEl.className = `text-xs font-mono ${
                 !noonSnapshotReady ? 'text-muted' : (stopLossPct > 0 ? 'text-neg font-bold' : 'text-pos')
             }`;
         }
@@ -412,41 +412,41 @@ export function createPositionsPanel({
             dailyStopLossSnapshotTimeEl.textContent = noonSnapshotReady
                 ? noonSnapshotTime
                 : `等待 ${noonLossCheckTimeLabel} 快照`;
-            dailyStopLossSnapshotTimeEl.className = `text-[11px] font-mono ${noonSnapshotReady ? 'text-ink' : 'text-muted'}`;
+            dailyStopLossSnapshotTimeEl.className = `text-xs font-mono ${noonSnapshotReady ? 'text-ink' : 'text-muted'}`;
         }
 
         if (dailyStopLossNoteEl) {
             if (!noonSnapshotReady) {
                 dailyStopLossNoteEl.textContent = `今日午间快照未生成（${noonLossCheckTimeLabel} 自动记录）`;
-                dailyStopLossNoteEl.className = 'text-[11px] text-muted mt-1';
+                dailyStopLossNoteEl.className = 'text-xs text-muted mt-1';
             } else if (recentLossCount > 0) {
                 dailyStopLossNoteEl.textContent = `建议全部止损，预计总亏损 ${stopLossTotal.toFixed(2)} U（占余额 ${stopLossPct.toFixed(2)}%）`;
-                dailyStopLossNoteEl.className = 'text-[11px] text-neg mt-1';
+                dailyStopLossNoteEl.className = 'text-xs text-neg mt-1';
             } else {
                 dailyStopLossNoteEl.textContent = '午间快照正常：无浮亏仓位触发';
-                dailyStopLossNoteEl.className = 'text-[11px] text-pos mt-1';
+                dailyStopLossNoteEl.className = 'text-xs text-pos mt-1';
             }
         }
 
         if (dailyReviewNoteEl) {
             if (!noonReviewReady) {
                 dailyReviewNoteEl.textContent = `夜间复盘未生成（${noonReviewTimeLabel} 自动记录），请看左侧对比表。`;
-                dailyReviewNoteEl.className = 'text-[11px] text-muted mt-1';
+                dailyReviewNoteEl.className = 'text-xs text-muted mt-1';
             } else if (!noonSnapshotReady) {
                 dailyReviewNoteEl.textContent = '今日无午间快照，左侧对比表仅供历史参考。';
-                dailyReviewNoteEl.className = 'text-[11px] text-muted mt-1';
+                dailyReviewNoteEl.className = 'text-xs text-muted mt-1';
             } else if (noonReviewNotCutCount <= 0) {
                 dailyReviewNoteEl.textContent = '今日复盘：午间风险币已处理或离场，详见左侧对比表。';
-                dailyReviewNoteEl.className = 'text-[11px] text-pos mt-1';
+                dailyReviewNoteEl.className = 'text-xs text-pos mt-1';
             } else if (noonReviewDeltaPnl > 0) {
                 dailyReviewNoteEl.textContent = `今日复盘：不砍更差，PnL 低了 ${noonReviewDeltaPnl.toFixed(2)} U（看左侧明细）。`;
-                dailyReviewNoteEl.className = 'text-[11px] text-pos mt-1';
+                dailyReviewNoteEl.className = 'text-xs text-pos mt-1';
             } else if (noonReviewDeltaPnl < 0) {
                 dailyReviewNoteEl.textContent = `今日复盘：不砍更好，PnL 高出 ${Math.abs(noonReviewDeltaPnl).toFixed(2)} U（看左侧明细）。`;
-                dailyReviewNoteEl.className = 'text-[11px] text-neg mt-1';
+                dailyReviewNoteEl.className = 'text-xs text-neg mt-1';
             } else {
                 dailyReviewNoteEl.textContent = '今日复盘：两种处理结果接近，详见左侧对比表。';
-                dailyReviewNoteEl.className = 'text-[11px] text-ink mt-1';
+                dailyReviewNoteEl.className = 'text-xs text-ink mt-1';
             }
         }
 

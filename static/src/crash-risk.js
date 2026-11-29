@@ -150,13 +150,13 @@
         }
         if (els.source) {
             els.source.textContent = source
-                ? `Source: ${formatText(source.source)} · snapshot ${formatText(source.snapshot_date)}`
-                : 'Source: --';
+                ? `来源: ${formatText(source.source)} · 快照 ${formatText(source.snapshot_date)}`
+                : '来源: --';
         }
         if (els.window) {
             els.window.textContent = source && source.window_start_utc
-                ? `Window start UTC: ${source.window_start_utc}`
-                : 'Window: --';
+                ? `观察窗口 (UTC): ${source.window_start_utc}`
+                : '观察窗口: --';
         }
     }
 
@@ -523,7 +523,7 @@
 
         const isRefresh = options.method === 'POST';
         setLoading(true);
-        setRefreshState(isRefresh ? 'Refreshing' : 'Loading', 'warn');
+        setRefreshState(isRefresh ? '刷新中' : '加载中', 'warn');
         try {
             const requestOptions = crashRiskAbortController
                 ? { ...options, signal: crashRiskAbortController.signal }
@@ -542,9 +542,9 @@
             if (payload?.status === 'partial') {
                 setRefreshState('数据不足（未保存）', 'warn');
             } else if (rows.length === 0) {
-                setRefreshState('Empty', 'neutral');
+                setRefreshState('无数据', 'neutral');
             } else {
-                setRefreshState(isRefresh ? 'Updated' : 'Ready', 'watch');
+                setRefreshState(isRefresh ? '已刷新' : '已就绪', 'watch');
             }
             return payload;
         } catch (error) {
@@ -555,7 +555,7 @@
 
             console.error('Failed to load crash risk data', error);
             const errMsg = error && error.message ? error.message : '请求失败';
-            setRefreshState(isRefresh ? 'Refresh failed' : 'Load failed', 'high');
+            setRefreshState(isRefresh ? '刷新失败' : '加载失败', 'high');
             if (typeof window.showToast === 'function') {
                 window.showToast(errMsg, 'error');
             }

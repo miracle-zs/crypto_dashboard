@@ -78,13 +78,13 @@ export function createMonthlyTargetController({
         remainingEl.textContent = formatUsd(remaining, 0);
 
         if (progress >= 100) {
-            progressBar.style.background = 'linear-gradient(90deg, #10b981, #34d399, #fbbf24)';
+            progressBar.style.background = 'var(--accent)';
         } else if (progress >= 75) {
-            progressBar.style.background = 'linear-gradient(90deg, #10b981, #34d399)';
+            progressBar.style.background = 'var(--success)';
         } else if (progress >= 50) {
-            progressBar.style.background = 'linear-gradient(90deg, #0ea5e9, #10b981)';
+            progressBar.style.background = 'var(--blue-text)';
         } else {
-            progressBar.style.background = 'linear-gradient(90deg, #6366f1, #0ea5e9)';
+            progressBar.style.background = 'var(--muted)';
         }
     }
 

@@ -46,7 +46,7 @@ export function createReviewAndWatch({
         if (countEl) countEl.textContent = String(safeItems.length);
 
         if (!safeItems.length) {
-            listEl.replaceChildren(htmlToFragment('<div class="text-[11px] text-muted">暂无记录</div>'));
+            listEl.replaceChildren(htmlToFragment('<div class="text-xs text-muted">暂无记录</div>'));
             return;
         }
 
@@ -58,8 +58,8 @@ export function createReviewAndWatch({
             return `
                 <div class="flex items-center justify-between p-2.5 surface-inset">
                     <div class="min-w-0">
-                        <div class="text-sm font-mono font-bold text-cyan-tone truncate">${symbol}</div>
-                        <div class="text-[11px] font-mono text-muted">${notedAt}</div>
+                        <div class="text-sm font-mono font-bold text-ink truncate">${symbol}</div>
+                        <div class="text-xs font-mono text-muted">${notedAt}</div>
                     </div>
                     <button
                         type="button"
@@ -276,10 +276,10 @@ export function createReviewAndWatch({
         if (deltaSumEl) {
             if (!reviewedCountAll || !Number.isFinite(deltaSum)) {
                 deltaSumEl.textContent = 'Σ Delta(All) -- (0)';
-                deltaSumEl.className = 'text-[11px] font-mono text-muted';
+                deltaSumEl.className = 'text-xs font-mono text-muted';
             } else {
                 deltaSumEl.textContent = `Σ Delta(All) ${formatSignedU(deltaSum)} (${reviewedCountAll})`;
-                deltaSumEl.className = `text-[11px] font-mono ${deltaSum >= 0 ? 'text-pos font-bold' : 'text-neg font-bold'}`;
+                deltaSumEl.className = `text-xs font-mono ${deltaSum >= 0 ? 'text-pos font-bold' : 'text-neg font-bold'}`;
             }
         }
 
