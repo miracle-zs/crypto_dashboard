@@ -230,23 +230,23 @@ export function createPositionsPanel({
 
                                 <div class="space-y-2 text-xs">
                                     <div class="flex justify-between">
-                                        <span class="text-muted">Unrealized PnL</span>
+                                        <span class="text-muted">未实现盈亏 (uPnL)</span>
                                         <span class="${m.pnlClass} font-mono font-bold">${formatSignedMoney(pos.unrealized_pnl, 0, formatUsd)}</span>
                                     </div>
                                     <div class="flex justify-between">
-                                        <span class="text-muted">Notional</span>
+                                        <span class="text-muted">名义敞口</span>
                                         <span class="text-ink font-mono">${formatUsd(pos.notional, 0)}</span>
                                     </div>
                                     <div class="flex justify-between">
-                                        <span class="text-muted">Price</span>
+                                        <span class="text-muted">开仓 → 标记价</span>
                                         <span class="text-muted font-mono">${formatNumber(pos.entry_price, 3)} → ${formatNumber(pos.mark_price, 3)}</span>
                                     </div>
                                     <div class="flex justify-between items-center">
-                                        <span class="text-muted">Holding</span>
+                                        <span class="text-muted">持仓时长</span>
                                         <span class="${m.holdingStyle} font-mono">${m.holdingIcon}${m.safeHoldingTime}</span>
                                     </div>
                                     <div class="flex justify-between items-center pt-2 border-t border-rule">
-                                        <span class="text-muted">Long-term</span>
+                                        <span class="text-muted">长期持仓</span>
                                         <label class="touch-check-label">
                                             <input type="checkbox"
                                                    data-action="toggle-long-term"

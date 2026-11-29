@@ -327,9 +327,9 @@ export function createReviewAndWatch({
                                             <span>${statusLabel}</span>
                                         </div>
                                         <div class="grid grid-cols-3 gap-2 font-mono">
-                                            <div><span class="text-muted block text-xs">Noon</span><span class="${noonLossVal === null ? 'text-muted' : (noonLossVal < 0 ? 'text-neg' : 'text-pos')}">${formatSignedU(noonLossVal)}</span></div>
-                                            <div><span class="text-muted block text-xs">Hold</span><span class="${nightLossVal === null ? 'text-muted' : (nightLossVal < 0 ? 'text-neg' : 'text-pos')}">${formatSignedU(nightLossVal)}</span></div>
-                                            <div class="text-right"><span class="text-muted block text-xs">Delta</span><span class="${deltaColor}">${formatSignedU(deltaVal)}</span></div>
+                                            <div><span class="text-muted block text-xs">午间</span><span class="${noonLossVal === null ? 'text-muted' : (noonLossVal < 0 ? 'text-neg' : 'text-pos')}">${formatSignedU(noonLossVal)}</span></div>
+                                            <div><span class="text-muted block text-xs">持有</span><span class="${nightLossVal === null ? 'text-muted' : (nightLossVal < 0 ? 'text-neg' : 'text-pos')}">${formatSignedU(nightLossVal)}</span></div>
+                                            <div class="text-right"><span class="text-muted block text-xs">差额</span><span class="${deltaColor}">${formatSignedU(deltaVal)}</span></div>
                                         </div>
                                     </div>
                                 `;
@@ -349,12 +349,12 @@ export function createReviewAndWatch({
                             <span class="text-xs font-bold ${m.conclusionClass}">${m.conclusion}</span>
                         </div>
                         <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 mt-2 text-xs">
-                            <div class="flex justify-between"><span class="text-muted">Noon Cnt</span><span class="font-mono ${m.noonLossCount > 0 ? 'text-warn-tone' : 'text-pos'}">${m.noonLossCount}</span></div>
-                            <div class="flex justify-between"><span class="text-muted">Not Cut</span><span class="font-mono ${m.reviewReady ? (m.notCutCount > 0 ? 'text-warn-tone' : 'text-pos') : 'text-muted'}">${m.reviewReady ? m.notCutCount : '--'}</span></div>
-                            <div class="flex justify-between"><span class="text-muted">Noon Cut</span><span class="font-mono ${m.noonCut === null ? 'text-muted' : (m.noonCut < 0 ? 'text-neg' : 'text-pos')}">${formatSignedU(m.noonCut)}</span></div>
-                            <div class="flex justify-between"><span class="text-muted">Hold PnL</span><span class="font-mono ${m.holdClass}">${m.reviewReady ? formatSignedU(m.holdLoss) : '--'}</span></div>
-                            <div class="flex justify-between"><span class="text-muted">Delta PnL</span><span class="font-mono ${m.deltaClass}">${m.reviewReady ? formatSignedU(m.delta) : '--'}</span></div>
-                            <div class="flex justify-between"><span class="text-muted">Delta %</span><span class="font-mono ${m.reviewReady && m.deltaPct !== null ? (m.deltaPct < 0 ? 'text-neg' : 'text-pos') : 'text-muted'}">${m.reviewReady ? sharedFormatPct(m.deltaPct, 2, true) : '--'}</span></div>
+                            <div class="flex justify-between"><span class="text-muted">午间数</span><span class="font-mono ${m.noonLossCount > 0 ? 'text-warn-tone' : 'text-pos'}">${m.noonLossCount}</span></div>
+                            <div class="flex justify-between"><span class="text-muted">未砍数</span><span class="font-mono ${m.reviewReady ? (m.notCutCount > 0 ? 'text-warn-tone' : 'text-pos') : 'text-muted'}">${m.reviewReady ? m.notCutCount : '--'}</span></div>
+                            <div class="flex justify-between"><span class="text-muted">午间平仓</span><span class="font-mono ${m.noonCut === null ? 'text-muted' : (m.noonCut < 0 ? 'text-neg' : 'text-pos')}">${formatSignedU(m.noonCut)}</span></div>
+                            <div class="flex justify-between"><span class="text-muted">持有 PnL</span><span class="font-mono ${m.holdClass}">${m.reviewReady ? formatSignedU(m.holdLoss) : '--'}</span></div>
+                            <div class="flex justify-between"><span class="text-muted">差额 PnL</span><span class="font-mono ${m.deltaClass}">${m.reviewReady ? formatSignedU(m.delta) : '--'}</span></div>
+                            <div class="flex justify-between"><span class="text-muted">差额 %</span><span class="font-mono ${m.reviewReady && m.deltaPct !== null ? (m.deltaPct < 0 ? 'text-neg' : 'text-pos') : 'text-muted'}">${m.reviewReady ? sharedFormatPct(m.deltaPct, 2, true) : '--'}</span></div>
                         </div>
                         ${detailHtml}
                     </div>
@@ -377,12 +377,12 @@ export function createReviewAndWatch({
                             <caption class="sr-only">${m.snapshotDate} 币种复盘明细</caption>
                             <thead class="text-muted uppercase tracking-wide font-mono">
                                 <tr>
-                                    <th scope="col" class="px-2 py-1 text-left">Symbol</th>
-                                    <th scope="col" class="px-2 py-1 text-left">Status</th>
-                                    <th scope="col" class="px-2 py-1 text-right">Noon Cut PnL</th>
-                                    <th scope="col" class="px-2 py-1 text-right">Hold PnL</th>
-                                    <th scope="col" class="px-2 py-1 text-right">Delta PnL</th>
-                                    <th scope="col" class="px-2 py-1 text-left">Side</th>
+                                    <th scope="col" class="px-2 py-1 text-left">标的</th>
+                                    <th scope="col" class="px-2 py-1 text-left">状态</th>
+                                    <th scope="col" class="px-2 py-1 text-right">午间平仓 PnL</th>
+                                    <th scope="col" class="px-2 py-1 text-right">持有 PnL</th>
+                                    <th scope="col" class="px-2 py-1 text-right">差额 PnL</th>
+                                    <th scope="col" class="px-2 py-1 text-left">方向</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-rule">

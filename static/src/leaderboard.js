@@ -385,7 +385,7 @@ import { createMetricsPanelsRenderer } from './leaderboard/metrics-panels.js';
         if (icon) {
             icon.classList.toggle('animate-spin', loading);
         }
-        labelEl.textContent = loading ? '刷新中...' : '手动刷新';
+        labelEl.textContent = loading ? '刷新中...' : '刷新';
     }
 
     async function loadMetricsHistory() {
@@ -480,7 +480,7 @@ import { createMetricsPanelsRenderer } from './leaderboard/metrics-panels.js';
             const options = snapshotDatesAbortController ? { signal: snapshotDatesAbortController.signal } : {};
             const payload = await requestJson('/api/leaderboard/dates?limit=120', options);
             const dates = Array.isArray(payload.dates) ? payload.dates : [];
-            els.snapshotDateSelect.innerHTML = '<option value="">LATEST</option>';
+            els.snapshotDateSelect.innerHTML = '<option value="">最新快照 (LATEST)</option>';
             const fragment = document.createDocumentFragment();
             dates.forEach((d) => {
                 const opt = document.createElement('option');

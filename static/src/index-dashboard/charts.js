@@ -274,7 +274,7 @@ export function createDashboardCharts({ escapeHtml, formatUsd, toFiniteNumber })
         if (equityChartInstance) {
             equityChartInstance.updateOptions({
                 xaxis: buildEquityXAxis(categories, axisLabelColor),
-                series: [{ name: 'Cumulative Trade PnL', data: dataPoints }],
+                series: [{ name: '累计净盈亏 (PnL)', data: dataPoints }],
             });
             return;
         }
@@ -287,7 +287,7 @@ export function createDashboardCharts({ escapeHtml, formatUsd, toFiniteNumber })
                 background: 'transparent',
                 fontFamily: 'Space Mono',
             },
-            series: [{ name: 'Cumulative Trade PnL', data: dataPoints }],
+            series: [{ name: '累计净盈亏 (PnL)', data: dataPoints }],
             theme: { mode },
             stroke: { curve: 'smooth', width: 2.5, colors: ['#0ea5e9'] },
             fill: {

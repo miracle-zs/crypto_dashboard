@@ -6,45 +6,45 @@
 {% block main_class %}leaderboard-main space-y-6{% endblock %}
 
 {% block content %}
-<div class="section-label">LEADERBOARD SNAPSHOT</div>
-<div class="space-y-6 mt-4">
+<div class="section-label">快照控制 · SNAPSHOT</div>
+<div class="space-y-5 mt-4">
     <div class="glass-panel panel-tier-subtle p-4 panel-reveal">
         <div class="panel-title mb-3">
-            <strong>SNAPSHOT CONTROL</strong>
+            <strong>快照筛选</strong>
         </div>
         <div class="flex flex-col xl:flex-row gap-4 xl:items-center xl:justify-between">
             <div class="flex items-center gap-2 w-full xl:max-w-md">
                 <label for="snapshot-date" class="sr-only">选择快照日期</label>
                 <select id="snapshot-date" aria-label="选择快照日期" class="snap-select w-full">
-                    <option value="">LATEST</option>
+                    <option value="">最新快照 (LATEST)</option>
                 </select>
                 <button id="btn-refresh" type="button" aria-label="刷新快照" class="refresh-btn whitespace-nowrap inline-flex items-center gap-1.5">
-                    <i data-lucide="refresh-cw" class="w-4 h-4" aria-hidden="true"></i>手动刷新
+                    <i data-lucide="refresh-cw" class="w-4 h-4" aria-hidden="true"></i>刷新
                 </button>
             </div>
             <div class="grid grid-cols-3 gap-2 sm:gap-3 w-full xl:w-auto xl:min-w-[420px]">
                 <div class="snapshot-stat">
-                    <div class="stat-label">Top Count</div>
+                    <div class="stat-label">Top 数量</div>
                     <div id="metric-top" class="stat-value">--</div>
                 </div>
                 <div class="snapshot-stat">
-                    <div class="stat-label">Snapshot Date</div>
+                    <div class="stat-label">快照日期</div>
                     <div id="metric-date" class="stat-value">--</div>
                 </div>
                 <div class="snapshot-stat">
-                    <div class="stat-label">Snapshot Time</div>
+                    <div class="stat-label">快照时刻</div>
                     <div id="metric-time" class="stat-value">--</div>
                 </div>
             </div>
         </div>
-        <div id="status-text" class="text-xs muted-copy mt-3">等待加载历史快照...</div>
+        <div id="status-text" class="text-xs muted-copy mt-3">正在加载快照…</div>
     </div>
 
-    <div class="section-label">CORE LEADERBOARD</div>
+    <div class="section-label">核心榜单 · LEADERBOARD</div>
     <div class="space-y-3">
         <div class="xl:hidden flex items-center gap-2" role="tablist" aria-label="排行榜切换">
-            <button id="btn-mobile-gainers" type="button" role="tab" aria-selected="true" class="board-switch-btn active">Gainers 涨幅榜</button>
-            <button id="btn-mobile-losers" type="button" role="tab" aria-selected="false" class="board-switch-btn">Losers 跌幅榜</button>
+            <button id="btn-mobile-gainers" type="button" role="tab" aria-selected="true" class="board-switch-btn active">涨幅榜 Gainers</button>
+            <button id="btn-mobile-losers" type="button" role="tab" aria-selected="false" class="board-switch-btn">跌幅榜 Losers</button>
         </div>
         <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
             <div id="panel-gainers" role="tabpanel" aria-labelledby="btn-mobile-gainers" class="panel-reveal h-full">
@@ -55,11 +55,11 @@
                             <span id="gainers-title">GAINERS TOP N</span>
                         </h2>
                         <div class="text-right">
-                            <div class="text-xs font-mono text-muted">当日涨幅排序 @ {{ leaderboard_snapshot_time_label }}</div>
+                            <div class="text-xs font-mono text-muted">涨幅排序 @ {{ leaderboard_snapshot_time_label }}</div>
                         </div>
                     </div>
                     <div class="px-4 py-2 text-xs text-muted border-b border-rule core-board-subhead">
-                        做空候选核心涨幅池
+                        做空候选涨幅池
                     </div>
 
                     <div class="hidden md:block overflow-x-auto core-board-table-wrap" tabindex="0" role="region" aria-label="Gainers Top N Leaderboard Table">
@@ -67,13 +67,13 @@
                             <caption class="sr-only">当日涨幅排序 Top N 榜单</caption>
                             <thead>
                             <tr>
-                                <th scope="col" class="px-2.5 py-2.5 whitespace-nowrap">Rank</th>
-                                <th scope="col" class="px-2.5 py-2.5 whitespace-nowrap">Symbol</th>
-                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap">Price</th>
-                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap">Change</th>
-                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap" title="Drawdown from 7D High">7D DD</th>
-                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap" title="Drawdown from Window High">Win DD</th>
-                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap" title="24h Quote Volume">24h Vol</th>
+                                <th scope="col" class="px-2.5 py-2.5 whitespace-nowrap">排名</th>
+                                <th scope="col" class="px-2.5 py-2.5 whitespace-nowrap">标的</th>
+                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap">最新价</th>
+                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap">涨跌幅</th>
+                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap" title="Drawdown from 7D High">7D 回撤</th>
+                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap" title="Drawdown from Window High">窗口回撤</th>
+                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap" title="24h Quote Volume">24H 成交额</th>
                             </tr>
                             </thead>
                             <tbody id="leaderboard-body">
@@ -99,7 +99,7 @@
                         </div>
                     </div>
                     <div id="losers-hit-symbols" class="px-4 py-2 text-xs text-muted border-b border-rule core-board-subhead">
-                        命中 symbols: --
+                        命中标的: --
                     </div>
 
                     <div class="hidden md:block overflow-x-auto core-board-table-wrap" tabindex="0" role="region" aria-label="Losers Top N Leaderboard Table">
@@ -107,12 +107,12 @@
                             <caption class="sr-only">当日跌幅排序 Top N 榜单</caption>
                             <thead>
                             <tr>
-                                <th scope="col" class="px-2.5 py-2.5 whitespace-nowrap">Rank</th>
-                                <th scope="col" class="px-2.5 py-2.5 whitespace-nowrap">Symbol</th>
-                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap">Price</th>
-                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap">Change</th>
-                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap" title="24h Quote Volume">24h Vol</th>
-                                <th scope="col" class="px-2.5 py-2.5 whitespace-nowrap">Prev Gainer</th>
+                                <th scope="col" class="px-2.5 py-2.5 whitespace-nowrap">排名</th>
+                                <th scope="col" class="px-2.5 py-2.5 whitespace-nowrap">标的</th>
+                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap">最新价</th>
+                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap">涨跌幅</th>
+                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap" title="24h Quote Volume">24H 成交额</th>
+                                <th scope="col" class="px-2.5 py-2.5 whitespace-nowrap">昨日涨幅榜</th>
                             </tr>
                             </thead>
                             <tbody id="losers-body">
@@ -127,7 +127,7 @@
         </div>
     </div>
 
-    <div class="section-label">REBOUND SNAPSHOT</div>
+    <div class="section-label">反弹快照 · REBOUND</div>
     <div class="space-y-3">
         <div class="glass-panel panel-tier-subtle p-2 panel-reveal">
             <div class="metric-tabs" role="tablist" aria-label="反弹周期切换">
@@ -157,14 +157,14 @@
                         <caption class="sr-only">7D Rebound Top 10 Table</caption>
                         <thead>
                         <tr>
-                            <th scope="col" class="px-4 py-3">Rank</th>
-                            <th scope="col" class="px-4 py-3">Symbol</th>
-                            <th scope="col" class="px-4 py-3 text-right">7D Low</th>
-                            <th scope="col" class="px-4 py-3 text-right">Current</th>
-                            <th scope="col" class="px-4 py-3 text-right">Rebound</th>
-                            <th scope="col" class="px-4 py-3 text-right">Drawdown 7D High</th>
-                            <th scope="col" class="px-4 py-3 text-right">Drawdown Window High</th>
-                            <th scope="col" class="px-4 py-3 text-right">Low Day (UTC)</th>
+                            <th scope="col" class="px-4 py-3">排名</th>
+                            <th scope="col" class="px-4 py-3">标的</th>
+                            <th scope="col" class="px-4 py-3 text-right">7D 低点</th>
+                            <th scope="col" class="px-4 py-3 text-right">现价</th>
+                            <th scope="col" class="px-4 py-3 text-right">反弹幅度</th>
+                            <th scope="col" class="px-4 py-3 text-right" title="Drawdown 7D High">7D 高点回撤</th>
+                            <th scope="col" class="px-4 py-3 text-right" title="Drawdown Window High">窗口高点回撤</th>
+                            <th scope="col" class="px-4 py-3 text-right">低点日期 (UTC)</th>
                         </tr>
                         </thead>
                         <tbody id="rebound-7-body"></tbody>
@@ -193,14 +193,14 @@
                         <caption class="sr-only">30D Rebound Top 10 Table</caption>
                         <thead>
                         <tr>
-                            <th scope="col" class="px-4 py-3">Rank</th>
-                            <th scope="col" class="px-4 py-3">Symbol</th>
-                            <th scope="col" class="px-4 py-3 text-right">30D Low</th>
-                            <th scope="col" class="px-4 py-3 text-right">Current</th>
-                            <th scope="col" class="px-4 py-3 text-right">Rebound</th>
-                            <th scope="col" class="px-4 py-3 text-right">Drawdown 7D High</th>
-                            <th scope="col" class="px-4 py-3 text-right">Drawdown Window High</th>
-                            <th scope="col" class="px-4 py-3 text-right">Low Day (UTC)</th>
+                            <th scope="col" class="px-4 py-3">排名</th>
+                            <th scope="col" class="px-4 py-3">标的</th>
+                            <th scope="col" class="px-4 py-3 text-right">30D 低点</th>
+                            <th scope="col" class="px-4 py-3 text-right">现价</th>
+                            <th scope="col" class="px-4 py-3 text-right">反弹幅度</th>
+                            <th scope="col" class="px-4 py-3 text-right" title="Drawdown 7D High">7D 高点回撤</th>
+                            <th scope="col" class="px-4 py-3 text-right" title="Drawdown Window High">窗口高点回撤</th>
+                            <th scope="col" class="px-4 py-3 text-right">低点日期 (UTC)</th>
                         </tr>
                         </thead>
                         <tbody id="rebound-30-body"></tbody>
@@ -229,14 +229,14 @@
                         <caption class="sr-only">60D Rebound Top 10 Table</caption>
                         <thead>
                         <tr>
-                            <th scope="col" class="px-4 py-3">Rank</th>
-                            <th scope="col" class="px-4 py-3">Symbol</th>
-                            <th scope="col" class="px-4 py-3 text-right">60D Low</th>
-                            <th scope="col" class="px-4 py-3 text-right">Current</th>
-                            <th scope="col" class="px-4 py-3 text-right">Rebound</th>
-                            <th scope="col" class="px-4 py-3 text-right">Drawdown 7D High</th>
-                            <th scope="col" class="px-4 py-3 text-right">Drawdown Window High</th>
-                            <th scope="col" class="px-4 py-3 text-right">Low Day (UTC)</th>
+                            <th scope="col" class="px-4 py-3">排名</th>
+                            <th scope="col" class="px-4 py-3">标的</th>
+                            <th scope="col" class="px-4 py-3 text-right">60D 低点</th>
+                            <th scope="col" class="px-4 py-3 text-right">现价</th>
+                            <th scope="col" class="px-4 py-3 text-right">反弹幅度</th>
+                            <th scope="col" class="px-4 py-3 text-right" title="Drawdown 7D High">7D 高点回撤</th>
+                            <th scope="col" class="px-4 py-3 text-right" title="Drawdown Window High">窗口高点回撤</th>
+                            <th scope="col" class="px-4 py-3 text-right">低点日期 (UTC)</th>
                         </tr>
                         </thead>
                         <tbody id="rebound-60-body"></tbody>
@@ -265,14 +265,14 @@
                         <caption class="sr-only">365D Rebound Top 10 Table</caption>
                         <thead>
                         <tr>
-                            <th scope="col" class="px-4 py-3">Rank</th>
-                            <th scope="col" class="px-4 py-3">Symbol</th>
-                            <th scope="col" class="px-4 py-3 text-right">365D Low</th>
-                            <th scope="col" class="px-4 py-3 text-right">Current</th>
-                            <th scope="col" class="px-4 py-3 text-right">Rebound</th>
-                            <th scope="col" class="px-4 py-3 text-right">Drawdown 7D High</th>
-                            <th scope="col" class="px-4 py-3 text-right">Drawdown Window High</th>
-                            <th scope="col" class="px-4 py-3 text-right">Low Day (UTC)</th>
+                            <th scope="col" class="px-4 py-3">排名</th>
+                            <th scope="col" class="px-4 py-3">标的</th>
+                            <th scope="col" class="px-4 py-3 text-right">365D 低点</th>
+                            <th scope="col" class="px-4 py-3 text-right">现价</th>
+                            <th scope="col" class="px-4 py-3 text-right">反弹幅度</th>
+                            <th scope="col" class="px-4 py-3 text-right" title="Drawdown 7D High">7D 高点回撤</th>
+                            <th scope="col" class="px-4 py-3 text-right" title="Drawdown Window High">窗口高点回撤</th>
+                            <th scope="col" class="px-4 py-3 text-right">低点日期 (UTC)</th>
                         </tr>
                         </thead>
                         <tbody id="rebound-365-body"></tbody>
@@ -283,13 +283,13 @@
         </div>
     </div>
 
-    <div class="section-label">METRIC ANALYSIS</div>
+    <div class="section-label">指标回测 · METRIC ANALYSIS</div>
     <div class="space-y-3">
         <div class="glass-panel panel-tier-subtle p-2 panel-reveal">
             <div class="metric-tabs" role="tablist" aria-label="指标分析标签">
-                <button id="tab-metric-m2" type="button" role="tab" aria-selected="true" class="metric-tab-btn" data-metric-tab="m2" title="M2: 前一日涨幅榜 Top10 次日跌幅达到 -10% 及以下的概率与明细">M2 Next-Day</button>
+                <button id="tab-metric-m2" type="button" role="tab" aria-selected="true" class="metric-tab-btn" data-metric-tab="m2" title="M2: 前一日涨幅榜 Top10 次日跌幅达到 -10% 及以下的概率与明细">M2 次日跌破</button>
                 <button id="tab-metric-m3" type="button" role="tab" aria-selected="false" class="metric-tab-btn" data-metric-tab="m3" title="M3: 两日前涨幅榜 Top10 的 48 小时涨跌幅分布统计">M3 48H</button>
-                <button id="tab-metric-history" type="button" role="tab" aria-selected="false" class="metric-tab-btn" data-metric-tab="history" title="近 30 天 M1/M2/M3 历史指标回测趋势">History</button>
+                <button id="tab-metric-history" type="button" role="tab" aria-selected="false" class="metric-tab-btn" data-metric-tab="history" title="近 30 天 M1/M2/M3 历史指标回测趋势">30D 历史</button>
             </div>
         </div>
 
@@ -297,12 +297,12 @@
             <div class="glass-panel panel-tier-1 overflow-hidden panel-reveal">
                 <div class="px-4 py-3 border-b border-rule flex flex-wrap justify-between items-center gap-3">
                     <h2 class="text-sm font-bold text-ink flex items-center">
-                        <i data-lucide="target" class="mr-2 w-4 h-4 text-accent-tone" aria-hidden="true"></i> NEXT-DAY &lt;-10% CHECK
+                        <i data-lucide="target" class="mr-2 w-4 h-4 text-accent-tone" aria-hidden="true"></i> 次日跌幅 ≤ -10% 追踪
                     </h2>
                     <div id="metric2-summary" class="text-xs font-mono text-muted">命中 --/-- · 概率 --</div>
                 </div>
                 <div id="metric2-hit-symbols" class="px-4 py-2 text-xs text-muted border-b border-rule">
-                    命中 symbols: --
+                    命中标的: --
                 </div>
                 <div id="metric2-sample-note" class="px-4 py-2 text-xs text-muted border-b border-rule">
                     样本: --
@@ -316,11 +316,11 @@
                         <caption class="sr-only">Next-Day &lt;-10% Check Table</caption>
                         <thead>
                         <tr>
-                            <th scope="col" class="px-4 py-3">Prev Rank</th>
-                            <th scope="col" class="px-4 py-3">Symbol</th>
-                            <th scope="col" class="px-4 py-3 text-right">Prev Change</th>
-                            <th scope="col" class="px-4 py-3 text-right">Next Change</th>
-                            <th scope="col" class="px-4 py-3">&lt;-10%</th>
+                            <th scope="col" class="px-4 py-3">昨日排名</th>
+                            <th scope="col" class="px-4 py-3">标的</th>
+                            <th scope="col" class="px-4 py-3 text-right">昨日涨幅</th>
+                            <th scope="col" class="px-4 py-3 text-right">次日涨跌</th>
+                            <th scope="col" class="px-4 py-3">跌破 -10%</th>
                         </tr>
                         </thead>
                         <tbody id="metric2-body"></tbody>
@@ -335,7 +335,7 @@
             <div class="glass-panel panel-tier-1 overflow-hidden panel-reveal">
                 <div class="px-4 py-3 border-b border-rule flex flex-wrap justify-between items-center gap-3">
                     <h2 class="text-sm font-bold text-ink flex items-center">
-                        <i data-lucide="clock-3" class="mr-2 w-4 h-4 text-muted" aria-hidden="true"></i> 48H CHANGE OUTCOME
+                        <i data-lucide="clock-3" class="mr-2 w-4 h-4 text-muted" aria-hidden="true"></i> 48H 涨跌分布
                     </h2>
                     <div id="metric3-summary" class="text-xs font-mono text-muted">下跌占比 -- · &lt;-10%占比 -- · &gt;+10%占比 --</div>
                 </div>
@@ -359,11 +359,11 @@
                         <caption class="sr-only">48H Change Outcome Table</caption>
                         <thead>
                         <tr>
-                            <th scope="col" class="px-4 py-3">Prev Rank</th>
-                            <th scope="col" class="px-4 py-3">Symbol</th>
-                            <th scope="col" class="px-4 py-3 text-right">Entry Price</th>
-                            <th scope="col" class="px-4 py-3 text-right">48h Price</th>
-                            <th scope="col" class="px-4 py-3 text-right">48h Change</th>
+                            <th scope="col" class="px-4 py-3">前日排名</th>
+                            <th scope="col" class="px-4 py-3">标的</th>
+                            <th scope="col" class="px-4 py-3 text-right">基准价</th>
+                            <th scope="col" class="px-4 py-3 text-right">48H 现价</th>
+                            <th scope="col" class="px-4 py-3 text-right">48H 涨跌</th>
                         </tr>
                         </thead>
                         <tbody id="metric3-body"></tbody>
@@ -378,9 +378,9 @@
             <div class="glass-panel panel-tier-1 overflow-hidden panel-reveal">
                 <div class="px-4 py-3 border-b border-rule flex flex-wrap justify-between items-center gap-3">
                     <h2 class="text-sm font-bold text-ink flex items-center">
-                        <i data-lucide="line-chart" class="mr-2 w-4 h-4 text-muted" aria-hidden="true"></i> METRICS HISTORY
+                        <i data-lucide="line-chart" class="mr-2 w-4 h-4 text-muted" aria-hidden="true"></i> 指标回测趋势
                     </h2>
-                    <div class="text-xs text-muted">最近 30 天 · <abbr title="前一日涨幅榜 Top10 今日落入跌幅榜占比">M1</abbr> / <abbr title="前一日涨幅榜 Top10 次日跌破 -10% 占比">M2</abbr> / <abbr title="两日前涨幅榜 Top10 48H 涨跌幅区间占比">M3</abbr></div>
+                    <div class="text-xs text-muted">近 30 天 · <abbr title="前一日涨幅榜 Top10 今日落入跌幅榜占比">M1</abbr> / <abbr title="前一日涨幅榜 Top10 次日跌破 -10% 占比">M2</abbr> / <abbr title="两日前涨幅榜 Top10 48H 涨跌幅区间占比">M3</abbr></div>
                 </div>
 
                 <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="Metrics History Table">
@@ -388,7 +388,7 @@
                         <caption class="sr-only">Metrics History Table</caption>
                         <thead>
                         <tr>
-                            <th scope="col" class="px-4 py-3">Date</th>
+                            <th scope="col" class="px-4 py-3">日期</th>
                             <th scope="col" class="px-4 py-3 text-right" title="前一日涨幅榜 Top10 今日落入跌幅榜的命中概率">M1 进跌幅榜</th>
                             <th scope="col" class="px-4 py-3 text-right" title="前一日涨幅榜 Top10 次日跌幅 <= -10% 的概率">M2 次日&lt;-10%</th>
                             <th scope="col" class="px-4 py-3 text-right" title="两日前涨幅榜 Top10 48H 跌幅超过 -10% 的占比">M3 &lt;-10%</th>

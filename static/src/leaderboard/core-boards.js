@@ -63,15 +63,15 @@ export function createCoreBoardsRenderer({
                     <div class="font-bold">${safeSymbol} ${held}</div>
                     <div class="mobile-core">
                         <div>
-                            <div class="k">Price</div>
+                            <div class="k">最新价</div>
                             <div class="v">${formatPrice(row.last_price ?? row.price)}</div>
                         </div>
                         <div>
-                            <div class="k">Change</div>
+                            <div class="k">涨跌幅</div>
                             <div class="v ${changeClass}">${safeChange}</div>
                         </div>
                         <div>
-                            <div class="k">24h Vol</div>
+                            <div class="k">24H 成交额</div>
                             <div class="v">${formatVolume(row.volume)}</div>
                         </div>
                     </div>
@@ -104,12 +104,12 @@ export function createCoreBoardsRenderer({
 
         if (baseCount <= 0) {
             losersHitSummary.textContent = '命中 --/-- · 概率 --';
-            losersHitSymbols.textContent = '命中 symbols: --（缺少前一日涨幅榜快照）';
+            losersHitSymbols.textContent = '命中标的: --（缺少前一日涨幅榜快照）';
             return;
         }
 
         losersHitSummary.textContent = `命中 ${hits}/${baseCount} · 概率 ${formatPercent(stats?.probability_pct)}`;
-        losersHitSymbols.textContent = `对比 ${prevDate} 涨幅榜 · 命中 symbols: ${symbols.length ? symbols.join(', ') : '--'}`;
+        losersHitSymbols.textContent = `对比 ${prevDate} 涨幅榜 · 命中标的: ${symbols.length ? symbols.join(', ') : '--'}`;
     }
 
     function renderLosersRows(rows) {
@@ -165,15 +165,15 @@ export function createCoreBoardsRenderer({
                     <div class="font-bold">${safeSymbol} ${held}</div>
                     <div class="mobile-core">
                         <div>
-                            <div class="k">Price</div>
+                            <div class="k">最新价</div>
                             <div class="v">${formatPrice(row.last_price ?? row.price)}</div>
                         </div>
                         <div>
-                            <div class="k">Change</div>
+                            <div class="k">涨跌幅</div>
                             <div class="v ${changeClass}">${safeChange}</div>
                         </div>
                         <div>
-                            <div class="k">24h Vol</div>
+                            <div class="k">24H 成交额</div>
                             <div class="v">${formatVolume(row.volume)}</div>
                         </div>
                     </div>

@@ -21,13 +21,13 @@
     <!-- Toast Notifications Container -->
     <div id="toast-container" role="region" aria-label="通知中心" aria-live="polite"></div>
 
-    <header class="topbar grid grid-cols-[1fr_auto] lg:flex lg:items-center lg:justify-between gap-3 lg:gap-4 mb-5 sm:mb-6 relative z-50">
+    <header class="topbar max-w-[1440px] mx-auto grid grid-cols-[1fr_auto] lg:flex lg:items-center lg:justify-between gap-3 lg:gap-4 mb-5 sm:mb-6 relative z-50">
         {% set page_titles = {
             'trades': '慢就是快 · 交易复盘',
             'live-monitor': '慢就是快 · 实时风控',
             'leaderboard': '慢就是快 · 异动榜单',
-            'crash-risk': '慢就是快 · 结构性崩盘预警',
-            'metrics': '慢就是快 · 量化指标字典',
+            'crash-risk': '慢就是快 · 崩盘预警',
+            'metrics': '慢就是快 · 量化字典',
             'logs': '慢就是快 · 系统日志'
         } %}
         <div class="brand-block flex flex-col gap-1 min-w-0">
@@ -53,21 +53,21 @@
 
         <div class="order-2 lg:order-3 flex flex-col items-end justify-center text-right gap-1 shrink-0">
             <div class="flex items-center gap-2.5">
-                <span class="hidden sm:inline text-xs font-mono brand-tagline">轻仓分散做空 · 宽止损 · 固定止盈</span>
+                <span class="hidden sm:inline text-xs font-mono brand-tagline">轻仓分散 · 宽止损 · 固定止盈</span>
                 <button id="btn-theme-toggle" type="button" class="theme-toggle" title="切换明暗主题" aria-label="切换明暗主题">
                     <i data-lucide="moon" class="w-4 h-4" aria-hidden="true"></i>
                 </button>
             </div>
             <div id="last-updated-wrapper" class="panel-meta">
                 {% block last_updated_meta %}
-                <span class="hidden sm:inline">最近更新 (UTC+8): </span>
+                <span class="hidden sm:inline">更新于 (UTC+8): </span>
                 <span id="last-updated" class="meta-accent font-mono">--</span>
                 {% endblock %}
             </div>
         </div>
     </header>
 
-    <main id="main-content" class="{% block main_class %}{% endblock %}" {% block main_attrs %}{% endblock %}>
+    <main id="main-content" class="max-w-[1440px] mx-auto {% block main_class %}{% endblock %}" {% block main_attrs %}{% endblock %}>
         {% block content %}{% endblock %}
     </main>
 

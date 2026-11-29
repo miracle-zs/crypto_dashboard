@@ -2,15 +2,15 @@
 {% set active_nav = 'crash-risk' %}
 
 {% block title %}ZS's CRYPTO SHORTING COCKPIT // CRASH RISK{% endblock %}
-{% block page_title %}慢就是快 · 结构性崩盘预警{% endblock %}
+{% block page_title %}慢就是快 · 崩盘预警{% endblock %}
 {% block page_subtitle %}CRYPTO SHORTING COCKPIT · CRASH RISK{% endblock %}
-{% block main_class %}crash-risk-main max-w-[1440px] mx-auto{% endblock %}
+{% block main_class %}crash-risk-main{% endblock %}
 
 {% block content %}
         <section class="snapshot-banner cyber-panel panel-tier-subtle">
             <div class="snapshot-main">
                 <strong id="crash-risk-as-of">--</strong>
-                <span id="crash-risk-source">来源: --</span>
+                <span id="crash-risk-source">数据来源: --</span>
             </div>
             <div class="snapshot-meta flex flex-wrap items-center gap-3">
                 <span id="crash-risk-window">观察窗口: --</span>
@@ -20,34 +20,34 @@
         </section>
 
         <section class="metric-grid" aria-label="Crash risk summary metrics">
-            <article class="cyber-panel metric-card">
-                <div class="metric-label">候选池数量</div>
+            <article class="cyber-panel panel-tier-2 metric-card">
+                <div class="metric-label cursor-help" title="来源于最新异动榜与反弹快照候选池并集">候选池总数</div>
                 <div class="metric-value" id="summary-total">--</div>
-                <div class="metric-note">来源于最新 Leaderboard 与反弹快照并集（数据不足 <span id="summary-unknown" class="font-mono font-bold">--</span>）</div>
+                <div class="metric-note">数据不足 <span id="summary-unknown" class="font-mono font-bold">--</span></div>
             </article>
-            <article class="cyber-panel metric-card">
-                <div class="metric-label">高危</div>
-                <div class="metric-value" id="summary-high">--</div>
-                <div class="metric-note">风险评分达到 70+</div>
+            <article class="cyber-panel panel-tier-2 metric-card">
+                <div class="metric-label">高危 (≥70)</div>
+                <div class="metric-value text-neg" id="summary-high">--</div>
+                <div class="metric-note">结构脆化高发区</div>
             </article>
-            <article class="cyber-panel metric-card">
-                <div class="metric-label">警惕</div>
-                <div class="metric-value" id="summary-warning">--</div>
-                <div class="metric-note">风险评分 40-69</div>
+            <article class="cyber-panel panel-tier-2 metric-card">
+                <div class="metric-label">警惕 (40–69)</div>
+                <div class="metric-value text-warn-tone" id="summary-warning">--</div>
+                <div class="metric-note">需密切盯防确认信号</div>
             </article>
-            <article class="cyber-panel metric-card">
-                <div class="metric-label">观察</div>
-                <div class="metric-value" id="summary-watch">--</div>
-                <div class="metric-note">风险评分 0-39</div>
+            <article class="cyber-panel panel-tier-2 metric-card">
+                <div class="metric-label">观察 (0–39)</div>
+                <div class="metric-value text-pos" id="summary-watch">--</div>
+                <div class="metric-note">暂未出现集中共振</div>
             </article>
         </section>
 
         <section class="content-grid">
-            <div class="cyber-panel list-shell">
+            <div class="cyber-panel panel-tier-1 list-shell">
                 <div class="list-topline">
                     <div>
-                        <h2>风险榜单</h2>
-                        <p>按风险分数降序排序，点击行查看右侧因子拆解。</p>
+                        <h2>风险评分榜</h2>
+                        <p>按风险分数降序排列，点击行查看右侧因子拆解</p>
                     </div>
                 </div>
 
@@ -57,12 +57,12 @@
                             <caption class="sr-only">结构性崩盘预警榜单</caption>
                             <thead>
                                 <tr>
-                                    <th scope="col" class="w-[64px]">Rank</th>
-                                    <th scope="col">Symbol</th>
-                                    <th scope="col" class="w-[96px]">Score</th>
-                                    <th scope="col" class="w-[100px]">Stage</th>
-                                    <th scope="col">Top Drivers</th>
-                                    <th scope="col" class="w-[180px]">Active Factors</th>
+                                    <th scope="col" class="w-[64px]">排名</th>
+                                    <th scope="col">标的</th>
+                                    <th scope="col" class="w-[96px]">风险分</th>
+                                    <th scope="col" class="w-[100px]">阶段</th>
+                                    <th scope="col">主要驱动</th>
+                                    <th scope="col" class="w-[180px]">触发因子</th>
                                 </tr>
                             </thead>
                             <tbody id="crash-risk-body">
@@ -76,7 +76,7 @@
                 <div id="crash-risk-empty" class="empty-state hidden">
                     <div>
                         <div id="crash-risk-empty-title" class="text-base font-semibold text-ink">暂无风险数据</div>
-                        <div id="crash-risk-empty-body" class="mt-2">点击“手动刷新”加载最新候选池数据。</div>
+                        <div id="crash-risk-empty-body" class="mt-2">点击「手动刷新」加载最新候选池数据</div>
                     </div>
                 </div>
             </div>

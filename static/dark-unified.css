@@ -36,10 +36,10 @@
     --danger: light-dark(#b91c1c, #f87171);
     --warn: #f97316;
     --warn-text: light-dark(#9a3412, #fbbf24);
-    --shadow-ink: light-dark(rgba(17, 24, 39, 0.88), #26262e);
-    --shadow-lg: 6px 6px 0 var(--shadow-ink);
-    --shadow-md: 4px 4px 0 var(--shadow-ink);
-    --shadow-sm: 3px 3px 0 var(--shadow-ink);
+    --shadow-ink: light-dark(rgba(17, 24, 39, 0.78), #23232a);
+    --shadow-lg: 4px 4px 0 var(--shadow-ink);
+    --shadow-md: 2px 2px 0 var(--shadow-ink);
+    --shadow-sm: 2px 2px 0 var(--shadow-ink);
     --shadow: var(--shadow-lg);
     --scrollbar-track: light-dark(#efeadd, #111111);
     --scrollbar-thumb: light-dark(#6b7280, #52525b);
@@ -88,10 +88,10 @@ body.light-mode,
     --success: #166534;
     --danger: #b91c1c;
     --warn-text: #9a3412;
-    --shadow-ink: rgba(17, 24, 39, 0.88);
-    --shadow-lg: 6px 6px 0 var(--shadow-ink);
-    --shadow-md: 4px 4px 0 var(--shadow-ink);
-    --shadow-sm: 3px 3px 0 var(--shadow-ink);
+    --shadow-ink: rgba(17, 24, 39, 0.78);
+    --shadow-lg: 4px 4px 0 var(--shadow-ink);
+    --shadow-md: 2px 2px 0 var(--shadow-ink);
+    --shadow-sm: 2px 2px 0 var(--shadow-ink);
     --shadow: var(--shadow-lg);
     --scrollbar-track: #efeadd;
     --scrollbar-thumb: #6b7280;
@@ -123,10 +123,10 @@ body.light-mode,
     --success: #4ade80;
     --danger: #f87171;
     --warn-text: #fbbf24;
-    --shadow-ink: #26262e;
-    --shadow-lg: 5px 5px 0 var(--shadow-ink);
-    --shadow-md: 4px 4px 0 var(--shadow-ink);
-    --shadow-sm: 3px 3px 0 var(--shadow-ink);
+    --shadow-ink: #23232a;
+    --shadow-lg: 3px 3px 0 var(--shadow-ink);
+    --shadow-md: 2px 2px 0 var(--shadow-ink);
+    --shadow-sm: 2px 2px 0 var(--shadow-ink);
     --shadow: var(--shadow-lg);
     --scrollbar-track: #111111;
     --scrollbar-thumb: #52525b;
@@ -165,9 +165,9 @@ body.dark-mode::before {
 :is(html.dark-mode, :root.dark-mode) body::after,
 body.dark-mode::after {
     background-image:
-        linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-    opacity: 0.35;
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    opacity: 0.25;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -184,9 +184,9 @@ body.dark-mode::after {
 
     :root:not(.light-mode):has(> head > meta[name="color-scheme"][content="light dark"]) body::after {
         background-image:
-            linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-        opacity: 0.35;
+            linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+        opacity: 0.25;
     }
 }
 

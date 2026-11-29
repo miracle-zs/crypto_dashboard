@@ -146,12 +146,12 @@
     function renderSnapshotSummary(payload) {
         const source = payload?.source_snapshot || null;
         if (els.asOf) {
-            els.asOf.textContent = `As of: ${formatText(payload?.as_of)}`;
+            els.asOf.textContent = `统计截止: ${formatText(payload?.as_of)}`;
         }
         if (els.source) {
             els.source.textContent = source
-                ? `来源: ${formatText(source.source)} · 快照 ${formatText(source.snapshot_date)}`
-                : '来源: --';
+                ? `数据来源: ${formatText(source.source)} · 快照 ${formatText(source.snapshot_date)}`
+                : '数据来源: --';
         }
         if (els.window) {
             els.window.textContent = source && source.window_start_utc

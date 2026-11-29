@@ -40,7 +40,7 @@ export function createMetricsPanelsRenderer({
 
         if (evaluatedCount <= 0) {
             metric2Summary.textContent = '命中 --/-- · 概率 --';
-            metric2HitSymbols.textContent = '命中 symbols: --';
+            metric2HitSymbols.textContent = '命中标的: --';
             metric2SampleNote.textContent = sampleSize > 0
                 ? `基于 ${baseDate} 涨幅榜Top${sampleSize} · 当前快照缺少有效次日涨跌幅`
                 : '样本信息: 缺少前一日涨幅榜快照';
@@ -50,7 +50,7 @@ export function createMetricsPanelsRenderer({
         }
 
         metric2Summary.textContent = `命中 ${hits}/${evaluatedCount} · 概率 ${formatPercent(metric?.probability_pct)}`;
-        metric2HitSymbols.textContent = `命中 symbols: ${
+        metric2HitSymbols.textContent = `命中标的: ${
             hitSymbols.length
                 ? hitSymbols.map((item) => `${item.symbol}(${formatChange(item.next_change_pct)})`).join(', ')
                 : '--'

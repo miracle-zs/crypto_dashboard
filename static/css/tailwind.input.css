@@ -85,9 +85,8 @@ body::before {
     position: fixed;
     inset: 0;
     background:
-        radial-gradient(900px 500px at 10% -10%, rgba(255, 138, 0, 0.14), transparent 60%),
-        radial-gradient(800px 500px at 90% 0%, rgba(17, 24, 39, 0.08), transparent 60%),
-        radial-gradient(700px 450px at 50% 110%, rgba(34, 197, 94, 0.08), transparent 65%);
+        radial-gradient(900px 460px at 8% -12%, rgba(255, 138, 0, 0.08), transparent 62%),
+        radial-gradient(800px 420px at 92% 0%, rgba(17, 24, 39, 0.04), transparent 60%);
     pointer-events: none;
     z-index: 0;
 }
@@ -97,12 +96,12 @@ body::after {
     position: fixed;
     inset: 0;
     background-image:
-        linear-gradient(rgba(17, 24, 39, 0.045) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(17, 24, 39, 0.045) 1px, transparent 1px);
-    background-size: 30px 30px;
+        linear-gradient(rgba(17, 24, 39, 0.028) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(17, 24, 39, 0.028) 1px, transparent 1px);
+    background-size: 32px 32px;
     pointer-events: none;
     z-index: 0;
-    opacity: 0.45;
+    opacity: 0.32;
 }
 
 /* Header & Navigation */
@@ -279,7 +278,7 @@ body.dark-mode .nav-link.active {
     box-shadow: var(--shadow-sm);
 }
 
-/* Shared Panels & Typography (Three-tier Neo-Brutalist hierarchy) */
+/* Shared Panels & Typography (Restrained three-tier Neo-Brutalist hierarchy) */
 @layer components {
     .cyber-panel,
     .glass-panel,
@@ -295,6 +294,7 @@ body.dark-mode .nav-link.active {
     .panel-tier-2,
     .kpi-secondary,
     .kpi-small {
+        border-width: 1.5px;
         box-shadow: var(--shadow-md);
     }
 
@@ -595,18 +595,19 @@ body.dark-mode .nav-link.active {
     display: flex;
     align-items: center;
     gap: 10px;
+    font-family: "Space Mono", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", monospace;
     font-size: 0.75rem;
     font-weight: 700;
     color: var(--muted);
-    letter-spacing: 0.1em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
 }
 
 .section-label::after {
     content: "";
     flex: 1;
-    height: 2px;
-    background: var(--border);
+    height: 1px;
+    background: var(--border-subtle);
 }
 
 .panel-reveal {
@@ -1602,14 +1603,15 @@ body.dark-mode .risk-pill.bad {
 
 .doc-card {
     background: var(--panel);
-    border: 2px solid var(--border);
+    border: 1.5px solid var(--border);
     box-shadow: var(--shadow-md);
-    transition: transform 0.2s ease;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
     min-height: 210px;
 }
 
 .doc-card:hover {
     transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
 }
 
 .formula-box {
