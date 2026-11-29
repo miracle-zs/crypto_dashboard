@@ -330,6 +330,12 @@ def test_metrics_page_stage1_to_3_fixes(client, monkeypatch):
     assert "14D 反弹榜" not in html
     assert '\\"true\\"' not in html
     assert "22:15 // Overnight Check" in html
+    assert "单笔最大亏损 (Max Single Loss)" in html
+    soup = BeautifulSoup(html, "html.parser")
+    for sec_id in ("sec-trades", "sec-setups", "sec-monitor", "sec-sop", "sec-averaging"):
+        sec = soup.find(id=sec_id)
+        assert sec is not None
+        assert sec.get("tabindex") == "-1"
 
 
 def test_logs_page_stage1_to_3_fixes(client):

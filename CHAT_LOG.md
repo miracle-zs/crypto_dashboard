@@ -1476,3 +1476,25 @@
 - **验证结果**：
   - `rtk proxy /Users/zhangshuai/anaconda3/bin/python -m pytest -q`：**298 passed, 7 warnings in 2.75s**。
   - `node -c static/js/*.js`：全部前端脚本语法检查通过。
+
+---
+
+### 前端系统性精修四阶段实施与实机验收归档 (2026-11-29)
+- **User**: 设计前端优化 Prompt → 选定选项 A（保留克制新粗野风格 · 视觉降噪与交易提效）→ 按方案 1（`GET /api/trades` 支持全量 `symbol`/`outcome` 筛选）分 4 阶段实施。
+- **阶段交付**：
+  1. **Stage 1（视觉层级降噪与 `/crash-risk` 跨页统一）**：
+     - [static/dark-unified.css](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/dark-unified.css) 与 [static/css/tailwind.input.css](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/css/tailwind.input.css)：新增 `--border-tier-2` 并收轻 Tier 2 卡片边框与偏移阴影、降低背景网格透明度、清理未使用的 `.panel-tier-main`。
+     - [templates/crash_risk.html](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/templates/crash_risk.html)、[static/src/crash-risk.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/src/crash-risk.js)、[static/src/crash-risk/renderer.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/src/crash-risk/renderer.js)：统一 `.section-label`、`.table-head-bar`、语义徽章与空态样式，将分项因子标签统一中文化（`OI 背离`、`价格扩张`、`动能衰减`、`承接脆弱`、`触发确认`）并拆分为独立渲染模块。
+  2. **Stage 2（`/live-monitor` 实时风控聚焦与持仓排序/筛选）**：
+     - [templates/live_monitor.html](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/templates/live_monitor.html)、[static/src/live-monitor.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/src/live-monitor.js)、[static/src/live-monitor/positions-panel.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/src/live-monitor/positions-panel.js)：新增顶部实时风控速览条（`#risk-triage-bar`），支持点击跳转/筛选浮亏与超期仓位；实时持仓支持表头排序（遵循 Invoker Commands `commandfor`/`command="--sort"` + 特性检测降级、单列 `aria-sort`、原地重排行与 `role="status"` 播报，移动端排序选择器双向同步）及 `全部 / 仅看浮亏 / 超期 >48H / 隐藏 LT` 快捷筛选胶囊，轮询刷新保留状态；优化净值曲线工具栏紧凑度。
+  3. **Stage 3（`/` 全量成交筛选、跨页观察联动、30D SVG 趋势图与模板去重）**：
+     - [app/repositories/trade_read_repository.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/repositories/trade_read_repository.py)、[app/services/trade_query_service.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/services/trade_query_service.py)、[app/api/trades_api.py](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/app/api/trades_api.py)：为 `GET /api/trades` 增加向后兼容的 `symbol`、`outcome=all|win|loss` 参数及 `X-Total-Count` 响应头。
+     - [templates/index.html](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/templates/index.html) 与 [static/src/index-dashboard/trades-and-ranks.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/src/index-dashboard/trades-and-ranks.js)：新增按币种搜索、仅看盈利/亏损筛选与精确分页联动。
+     - [static/src/common.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/src/common.js)、[static/src/leaderboard.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/src/leaderboard.js)、[static/src/leaderboard/core-boards.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/src/leaderboard/core-boards.js)、[templates/crash_risk.html](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/templates/crash_risk.html)：封装共享 `fetchWatchNoteSymbols` / `quickAddWatchNote` 打通「明日观察」一键收藏联动。
+     - [templates/leaderboard.html](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/templates/leaderboard.html) 与 [static/src/leaderboard/metrics-panels.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/src/leaderboard/metrics-panels.js)：以 Jinja macro 去重 4 个 Rebound 面板，并在「30D 历史」Tab 新增零依赖自适应主题的原生 SVG 多折线趋势图（M1 / M2 / M3<-10% / M3>+10%，支持图例切换）。
+  4. **Stage 4（`/metrics` 吸顶目录与多端双主题实机验收）**：
+     - [templates/metrics.html](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/templates/metrics.html) 与 [static/src/metrics.js](file:///Users/zhangshuai/PycharmProjects/crypto_dashboard/static/src/metrics.js)：升级 `.metrics-toc` 为吸顶胶囊目录，按 `scroll-target-group: auto` + `:is(:target-current, .target-current)` + `IntersectionObserver` 降级实现滚动高亮与 `aria-current` 同步；统一 `单笔最大亏损 (Max Single Loss)` 标题格式。
+- **验证结果**：
+  - `npm run build`：Tailwind CSS 与 esbuild 资源全量编译通过。
+  - `pytest -q`：**367 passed, 7 warnings**（含新增的 `/api/trades` 筛选、持仓排序筛选、30D SVG 趋势图、`/metrics` 目标锚点等回归测试）。
+  - 内置浏览器实机巡检 `http://127.0.0.1:8011` 全站 6 页 × 桌面端（1440×900、1280×800）与移动端（375×812）× 浅/深双主题：零 JS 控制台报错、零水平溢出、所有新增筛选/排序/趋势图/吸顶目录交互验证通过。
