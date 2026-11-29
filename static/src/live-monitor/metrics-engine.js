@@ -16,15 +16,56 @@ export function formatMinutes(minutes) {
     return h <= 0 ? `${m}m` : `${h}h ${m}m`;
 }
 
+export function toFiniteNumber(val) {
+    if (typeof globalThis !== 'undefined' && typeof globalThis.toFiniteNumber === 'function') {
+        return globalThis.toFiniteNumber(val);
+    }
+    if (val === null || val === undefined || val === '') return null;
+    const num = Number(val);
+    return Number.isFinite(num) ? num : null;
+}
+
 export function formatNumber(val, digits = 2) {
-    if (val === null || val === undefined || Number.isNaN(Number(val))) return '--';
-    return Number(val).toLocaleString(undefined, { maximumFractionDigits: digits });
+    const num = toFiniteNumber(val);
+    if (num === null) return '--';
+    return num.toLocaleString(undefined, { maximumFractionDigits: digits });
 }
 
 export function formatSignedMoney(val, digits = 0, formatUsd = window.formatUsd) {
-    if (val === null || val === undefined || val === '' || !Number.isFinite(Number(val))) return '--';
-    const num = Number(val);
-    return num >= 0 ? `+${formatUsd(num, digits)}` : formatUsd(num, digits);
+    const num = toFiniteNumber(val);
+    if (num === null) return '--';
+    const safeDecimals = Number.isInteger(digits) && digits >= 0 && digits <= 20 ? digits : 0;
+    if (typeof globalThis !== 'undefined' && typeof globalThis.formatSignedUsd === 'function' && formatUsd === globalThis.formatUsd) {
+        return globalThis.formatSignedUsd(num, safeDecimals);
+    }
+    const factor = Math.pow(10, safeDecimals);
+    const rounded = Math.round(num * factor) / factor;
+    const normalized = Math.abs(rounded) === 0 ? 0 : rounded;
+    return normalized >= 0 ? `+${formatUsd(normalized, safeDecimals)}` : formatUsd(normalized, safeDecimals);
+}
+
+export async function adminFetchJson(adminFetch, url, options = {}) {
+    const response = await adminFetch(url, options);
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+        let detail = '';
+        if (payload && typeof payload === 'object') {
+            if (typeof payload.detail === 'string') {
+                detail = payload.detail;
+            } else if (Array.isArray(payload.detail)) {
+                detail = payload.detail
+                    .map((item) => (item && typeof item === 'object' ? (item.msg || JSON.stringify(item)) : String(item)))
+                    .join('; ');
+            } else if (typeof payload.message === 'string') {
+                detail = payload.message;
+            }
+        }
+        if (response.status === 401 && !detail) {
+            detail = '管理员认证已取消或无效';
+        }
+        throw new Error(detail || `HTTP ${response.status}`);
+    }
+    return payload || {};
 }
 
 export function buildHourlyEquitySeries(metricData) {

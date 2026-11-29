@@ -116,8 +116,14 @@
     let pendingReboundHandle = null;
     let pendingReboundIsIdle = false;
     let manualRefreshInFlight = false;
+    let activeReboundWindow = 7;
+    let currentReboundDate = '';
+    let leaderboardLoadStarted = false;
 
     function parseFiniteNumber(value) {
+        if (typeof global.toFiniteNumber === 'function') {
+            return global.toFiniteNumber(value);
+        }
         if (value === null || value === undefined || value === '') return null;
         const num = Number(value);
         return Number.isFinite(num) ? num : null;
@@ -173,9 +179,8 @@
     }
 
     function formatVolume(value) {
-        if (value === null || value === undefined || value === '') return '--';
-        const num = Number(value);
-        if (!Number.isFinite(num)) return '--';
+        const num = parseFiniteNumber(value);
+        if (num === null) return '--';
         if (num >= 1_000_000_000) return `${(num / 1_000_000_000).toFixed(2)}B`;
         if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
         if (num >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
@@ -183,25 +188,22 @@
     }
 
     function formatChange(value) {
-        if (value === null || value === undefined || value === '') return '--';
-        const num = Number(value);
-        if (!Number.isFinite(num)) return '--';
+        const num = parseFiniteNumber(value);
+        if (num === null) return '--';
         return `${num >= 0 ? '+' : ''}${num.toFixed(2)}%`;
     }
 
     function formatPrice(value) {
-        if (value === null || value === undefined || value === '') return '--';
-        const num = Number(value);
-        if (!Number.isFinite(num) || num <= 0) return '--';
+        const num = parseFiniteNumber(value);
+        if (num === null || num <= 0) return '--';
         if (num >= 1000) return num.toLocaleString(undefined, { maximumFractionDigits: 2 });
         if (num >= 1) return num.toFixed(4);
         return num.toFixed(6);
     }
 
     function formatPercent(value) {
-        if (value === null || value === undefined || value === '') return '--';
-        const num = Number(value);
-        if (!Number.isFinite(num)) return '--';
+        const num = parseFiniteNumber(value);
+        if (num === null) return '--';
         return `${num.toFixed(2)}%`;
     }
 
@@ -210,9 +212,8 @@
     }
 
     function getDrawdownClass(value) {
-        if (value === null || value === undefined || value === '') return 'rank-flat';
-        const num = Number(value);
-        if (!Number.isFinite(num)) return 'rank-flat';
+        const num = parseFiniteNumber(value);
+        if (num === null) return 'rank-flat';
         if (num < 0) return 'rank-down';
         if (num > 0) return 'rank-up';
         return 'rank-flat';
@@ -254,8 +255,11 @@
         });
     }
 
-    function setReboundTab(windowKey) {
-        const targetKey = String(windowKey);
+    function setReboundTab(windowKey, options = {}) {
+        const { loadIfNeeded = true } = options;
+        const targetWindow = normalizeReboundWindow(windowKey);
+        const targetKey = String(targetWindow);
+        activeReboundWindow = targetWindow;
         reboundTabButtons.forEach((btn) => {
             const isActive = btn.dataset.reboundTab === targetKey;
             btn.setAttribute('aria-selected', String(isActive));
@@ -265,6 +269,10 @@
         Object.entries(reboundTabPanels).forEach(([key, panel]) => {
             applyPanelVisibility(panel, key === targetKey);
         });
+
+        if (loadIfNeeded && leaderboardLoadStarted) {
+            ensureReboundWindowLoaded(targetWindow, currentReboundDate);
+        }
     }
 
     function renderLosersReversal(stats) {
@@ -761,7 +769,7 @@
         }
     }
 
-    function renderReboundRows(windowDays, rows) {
+    function renderReboundRows(windowDays, rows, selectedDate = currentReboundDate) {
         const panel = reboundPanels[windowDays];
         if (!panel?.body || !panel?.cards) return;
 
@@ -771,6 +779,8 @@
             kind: reboundRows.length === 0 ? 'empty' : 'rows',
             message: reboundRows.length === 0 ? `暂无 ${windowDays}D 反弹榜数据` : '',
             rows: reboundRows,
+            selectedDate,
+            fetching: false,
         };
 
         const reboundBody = panel.body;
@@ -860,12 +870,35 @@
         }
     }
 
-    function setReboundLoading(windowDays) {
+    function setReboundIdle(windowDays, selectedDate = currentReboundDate) {
+        const panel = reboundPanels[windowDays];
+        if (!panel?.summary || !panel?.window || !panel?.body || !panel?.cards) return;
+        const idleMsg = `点击标签后加载 ${windowDays}D 反弹快照`;
+        delete cachedReboundRows[windowDays];
+        cachedReboundStates[windowDays] = {
+            kind: 'idle',
+            message: idleMsg,
+            selectedDate,
+            fetching: false,
+        };
+        panel.summary.textContent = 'Top -- · --';
+        panel.window.textContent = 'Window -- UTC → snapshot';
+        panel.body.innerHTML = '';
+        panel.cards.innerHTML = '';
+        renderEmptyMessage(panel.body, panel.cards, 8, idleMsg);
+    }
+
+    function setReboundLoading(windowDays, selectedDate = currentReboundDate, fetching = false) {
         const panel = reboundPanels[windowDays];
         if (!panel?.summary || !panel?.window || !panel?.body || !panel?.cards) return;
         const loadingMsg = `正在加载 ${windowDays}D 反弹快照...`;
         delete cachedReboundRows[windowDays];
-        cachedReboundStates[windowDays] = { kind: 'loading', message: loadingMsg };
+        cachedReboundStates[windowDays] = {
+            kind: 'loading',
+            message: loadingMsg,
+            selectedDate,
+            fetching,
+        };
         panel.summary.textContent = 'Loading...';
         panel.window.textContent = '正在加载反弹快照...';
         panel.body.innerHTML = '';
@@ -876,6 +909,26 @@
     let leaderboardRequestSeq = 0;
     const reboundWindows = [7, 30, 60, 365];
     const reboundRequestSeq = { 7: 0, 30: 0, 60: 0, 365: 0 };
+
+    function normalizeReboundWindow(windowKey) {
+        const parsed = Number(windowKey);
+        return reboundWindows.includes(parsed) ? parsed : 7;
+    }
+
+    function isReboundWindowReadyForDate(windowDays, selectedDate) {
+        const state = cachedReboundStates[windowDays];
+        if (!state || state.selectedDate !== selectedDate) return false;
+        if (state.kind === 'rows' || state.kind === 'empty') return true;
+        return state.kind === 'loading' && Boolean(state.fetching);
+    }
+
+    function ensureReboundWindowLoaded(windowDays, selectedDate) {
+        const normalized = normalizeReboundWindow(windowDays);
+        if (isReboundWindowReadyForDate(normalized, selectedDate)) {
+            return Promise.resolve();
+        }
+        return loadReboundSnapshot(normalized, selectedDate);
+    }
 
     function cancelScheduledRebound() {
         if (pendingReboundHandle === null) return;
@@ -904,9 +957,7 @@
             pendingReboundHandle = null;
             pendingReboundIsIdle = false;
             if (requestSeq !== leaderboardRequestSeq) return;
-            Promise.allSettled(
-                reboundWindows.map((d) => loadReboundSnapshot(d, selectedDate))
-            );
+            ensureReboundWindowLoaded(activeReboundWindow, selectedDate);
         };
         if (typeof global.requestIdleCallback === 'function') {
             pendingReboundIsIdle = true;
@@ -954,7 +1005,7 @@
         const reboundBody = panel.body;
         const reboundCards = panel.cards;
 
-        setReboundLoading(windowDays);
+        setReboundLoading(windowDays, selectedDate, true);
 
         const windowEndpoint = `${windowDays}d`;
         const endpoint = selectedDate
@@ -970,7 +1021,12 @@
             if (!data.ok) {
                 delete cachedReboundRows[windowDays];
                 const emptyMsg = data.message || `暂无${windowDays}D反弹快照`;
-                cachedReboundStates[windowDays] = { kind: 'empty', message: emptyMsg };
+                cachedReboundStates[windowDays] = {
+                    kind: 'empty',
+                    message: emptyMsg,
+                    selectedDate,
+                    fetching: false,
+                };
                 reboundSummary.textContent = 'Top -- · --';
                 reboundWindow.textContent = emptyMsg;
                 reboundBody.innerHTML = '';
@@ -983,13 +1039,18 @@
             const topCount = Number(topCountRaw || 0);
             reboundSummary.textContent = `Top ${topCount} · ${data.snapshot_date || '--'} ${(data.snapshot_time || '').split(' ').slice(1).join(' ') || '--'}`;
             reboundWindow.textContent = `Window ${data.window_start_utc || '--'} UTC → snapshot`;
-            renderReboundRows(windowDays, Array.isArray(data.rows) ? data.rows : []);
+            renderReboundRows(windowDays, Array.isArray(data.rows) ? data.rows : [], selectedDate);
         } catch (err) {
             if (err && err.name === 'AbortError' && requestSeq !== reboundRequestSeq[windowDays]) return;
             if (requestSeq !== reboundRequestSeq[windowDays]) return;
             delete cachedReboundRows[windowDays];
             const errMsg = `加载失败: ${err && err.message ? err.message : err}`;
-            cachedReboundStates[windowDays] = { kind: 'error', message: errMsg, selectedDate };
+            cachedReboundStates[windowDays] = {
+                kind: 'error',
+                message: errMsg,
+                selectedDate,
+                fetching: false,
+            };
             reboundSummary.textContent = 'Top -- · --';
             reboundWindow.textContent = errMsg;
             renderSectionError(reboundBody, reboundCards, 8, errMsg, () => loadReboundSnapshot(windowDays, selectedDate));
@@ -1041,6 +1102,7 @@
     }
 
     async function loadLeaderboard() {
+        leaderboardLoadStarted = true;
         cancelScheduledRebound();
         abortPendingReboundRequests();
         if (leaderboardAbortController) {
@@ -1053,8 +1115,15 @@
             setRefreshButtonLoading(true);
         }
         statusText.textContent = '正在读取快照...';
-        reboundWindows.forEach(setReboundLoading);
-        const selectedDate = snapshotDateSelect.value;
+        const selectedDate = snapshotDateSelect ? snapshotDateSelect.value : '';
+        currentReboundDate = selectedDate;
+        reboundWindows.forEach((win) => {
+            if (win === activeReboundWindow) {
+                setReboundLoading(win, selectedDate, false);
+            } else {
+                setReboundIdle(win, selectedDate);
+            }
+        });
         try {
             const endpoint = selectedDate
                 ? `/api/leaderboard?date=${encodeURIComponent(selectedDate)}`
@@ -1171,7 +1240,7 @@
                 const panel = reboundPanels[win];
                 if (!state || !panel?.body || !panel?.cards) return;
                 if (state.kind === 'rows') {
-                    renderReboundRows(win, state.rows);
+                    renderReboundRows(win, state.rows, state.selectedDate);
                 } else if (state.kind === 'error') {
                     renderSectionError(
                         panel.body,
@@ -1220,7 +1289,7 @@
 
     syncBoardTablistAria();
     setMobileBoard('gainers');
-    setReboundTab('7');
+    setReboundTab('7', { loadIfNeeded: false });
     setMetricTab('m2');
 
     (async () => {

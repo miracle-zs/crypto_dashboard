@@ -11,11 +11,11 @@ templates = get_templates()
 
 def _time_label(hour_env: str, minute_env: str, default_hour: int, default_minute: int) -> str:
     try:
-        hour = int(os.getenv(hour_env, str(default_hour)))
+        hour = max(0, int(os.getenv(hour_env, str(default_hour))))
     except ValueError:
         hour = default_hour
     try:
-        minute = int(os.getenv(minute_env, str(default_minute)))
+        minute = max(0, int(os.getenv(minute_env, str(default_minute))))
     except ValueError:
         minute = default_minute
     return f"{hour % 24:02d}:{minute % 60:02d}"

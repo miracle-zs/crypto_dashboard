@@ -967,10 +967,15 @@ body.dark-mode .risk-pill.bad {
 .snapshot-stat .stat-value {
     margin-top: 2px;
     font-family: "Space Mono", monospace;
+    font-variant-numeric: tabular-nums;
     font-size: 0.875rem;
     font-weight: 700;
     line-height: 1.35;
     color: var(--text);
+}
+
+.kpi-val {
+    font-variant-numeric: tabular-nums;
 }
 
 .refresh-btn {
@@ -1052,12 +1057,20 @@ body.dark-mode .risk-pill.bad {
     box-shadow: none;
 }
 
+.board-switch-btn:focus-visible,
+.rebound-tab-btn:focus-visible,
+.metric-tab-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
 .metric-tabs {
     display: flex;
     flex-wrap: nowrap;
     overflow-x: auto;
     gap: 8px;
-    padding: 4px;
+    padding: 6px;
+    scroll-padding: 6px;
     scrollbar-width: none;
 }
 .metric-tabs::-webkit-scrollbar {
@@ -1171,7 +1184,7 @@ body.dark-mode .risk-pill.bad {
 .leader-table thead {
     background: var(--surface-subtle);
     font-family: "Space Mono", monospace;
-    font-size: 11px;
+    font-size: 0.75rem;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--muted);
@@ -1265,6 +1278,7 @@ body.dark-mode .risk-pill.bad {
 
 .crash-risk-main .metric-value {
     font-family: "Space Mono", monospace;
+    font-variant-numeric: tabular-nums;
     font-size: clamp(1.6rem, 2.3vw, 2.3rem);
     line-height: 1;
     font-weight: 800;
@@ -1340,7 +1354,7 @@ body.dark-mode .risk-pill.bad {
     z-index: 1;
     text-align: left;
     font-family: "Space Mono", monospace;
-    font-size: 11px;
+    font-size: 0.75rem;
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--muted);
@@ -1493,6 +1507,7 @@ body.dark-mode .risk-pill.bad {
 .detail-kpi .value {
     margin-top: 4px;
     font-family: "Space Mono", monospace;
+    font-variant-numeric: tabular-nums;
     font-size: 1rem;
     font-weight: 700;
 }

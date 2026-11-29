@@ -22,6 +22,51 @@
         return getUsdFormatter(safeDecimals).format(normalized);
     }
 
+    function toFiniteNumber(val) {
+        if (val === null || val === undefined || val === '') return null;
+        const num = Number(val);
+        return Number.isFinite(num) ? num : null;
+    }
+
+    function formatSignedUsd(value, decimals = 2) {
+        const num = toFiniteNumber(value);
+        if (num === null) return '--';
+        const safeDecimals = Number.isInteger(decimals) && decimals >= 0 && decimals <= 20 ? decimals : 2;
+        const factor = Math.pow(10, safeDecimals);
+        const rounded = Math.round(num * factor) / factor;
+        const normalized = Math.abs(rounded) === 0 ? 0 : rounded;
+        const formatted = getUsdFormatter(safeDecimals).format(normalized);
+        return normalized > 0 ? `+${formatted}` : formatted;
+    }
+
+    const shanghaiFormatters = new Map();
+
+    function formatShanghaiDateTime(ms, options) {
+        const numMs = toFiniteNumber(ms);
+        if (numMs === null || numMs <= 0) return '--';
+        const hasCustomOptions = options && typeof options === 'object' && Object.keys(options).length > 0;
+        const resolvedOptions = hasCustomOptions
+            ? { timeZone: 'Asia/Shanghai', ...options }
+            : {
+                timeZone: 'Asia/Shanghai',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+            };
+        const key = JSON.stringify(
+            Object.keys(resolvedOptions)
+                .sort()
+                .map((k) => [k, resolvedOptions[k]])
+        );
+        if (!shanghaiFormatters.has(key)) {
+            shanghaiFormatters.set(key, new Intl.DateTimeFormat('zh-CN', resolvedOptions));
+        }
+        return shanghaiFormatters.get(key).format(new Date(numMs));
+    }
+
     function formatPct(val, decimals = 2, showPlus = false) {
         if (val === null || val === undefined || val === '') return '--';
         const num = Number(val);
@@ -702,8 +747,11 @@
         };
     }
 
+    global.toFiniteNumber = toFiniteNumber;
     global.formatUsd = formatUsd;
+    global.formatSignedUsd = formatSignedUsd;
     global.formatPct = formatPct;
+    global.formatShanghaiDateTime = formatShanghaiDateTime;
     global.debounce = debounce;
     global.createIconsIn = createIconsIn;
     global.escapeHtml = escapeHtml;

@@ -106,6 +106,10 @@
     }
 
     function toFiniteNumber(value, fallback = 0) {
+        if (typeof global.toFiniteNumber === 'function') {
+            const parsed = global.toFiniteNumber(value);
+            return parsed !== null ? parsed : fallback;
+        }
         if (value === null || value === undefined || value === '') return fallback;
         const num = Number(value);
         return Number.isFinite(num) ? num : fallback;
@@ -379,7 +383,13 @@
             const hasValidRange = data.first_record_ms != null && data.last_record_ms != null
                 && Number.isFinite(firstMs) && firstMs > 0
                 && Number.isFinite(lastMs) && lastMs > 0;
-            const formatRangeDate = (ms) => new Date(ms).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' });
+            const formatRangeDate = (ms) => {
+                if (!Number.isFinite(ms) || ms <= 0) return '--';
+                if (typeof global.formatShanghaiDateTime === 'function') {
+                    return global.formatShanghaiDateTime(ms, { year: 'numeric', month: 'numeric', day: 'numeric' });
+                }
+                return new Date(ms).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' });
+            };
             rangeEl.textContent = hasValidRange
                 ? `已记录 ${data.record_count} 笔 · ${formatRangeDate(firstMs)}–${formatRangeDate(lastMs)}`
                 : `已记录 ${data.record_count} 笔`;
@@ -406,7 +416,7 @@
         const pnlEl = document.getElementById('disp-pnl');
         if (pnlEl) {
             pnlEl.textContent = formatUsd(totalPnl);
-            pnlEl.className = `text-l2 font-bold pulse-text ${Number.isFinite(totalPnl) && totalPnl < 0 ? 'text-red-500' : 'text-green-400'}`;
+            pnlEl.className = `text-l2 font-bold pulse-text font-mono tabular-nums ${Number.isFinite(totalPnl) && totalPnl < 0 ? 'text-red-500' : 'text-green-400'}`;
         }
 
         // This fixed capital is the displayed ROI basis.
@@ -415,7 +425,7 @@
         const roiEl = document.getElementById('disp-roi');
         if (roiEl) {
             roiEl.textContent = formatPct(roi, 2);
-            roiEl.className = `text-l2 font-bold ${Number.isFinite(roi) && roi < 0 ? 'text-red-500' : 'text-green-400'}`;
+            roiEl.className = `text-l2 font-bold font-mono tabular-nums ${Number.isFinite(roi) && roi < 0 ? 'text-red-500' : 'text-green-400'}`;
         }
 
         const feesEl = document.getElementById('disp-fees');
@@ -440,21 +450,21 @@
         const rrEl = document.getElementById('metric-rr');
         if (rrEl) {
             rrEl.textContent = Number.isFinite(rr) ? rr.toFixed(2) : '--';
-            rrEl.className = `text-l2 font-bold mt-1 ${Number.isFinite(rr) && rr >= 1.5 ? 'text-amber-400' : 'text-gray-500'}`;
+            rrEl.className = `text-l2 font-bold mt-1 font-mono tabular-nums ${Number.isFinite(rr) && rr >= 1.5 ? 'text-amber-400' : 'text-gray-500'}`;
         }
 
         const pf = toFiniteNumber(safeStats.profit_factor, NaN);
         const pfEl = document.getElementById('metric-pf');
         if (pfEl) {
             pfEl.textContent = Number.isFinite(pf) ? pf.toFixed(2) : '--';
-            pfEl.className = `text-l2 font-bold mt-1 ${Number.isFinite(pf) && pf >= 2 ? 'text-green-400' : 'text-gray-400'}`;
+            pfEl.className = `text-l2 font-bold mt-1 font-mono tabular-nums ${Number.isFinite(pf) && pf >= 2 ? 'text-green-400' : 'text-gray-400'}`;
         }
 
         const ev = toFiniteNumber(safeStats.expected_value, NaN);
         const evEl = document.getElementById('metric-ev');
         if (evEl) {
             evEl.textContent = formatUsd(ev, 0);
-            evEl.className = `text-l3 font-bold mt-1 ${Number.isFinite(ev) && ev < 0 ? 'text-red-400' : 'text-emerald-400'}`;
+            evEl.className = `text-l3 font-bold mt-1 font-mono tabular-nums ${Number.isFinite(ev) && ev < 0 ? 'text-red-400' : 'text-emerald-400'}`;
         }
 
         // Kelly
@@ -462,7 +472,7 @@
         const kellyEl = document.getElementById('metric-kelly');
         if (kellyEl) {
             kellyEl.textContent = kelly > 0 ? formatPct(kelly * 100, 1) : '0%';
-            kellyEl.className = `text-l2 font-bold mt-2 ${kelly > 0.2 ? 'text-purple-400' : 'text-gray-500'}`;
+            kellyEl.className = `text-l2 font-bold mt-2 font-mono tabular-nums ${kelly > 0.2 ? 'text-purple-400' : 'text-gray-500'}`;
         }
 
         // SQN
@@ -476,7 +486,7 @@
                 if (sqn > 2.0) sqnColor = 'text-green-400';
                 if (sqn > 3.0) sqnColor = 'text-purple-400';
             }
-            sqnEl.className = `text-l2 font-bold mt-2 ${sqnColor}`;
+            sqnEl.className = `text-l2 font-bold mt-2 font-mono tabular-nums ${sqnColor}`;
         }
 
         // Streak & Drawdown
@@ -485,10 +495,10 @@
         if (streakEl) {
             if (totalTrades === 0 || currentStreak === 0) {
                 streakEl.textContent = '--';
-                streakEl.className = 'text-l3 font-bold text-gray-500 mt-1';
+                streakEl.className = 'text-l3 font-bold text-gray-500 mt-1 font-mono tabular-nums';
             } else {
                 streakEl.textContent = currentStreak > 0 ? `+${currentStreak} W` : `${currentStreak} L`;
-                streakEl.className = `text-l3 font-bold mt-1 ${currentStreak > 0 ? 'text-green-400' : 'text-red-500'}`;
+                streakEl.className = `text-l3 font-bold mt-1 font-mono tabular-nums ${currentStreak > 0 ? 'text-green-400' : 'text-red-500'}`;
             }
         }
 
@@ -535,6 +545,10 @@
     let dailyTradesChartInstance = null;
     let latestEquityCategories = [];
     let latestDailyDates = [];
+    let lastEquityChartSignature = null;
+    let lastDurationChartSignature = null;
+    let lastHourlyChartSignature = null;
+    let lastDailyTradesChartSignature = null;
     const HOURLY_CATEGORIES = Array.from({ length: 24 }, (_, i) => i);
 
     function getChartThemePalette(dark) {
@@ -782,6 +796,11 @@
         const dataPoints = Array.isArray(dataPointsRaw)
             ? dataPointsRaw.map((v) => toFiniteNumber(v, 0))
             : [];
+        const sig = JSON.stringify(dataPoints);
+        if (equityChartInstance && sig === lastEquityChartSignature) {
+            return;
+        }
+        lastEquityChartSignature = sig;
         const categories = dataPoints.map((_, i) => i === 0 ? 'Start' : i);
         latestEquityCategories = categories;
 
@@ -852,6 +871,12 @@
             }
         });
 
+        const sig = JSON.stringify([wins, losses]);
+        if (durationChartInstance && sig === lastDurationChartSignature) {
+            return;
+        }
+        lastDurationChartSignature = sig;
+
         if (durationChartInstance) {
             durationChartInstance.updateSeries([
                 { name: 'Wins', data: wins },
@@ -899,6 +924,11 @@
         if (!container || typeof ApexCharts !== 'function') return;
         const source = Array.isArray(hourlyPnlRaw) ? hourlyPnlRaw : [];
         const hourlyPnL = Array.from({ length: 24 }, (_, i) => toFiniteNumber(source[i], 0));
+        const sig = JSON.stringify(hourlyPnL);
+        if (hourlyChartInstance && sig === lastHourlyChartSignature) {
+            return;
+        }
+        lastHourlyChartSignature = sig;
 
         if (hourlyChartInstance) {
             hourlyChartInstance.updateSeries([{
@@ -978,9 +1008,14 @@
             // Fallback for YYYY-MM-DD or other formats
             return raw.substring(5);
         });
-        latestDailyDates = dates;
         const tradeCounts = recentData.map(d => toFiniteNumber(d?.trade_count, 0));
         const totalAmounts = recentData.map(d => toFiniteNumber(d?.total_amount, 0));
+        const sig = JSON.stringify([dates, tradeCounts, totalAmounts]);
+        if (dailyTradesChartInstance && sig === lastDailyTradesChartSignature) {
+            return;
+        }
+        lastDailyTradesChartSignature = sig;
+        latestDailyDates = dates;
 
         const isDark = document.body.classList.contains('dark-mode');
         const { mode, borderColor, axisLabelColor, legendLabelColor } = getChartThemePalette(isDark);
@@ -1289,7 +1324,7 @@
         const remainingEl = document.getElementById('monthly-remaining');
         if (currentEl) {
             currentEl.textContent = '--';
-            currentEl.className = 'text-l2 font-bold text-gray-400';
+            currentEl.className = 'text-l2 font-bold text-gray-400 font-mono tabular-nums';
         }
         if (targetEl) targetEl.textContent = '--';
         if (progressBar) {
@@ -1298,7 +1333,7 @@
         }
         if (progressPct) {
             progressPct.textContent = '--';
-            progressPct.className = 'text-gray-400 font-bold';
+            progressPct.className = 'text-gray-400 font-bold font-mono tabular-nums';
         }
         if (remainingEl) remainingEl.textContent = '--';
         setMonthlyProgressError(message);
@@ -1351,13 +1386,13 @@
 
         // 更新显示
         currentEl.textContent = formatUsd(current, 0);
-        currentEl.className = `text-l2 font-bold ${current >= 0 ? 'text-emerald-400' : 'text-red-400'}`;
+        currentEl.className = `text-l2 font-bold font-mono tabular-nums ${current >= 0 ? 'text-emerald-400' : 'text-red-400'}`;
 
         targetEl.textContent = formatUsd(target, 0);
         progressBar.style.width = `${progress}%`;
         progressBar.setAttribute('aria-valuenow', progress.toFixed(1));
         progressPct.textContent = formatPct(progress, 1);
-        progressPct.className = progress >= 100 ? 'text-yellow-400 font-bold' : 'text-emerald-400 font-bold';
+        progressPct.className = progress >= 100 ? 'text-yellow-400 font-bold font-mono tabular-nums' : 'text-emerald-400 font-bold font-mono tabular-nums';
         remainingEl.textContent = formatUsd(remaining, 0);
 
         // 根据进度改变颜色

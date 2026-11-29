@@ -1,4 +1,4 @@
-import { computeEquityAnalytics, formatMinutes, formatSignedMoney } from './live-monitor/metrics-engine.js';
+import { computeEquityAnalytics, formatMinutes, formatSignedMoney, toFiniteNumber } from './live-monitor/metrics-engine.js';
 import { createMonitorCharts } from './live-monitor/charts.js';
 import { createPositionsPanel } from './live-monitor/positions-panel.js';
 import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
@@ -77,8 +77,8 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
     const noonReviewTimeLabel = mainContentEl?.dataset?.noonReviewTime || '23:02';
 
     function getDailyTargetValue() {
-        const value = Number(equityDailyTargetInput?.value);
-        return !Number.isFinite(value) || value < 0 ? 1000 : value;
+        const value = toFiniteNumber(equityDailyTargetInput?.value);
+        return value === null || value < 0 ? 1000 : value;
     }
 
     function logToTerminal(message, type = 'info') {
@@ -169,9 +169,9 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
 
         const leverage = totalNotional / currentEquity;
         levEl.textContent = `${leverage.toFixed(2)}x`;
-        if (leverage > 5) levEl.className = 'text-l3 font-bold text-red-500';
-        else if (leverage > 3) levEl.className = 'text-l3 font-bold text-amber-400';
-        else levEl.className = 'text-l3 font-bold text-cyan-400';
+        if (leverage > 5) levEl.className = 'text-l3 font-bold tabular-nums text-red-500';
+        else if (leverage > 3) levEl.className = 'text-l3 font-bold tabular-nums text-amber-400';
+        else levEl.className = 'text-l3 font-bold tabular-nums text-cyan-400';
     }
 
     function resetBalanceDisplay() {
@@ -185,7 +185,7 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         const changeEl = document.getElementById('disp-change');
         if (changeEl) {
             changeEl.textContent = '--';
-            changeEl.className = 'text-l3 font-bold text-gray-400';
+            changeEl.className = 'text-l3 font-bold tabular-nums text-gray-400';
         }
 
         const rangeLabelMap = { '1h': '1H', '1d': '1D', '1w': '1W', '1m': '1M', '1y': '1Y' };
@@ -200,7 +200,7 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         const ddEl = document.getElementById('disp-dd');
         if (ddEl) {
             ddEl.textContent = '--';
-            ddEl.className = 'text-l1 font-bold tracking-tighter text-gray-400';
+            ddEl.className = 'text-l1 font-bold tracking-tighter tabular-nums text-gray-400';
         }
 
         const statusEl = document.getElementById('disp-dd-status');
@@ -251,7 +251,7 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         const totalChange = balances.currentBalance - balances.initialBalance;
         const changeEl = document.getElementById('disp-change');
         changeEl.textContent = formatSignedMoney(totalChange, 2, formatUsd);
-        changeEl.className = `text-l3 font-bold ${totalChange >= 0 ? 'text-green-400' : 'text-red-400'}`;
+        changeEl.className = `text-l3 font-bold tabular-nums ${totalChange >= 0 ? 'text-green-400' : 'text-red-400'}`;
         document.body.classList.toggle('mood-down', totalChange < 0);
 
         if (positionsPanel.getLatestData()) {
@@ -286,7 +286,7 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
             ddColor = 'text-amber-400';
         }
 
-        if (ddEl) ddEl.className = `text-l1 font-bold tracking-tighter ${ddColor}`;
+        if (ddEl) ddEl.className = `text-l1 font-bold tracking-tighter tabular-nums ${ddColor}`;
         if (statusEl) {
             statusEl.textContent = statusText;
             statusEl.className = `risk-pill ${statusClass} self-center`;
@@ -516,11 +516,9 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
 
     if (equityDailyTargetInput) {
         const savedTarget = safeStorageGet(EQUITY_DAILY_TARGET_KEY);
-        if (savedTarget !== null && savedTarget !== '') {
-            const parsed = Number(savedTarget);
-            if (Number.isFinite(parsed) && parsed >= 0) {
-                equityDailyTargetInput.value = String(parsed);
-            }
+        const parsed = toFiniteNumber(savedTarget);
+        if (parsed !== null && parsed >= 0) {
+            equityDailyTargetInput.value = String(parsed);
         }
         let lastAppliedTarget = getDailyTargetValue();
         const applyTargetChanged = () => {

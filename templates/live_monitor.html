@@ -13,15 +13,15 @@
             <div class="section-label">ACCOUNT STATUS</div>
             <div class="glass-panel p-5 rounded-xl relative overflow-hidden group panel-reveal">
                 <div class="text-gray-500 text-xs uppercase tracking-wider">Current Balance</div>
-                <div class="text-l1 font-bold text-white mt-2 tracking-tight" id="disp-balance">--</div>
+                <div class="text-l1 font-bold text-white mt-2 tracking-tight tabular-nums" id="disp-balance">--</div>
                 <div class="mt-4 flex justify-between items-end border-t border-gray-700 pt-4">
                     <div>
                         <div class="text-xs text-gray-500" id="disp-change-label">1D Change</div>
-                        <div class="text-l3 font-bold text-gray-400" id="disp-change">--</div>
+                        <div class="text-l3 font-bold tabular-nums text-gray-400" id="disp-change">--</div>
                     </div>
                     <div class="text-right">
                         <div class="text-xs text-gray-500">Real Leverage</div>
-                        <div class="text-l3 font-bold text-cyan-400" id="disp-leverage">--</div>
+                        <div class="text-l3 font-bold tabular-nums text-cyan-400" id="disp-leverage">--</div>
                     </div>
                 </div>
             </div>
@@ -39,11 +39,11 @@
                     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 sm:gap-4">
                         <div>
                             <div class="text-xs text-red-400 mb-1">CURRENT DRAWDOWN</div>
-                            <div class="text-l1 font-bold text-white tracking-tighter" id="disp-dd">--</div>
+                            <div class="text-l1 font-bold text-white tracking-tighter tabular-nums" id="disp-dd">--</div>
                         </div>
                         <div class="text-right">
                             <div class="text-xs text-gray-500 mb-1">LIMIT</div>
-                            <div class="text-l3 font-bold text-gray-300"><span id="disp-dd-limit">10.0%</span></div>
+                            <div class="text-l3 font-bold tabular-nums text-gray-300"><span id="disp-dd-limit">10.0%</span></div>
                         </div>
                     </div>
                     <div class="mt-3">
@@ -81,7 +81,7 @@
                                 stroke-dasharray="351" stroke-dashoffset="351" class="transition-all duration-1000"></circle>
                     </svg>
                     <div class="absolute inset-0 flex flex-col items-center justify-center">
-                        <span class="text-l2 font-bold text-white" id="disp-score">--</span>
+                        <span class="text-l2 font-bold tabular-nums text-white" id="disp-score">--</span>
                         <span class="text-[11px] text-gray-500 uppercase">Health Score</span>
                     </div>
                 </div>
@@ -136,7 +136,7 @@
                 <div class="glass-panel p-4 rounded-xl panel-reveal metric-card">
                     <div class="text-gray-500 text-xs uppercase">Sharpe Ratio <span class="text-gray-600">夏普比率</span></div>
                     <div class="flex items-end gap-2 mt-2">
-                        <div class="text-l2 font-bold text-blue-400" id="disp-sharpe">--</div>
+                        <div class="text-l2 font-bold tabular-nums text-blue-400" id="disp-sharpe">--</div>
                     </div>
                     <div class="text-xs text-gray-600 mt-2 border-t border-gray-800 pt-2">
                         风险调整收益 (&gt;1.0)
@@ -146,7 +146,7 @@
                 <div class="glass-panel p-4 rounded-xl panel-reveal metric-card">
                     <div class="text-gray-500 text-xs uppercase">Calmar Ratio <span class="text-gray-600">卡玛比率</span></div>
                     <div class="flex items-end gap-2 mt-2">
-                        <div class="text-l2 font-bold text-orange-400" id="disp-calmar">--</div>
+                        <div class="text-l2 font-bold tabular-nums text-orange-400" id="disp-calmar">--</div>
                     </div>
                     <div class="text-xs text-gray-600 mt-2 border-t border-gray-800 pt-2">
                         收益回撤比 (&gt;2.0)
@@ -156,7 +156,7 @@
                 <div class="glass-panel p-4 rounded-xl panel-reveal metric-card">
                     <div class="text-gray-500 text-xs uppercase">Win Rate (Time) <span class="text-gray-600">时间胜率</span></div>
                     <div class="flex items-end gap-2 mt-2">
-                        <div class="text-l2 font-bold text-emerald-400" id="disp-winrate">--</div>
+                        <div class="text-l2 font-bold tabular-nums text-emerald-400" id="disp-winrate">--</div>
                     </div>
                     <div class="text-xs text-gray-600 mt-2 border-t border-gray-800 pt-2">
                         净值增长时间占比
@@ -170,7 +170,7 @@
             <div class="glass-panel p-4 rounded-xl panel-reveal metric-card">
                 <div class="text-gray-500 text-xs uppercase">Alpha Velocity (Est.) <span class="text-gray-600">收益速度</span></div>
                 <div class="flex items-end gap-2 mt-2">
-                    <div class="text-l2 font-bold text-yellow-400" id="disp-velocity">--</div>
+                    <div class="text-l2 font-bold tabular-nums text-yellow-400" id="disp-velocity">--</div>
                     <div class="text-xs text-gray-500 mb-1">/ Hour</div>
                 </div>
                 <div class="text-xs text-gray-600 mt-2 border-t border-gray-800 pt-2">
@@ -181,7 +181,7 @@
             <div class="glass-panel p-4 rounded-xl panel-reveal metric-card">
                 <div class="text-gray-500 text-xs uppercase">Volatility (Hourly StdDev) <span class="text-gray-600">时波动率</span></div>
                 <div class="flex items-end gap-2 mt-2">
-                    <div class="text-l2 font-bold text-purple-400" id="disp-vol">--</div>
+                    <div class="text-l2 font-bold tabular-nums text-purple-400" id="disp-vol">--</div>
                 </div>
                 <div id="volatility-spark" class="mt-2 h-12"></div>
                 <div class="mt-2 flex items-center justify-between text-xs text-gray-500">
@@ -216,7 +216,7 @@
                         <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="未平仓仓位 / Open Positions">
                             <table class="w-full text-left text-sm text-gray-400 min-w-[760px] md:min-w-full">
                                 <caption class="sr-only">未平仓仓位列表 / Open Positions Summary</caption>
-                                <thead class="sticky-thead text-[11px] uppercase text-gray-500 font-bold sticky top-0 z-10 backdrop-blur">
+                                <thead class="sticky-thead text-xs uppercase text-gray-500 font-bold sticky top-0 z-10 backdrop-blur">
                                     <tr>
                                         <th scope="col" class="px-5 py-3.5">Symbol</th>
                                         <th scope="col" class="px-5 py-3.5">Side</th>
@@ -310,7 +310,7 @@
                         <div class="grid grid-cols-2 gap-3 mt-3">
                             <div class="metric-slab p-3">
                                 <div class="text-xs text-gray-500">Total Notional</div>
-                                <div class="text-l3 font-bold" id="open-total-notional">--</div>
+                                <div class="text-l3 font-bold tabular-nums" id="open-total-notional">--</div>
                                 <div class="text-xs text-gray-500 mt-1">
                                     Long <span class="font-mono" id="open-long-notional">--</span> /
                                     Short <span class="font-mono" id="open-short-notional">--</span>
@@ -318,7 +318,7 @@
                             </div>
                             <div class="metric-slab p-3">
                                 <div class="text-xs text-gray-500">Unrealized PnL</div>
-                                <div class="text-l3 font-bold" id="open-total-upnl">--</div>
+                                <div class="text-l3 font-bold tabular-nums" id="open-total-upnl">--</div>
                                 <div class="text-xs text-gray-500 mt-1">
                                     Net <span class="font-mono" id="open-net-exposure">--</span>
                                 </div>

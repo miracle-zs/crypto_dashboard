@@ -1,4 +1,4 @@
-import { formatNumber, formatSignedMoney } from './metrics-engine.js';
+import { adminFetchJson, formatNumber, formatSignedMoney, toFiniteNumber } from './metrics-engine.js';
 
 const OPEN_POSITIONS_MOBILE_COLLAPSE_LIMIT = 6;
 
@@ -23,31 +23,6 @@ export function createPositionsPanel({
     let openPositionsMobileExpanded = false;
     let openPositionsErrorMessage = null;
 
-    function toFiniteNumber(val, fallback = 0) {
-        if (val === null || val === undefined || val === '') return fallback;
-        const num = Number(val);
-        return Number.isFinite(num) ? num : fallback;
-    }
-
-    function extractErrorDetail(payload, status) {
-        let detail = '';
-        if (payload && typeof payload === 'object') {
-            if (typeof payload.detail === 'string') {
-                detail = payload.detail;
-            } else if (Array.isArray(payload.detail)) {
-                detail = payload.detail
-                    .map((item) => (item && typeof item === 'object' ? (item.msg || JSON.stringify(item)) : String(item)))
-                    .join('; ');
-            } else if (typeof payload.message === 'string') {
-                detail = payload.message;
-            }
-        }
-        if (status === 401 && !detail) {
-            return '管理员认证已取消或无效';
-        }
-        return detail || `HTTP ${status}`;
-    }
-
     function buildPositionViewModel(pos, profitAlertThresholdPct) {
         const safeSymbol = escapeHtml(pos.symbol || '--');
         const safeSide = escapeHtml(pos.side || '--');
@@ -56,19 +31,15 @@ export function createPositionsPanel({
         const sideClass = pos.side === 'LONG'
             ? 'text-emerald-400 border-emerald-500/30'
             : 'text-rose-400 border-rose-500/30';
-        const rawPnl = pos.unrealized_pnl;
-        const hasPnl = rawPnl !== null && rawPnl !== undefined && rawPnl !== '' && Number.isFinite(Number(rawPnl));
-        const pnlVal = hasPnl ? Number(rawPnl) : null;
-        const pnlClass = !hasPnl
+        const pnlVal = toFiniteNumber(pos.unrealized_pnl);
+        const pnlClass = pnlVal === null
             ? 'text-gray-400'
             : (pnlVal >= 0 ? 'text-emerald-400' : 'text-rose-400');
-        const rawPnlPct = pos.unrealized_pnl_pct;
-        const hasPnlPct = rawPnlPct !== null && rawPnlPct !== undefined && rawPnlPct !== '' && Number.isFinite(Number(rawPnlPct));
-        const pnlPctVal = hasPnlPct ? Number(rawPnlPct) : NaN;
-        const pnlPctClass = !hasPnlPct
+        const pnlPctVal = toFiniteNumber(pos.unrealized_pnl_pct);
+        const pnlPctClass = pnlPctVal === null
             ? 'text-gray-400'
             : (pnlPctVal >= 0 ? 'text-emerald-400' : 'text-rose-400');
-        const isProfitAlertHit = Number.isFinite(pnlPctVal) && pnlPctVal >= profitAlertThresholdPct;
+        const isProfitAlertHit = pnlPctVal !== null && pnlPctVal >= profitAlertThresholdPct;
         const isProfitAlerted = pos.profit_alerted === true;
         const profitAlertBadge = isProfitAlertHit
             ? `<span class="text-[11px] bg-amber-900/30 text-amber-300 px-1 rounded">≥${profitAlertThresholdPct.toFixed(0)}%</span>`
@@ -154,7 +125,7 @@ export function createPositionsPanel({
         const isMobile = !isDesktopViewport();
         const summary = openData && openData.summary ? openData.summary : {};
         const positions = openData && openData.positions ? openData.positions : [];
-        const profitAlertThresholdPct = toFiniteNumber(summary.profit_alert_threshold_pct, 20) || 20;
+        const profitAlertThresholdPct = toFiniteNumber(summary.profit_alert_threshold_pct) || 20;
         const priceStatus = document.getElementById('open-price-status');
         if (priceStatus) {
             priceStatus.textContent = openData?.stale ? '· 行情过期或缺失' : '';
@@ -332,11 +303,11 @@ export function createPositionsPanel({
         if (shortNotionalEl) shortNotionalEl.textContent = formatUsd(summary.short_notional, 0);
         if (totalUpnlEl) {
             totalUpnlEl.textContent = formatSignedMoney(totalUpnl, 0, formatUsd);
-            const hasTotalUpnl = totalUpnl !== null && totalUpnl !== undefined && totalUpnl !== '' && Number.isFinite(Number(totalUpnl));
-            totalUpnlEl.className = `text-l3 font-bold ${
-                !hasTotalUpnl
+            const totalUpnlNum = toFiniteNumber(totalUpnl);
+            totalUpnlEl.className = `text-l3 font-bold tabular-nums ${
+                totalUpnlNum === null
                     ? 'text-gray-400'
-                    : (Number(totalUpnl) >= 0 ? 'text-emerald-400' : 'text-rose-400')
+                    : (totalUpnlNum >= 0 ? 'text-emerald-400' : 'text-rose-400')
             }`;
         }
         if (netExposureEl) netExposureEl.textContent = formatSignedMoney(netExposure, 0, formatUsd);
@@ -407,14 +378,14 @@ export function createPositionsPanel({
         const dailyStopLossNoteEl = document.getElementById('daily-stop-loss-note');
         const dailyReviewNoteEl = document.getElementById('daily-review-note');
 
-        const recentLossCount = toFiniteNumber(summary.recent_loss_count, 0);
-        const stopLossTotal = toFiniteNumber(summary.recent_loss_total_if_stop_now, 0);
-        const stopLossPct = toFiniteNumber(summary.recent_loss_pct_of_balance, 0);
+        const recentLossCount = toFiniteNumber(summary.recent_loss_count) ?? 0;
+        const stopLossTotal = toFiniteNumber(summary.recent_loss_total_if_stop_now) ?? 0;
+        const stopLossPct = toFiniteNumber(summary.recent_loss_pct_of_balance) ?? 0;
         const noonSnapshotReady = summary.recent_loss_snapshot_ready === true;
         const noonSnapshotTime = summary.recent_loss_snapshot_time || '--';
         const noonReviewReady = summary.noon_review_snapshot_ready === true;
-        const noonReviewNotCutCount = toFiniteNumber(summary.noon_review_not_cut_count, 0);
-        const noonReviewDeltaPnl = toFiniteNumber(summary.noon_review_delta_loss_total, 0);
+        const noonReviewNotCutCount = toFiniteNumber(summary.noon_review_not_cut_count) ?? 0;
+        const noonReviewDeltaPnl = toFiniteNumber(summary.noon_review_delta_loss_total) ?? 0;
 
         if (dailyLossCountEl) {
             dailyLossCountEl.textContent = String(recentLossCount);
@@ -567,7 +538,7 @@ export function createPositionsPanel({
         const targetValue = Boolean(isLongTerm);
         if (checkboxEl) checkboxEl.disabled = true;
         try {
-            const response = await adminFetch('/api/positions/set-long-term', {
+            await adminFetchJson(adminFetch, '/api/positions/set-long-term', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -576,15 +547,10 @@ export function createPositionsPanel({
                     is_long_term: targetValue,
                 }),
             });
-            if (response.ok) {
-                const status = targetValue ? '长期' : '普通';
-                logToTerminal(`${symbol} 已标记为${status}持仓`);
-                window.showToast(`${symbol} 已标记为${status}持仓`, 'success');
-                await fetchOpenPositions({ forceFull: true });
-            } else {
-                const payload = await response.json().catch(() => null);
-                throw new Error(extractErrorDetail(payload, response.status));
-            }
+            const status = targetValue ? '长期' : '普通';
+            logToTerminal(`${symbol} 已标记为${status}持仓`);
+            window.showToast(`${symbol} 已标记为${status}持仓`, 'success');
+            await fetchOpenPositions({ forceFull: true });
         } catch (error) {
             if (checkboxEl) {
                 checkboxEl.checked = !targetValue;

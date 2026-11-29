@@ -65,16 +65,24 @@
         },
     };
 
-    function formatInteger(value) {
+    function parseFiniteNumber(value) {
+        if (typeof window.toFiniteNumber === 'function') {
+            return window.toFiniteNumber(value);
+        }
+        if (value === null || value === undefined || value === '') return null;
         const num = Number(value);
-        if (!Number.isFinite(num)) return '--';
+        return Number.isFinite(num) ? num : null;
+    }
+
+    function formatInteger(value) {
+        const num = parseFiniteNumber(value);
+        if (num === null) return '--';
         return new Intl.NumberFormat(undefined, {maximumFractionDigits: 0}).format(Math.round(num));
     }
 
     function formatScore(value) {
-        if (value === null || value === undefined) return '--';
-        const num = Number(value);
-        if (!Number.isFinite(num)) return '--';
+        const num = parseFiniteNumber(value);
+        if (num === null) return '--';
         return `${Math.round(num)}`;
     }
 
@@ -98,9 +106,9 @@
     }
 
     function scoreClass(score) {
-        if (score === null || score === undefined) return 'warn';
-        const num = Number(score);
-        if (!Number.isFinite(num)) return 'watch';
+        if (score === null || score === undefined || score === '') return 'warn';
+        const num = parseFiniteNumber(score);
+        if (num === null) return 'watch';
         if (num >= 70) return 'high';
         if (num >= 40) return 'warn';
         return 'watch';
@@ -284,7 +292,7 @@
             .map((key) => ({
                 key,
                 label: componentLabels[key] || key,
-                val: Number(componentScores[key]) || 0,
+                val: parseFiniteNumber(componentScores[key]) ?? 0,
             }));
         if (!entries.length) return '<span class="text-xs muted-copy">--</span>';
         const active = entries.filter((item) => item.val > 0).sort((a, b) => b.val - a.val);
@@ -292,7 +300,7 @@
             return `<span class="text-xs muted-copy">0/${entries.length} 触发</span>`;
         }
         const top = active[0];
-        return `<div class="text-xs font-mono"><span class="font-bold">${active.length}/${entries.length} 触发</span><div class="text-[11px] muted-copy mt-0.5">Top: ${escapeHtml(top.label)} (${formatScore(top.val)})</div></div>`;
+        return `<div class="text-xs font-mono"><span class="font-bold">${active.length}/${entries.length} 触发</span><div class="text-xs muted-copy mt-0.5">Top: ${escapeHtml(top.label)} (${formatScore(top.val)})</div></div>`;
     }
 
     function renderRows(payload) {

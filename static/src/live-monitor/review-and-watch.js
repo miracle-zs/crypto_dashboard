@@ -1,3 +1,5 @@
+import { adminFetchJson, toFiniteNumber } from './metrics-engine.js';
+
 export function createReviewAndWatch({
     escapeHtml,
     fetchJson,
@@ -16,16 +18,9 @@ export function createReviewAndWatch({
     let isAddingWatchNote = false;
     const deletingWatchNoteIds = new Set();
 
-    function toFiniteNum(val, fallback = 0) {
-        if (val === null || val === undefined || val === '') return fallback;
-        const num = Number(val);
-        return Number.isFinite(num) ? num : fallback;
-    }
-
     function formatSignedU(val) {
-        if (val === null || val === undefined || val === '') return '--';
-        const num = Number(val);
-        if (!Number.isFinite(num)) return '--';
+        const num = toFiniteNumber(val);
+        if (num === null) return '--';
         const normalized = Math.abs(num) < 1e-9 ? 0 : num;
         return `${normalized >= 0 ? '+' : ''}${normalized.toFixed(2)} U`;
     }
@@ -117,15 +112,11 @@ export function createReviewAndWatch({
             addBtnEl.textContent = '记录中...';
         }
         try {
-            const response = await adminFetch('/api/watch-notes', {
+            const payload = await adminFetchJson(adminFetch, '/api/watch-notes', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ symbol }),
             });
-            const payload = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                throw new Error(payload.detail || `HTTP error! status: ${response.status}`);
-            }
 
             symbolInputEl.value = '';
             if (payload.exists_today) {
@@ -160,11 +151,7 @@ export function createReviewAndWatch({
             triggerBtn.textContent = '删除中...';
         }
         try {
-            const response = await adminFetch(`/api/watch-notes/${safeId}`, { method: 'DELETE' });
-            const payload = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                throw new Error(payload.detail || `HTTP error! status: ${response.status}`);
-            }
+            await adminFetchJson(adminFetch, `/api/watch-notes/${safeId}`, { method: 'DELETE' });
 
             logToTerminal(`已删除观察记录 #${safeId}`);
             window.showToast('已删除观察记录', 'success');
@@ -184,13 +171,13 @@ export function createReviewAndWatch({
     function getRowModel(row) {
         const rawDate = String(row.snapshot_date || '');
         const snapshotDate = escapeHtml(rawDate || '--');
-        const noonLossCount = toFiniteNum(row.noon_loss_count, 0);
-        const noonCut = toFiniteNum(row.noon_cut_loss_total, null);
+        const noonLossCount = toFiniteNumber(row.noon_loss_count) ?? 0;
+        const noonCut = toFiniteNumber(row.noon_cut_loss_total);
         const reviewReady = Boolean(row.review_time);
-        const holdLoss = toFiniteNum(row.hold_loss_total, null);
-        const delta = toFiniteNum(row.delta_loss_total, null);
-        const deltaPct = toFiniteNum(row.review_pct_of_balance, null);
-        const notCutCount = toFiniteNum(row.not_cut_count, 0);
+        const holdLoss = toFiniteNumber(row.hold_loss_total);
+        const delta = toFiniteNumber(row.delta_loss_total);
+        const deltaPct = toFiniteNumber(row.review_pct_of_balance);
+        const notCutCount = toFiniteNumber(row.not_cut_count) ?? 0;
         const isExpanded = expandedNoonReviewDate === rawDate;
         const details = Array.isArray(row.rows) ? row.rows : [];
         const hasDetails = details.length > 0;
@@ -224,7 +211,7 @@ export function createReviewAndWatch({
             ? 'text-gray-500'
             : (holdLoss < 0 ? 'text-rose-400' : 'text-emerald-400');
         const sortedDetails = [...details].sort((a, b) => (
-            Math.abs(toFiniteNum(b.delta_loss, 0)) - Math.abs(toFiniteNum(a.delta_loss, 0))
+            Math.abs(toFiniteNumber(b.delta_loss) ?? 0) - Math.abs(toFiniteNumber(a.delta_loss) ?? 0)
         ));
 
         return {
@@ -277,13 +264,13 @@ export function createReviewAndWatch({
         const rows = payload && Array.isArray(payload.rows) ? payload.rows : [];
         const reviewedRows = rows.filter((row) => Boolean(row && row.review_time));
         const summary = (payload && payload.summary && typeof payload.summary === 'object') ? payload.summary : null;
-        const rawDeltaSumAll = summary ? summary.delta_sum_all : null;
-        const hasAllHistorySum = rawDeltaSumAll !== null && rawDeltaSumAll !== undefined && rawDeltaSumAll !== '' && Number.isFinite(Number(rawDeltaSumAll));
+        const deltaSumAllNum = summary ? toFiniteNumber(summary.delta_sum_all) : null;
+        const hasAllHistorySum = deltaSumAllNum !== null;
         const deltaSum = hasAllHistorySum
-            ? Number(rawDeltaSumAll)
-            : reviewedRows.reduce((acc, row) => acc + toFiniteNum(row.delta_loss_total, 0), 0);
+            ? deltaSumAllNum
+            : reviewedRows.reduce((acc, row) => acc + (toFiniteNumber(row.delta_loss_total) ?? 0), 0);
         const reviewedCountAll = hasAllHistorySum
-            ? toFiniteNum(summary.reviewed_count_all, 0)
+            ? (toFiniteNumber(summary.reviewed_count_all) ?? 0)
             : reviewedRows.length;
 
         if (deltaSumEl) {
@@ -324,9 +311,9 @@ export function createReviewAndWatch({
                                 const symbol = escapeHtml(d.symbol || '--');
                                 const status = escapeHtml(d.status || '--');
                                 const side = escapeHtml(d.side || '--');
-                                const noonLossVal = toFiniteNum(d.noon_loss, null);
-                                const nightLossVal = toFiniteNum(d.night_loss, null);
-                                const deltaVal = toFiniteNum(d.delta_loss, null);
+                                const noonLossVal = toFiniteNumber(d.noon_loss);
+                                const nightLossVal = toFiniteNumber(d.night_loss);
+                                const deltaVal = toFiniteNumber(d.delta_loss);
                                 const deltaColor = deltaVal === null
                                     ? 'text-gray-400'
                                     : (deltaVal > 0 ? 'text-emerald-300 font-bold' : (deltaVal < 0 ? 'text-rose-300 font-bold' : 'text-gray-300'));
@@ -403,9 +390,9 @@ export function createReviewAndWatch({
                                     const symbol = escapeHtml(d.symbol || '--');
                                     const status = escapeHtml(d.status || '--');
                                     const side = escapeHtml(d.side || '--');
-                                    const noonLossVal = toFiniteNum(d.noon_loss, null);
-                                    const nightLossVal = toFiniteNum(d.night_loss, null);
-                                    const deltaVal = toFiniteNum(d.delta_loss, null);
+                                    const noonLossVal = toFiniteNumber(d.noon_loss);
+                                    const nightLossVal = toFiniteNumber(d.night_loss);
+                                    const deltaVal = toFiniteNumber(d.delta_loss);
                                     const deltaColor = deltaVal === null
                                         ? 'text-gray-400'
                                         : (deltaVal > 0 ? 'text-emerald-300 font-bold' : (deltaVal < 0 ? 'text-rose-300 font-bold' : 'text-gray-300'));
