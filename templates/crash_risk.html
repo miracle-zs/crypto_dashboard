@@ -4,10 +4,11 @@
 {% block title %}ZS's CRYPTO SHORTING COCKPIT // CRASH RISK{% endblock %}
 {% block page_title %}慢就是快 · 崩盘预警{% endblock %}
 {% block page_subtitle %}CRYPTO SHORTING COCKPIT · CRASH RISK{% endblock %}
-{% block main_class %}crash-risk-main{% endblock %}
+{% block main_class %}crash-risk-main space-y-5{% endblock %}
 
 {% block content %}
-        <section class="snapshot-banner cyber-panel panel-tier-subtle">
+        <div class="section-label">快照控制 · SNAPSHOT</div>
+        <section class="snapshot-banner cyber-panel panel-tier-subtle panel-reveal">
             <div class="snapshot-main">
                 <strong id="crash-risk-as-of">--</strong>
                 <span id="crash-risk-source">数据来源: --</span>
@@ -15,54 +16,56 @@
             <div class="snapshot-meta flex flex-wrap items-center gap-3">
                 <span id="crash-risk-window">观察窗口: --</span>
                 <span id="crash-risk-refresh-state" class="status-pill"><span class="status-dot" aria-hidden="true"></span><span>待命</span></span>
-                <button id="refresh-btn" class="refresh-btn" type="button">手动刷新</button>
+                <button id="refresh-btn" class="refresh-btn inline-flex items-center gap-1.5" type="button">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5" aria-hidden="true"></i>手动刷新
+                </button>
             </div>
         </section>
 
-        <section class="metric-grid" aria-label="Crash risk summary metrics">
-            <article class="cyber-panel panel-tier-2 metric-card">
+        <div class="section-label">风险分布 · OVERVIEW</div>
+        <section class="metric-grid" aria-label="崩盘风险分布概览">
+            <article class="cyber-panel panel-tier-2 metric-card panel-reveal">
                 <div class="metric-label cursor-help" title="来源于最新异动榜与反弹快照候选池并集">候选池总数</div>
                 <div class="metric-value" id="summary-total">--</div>
-                <div class="metric-note">数据不足 <span id="summary-unknown" class="font-mono font-bold">--</span></div>
+                <div class="metric-note">数据不足 <span id="summary-unknown" class="font-mono font-bold text-ink">--</span></div>
             </article>
-            <article class="cyber-panel panel-tier-2 metric-card">
+            <article class="cyber-panel panel-tier-2 metric-card panel-reveal border-t-2 border-t-red-500">
                 <div class="metric-label">高危 (≥70)</div>
                 <div class="metric-value text-neg" id="summary-high">--</div>
-                <div class="metric-note">结构脆化高发区</div>
             </article>
-            <article class="cyber-panel panel-tier-2 metric-card">
+            <article class="cyber-panel panel-tier-2 metric-card panel-reveal border-t-2 border-t-amber-500">
                 <div class="metric-label">警惕 (40–69)</div>
                 <div class="metric-value text-warn-tone" id="summary-warning">--</div>
-                <div class="metric-note">需密切盯防确认信号</div>
             </article>
-            <article class="cyber-panel panel-tier-2 metric-card">
+            <article class="cyber-panel panel-tier-2 metric-card panel-reveal border-t-2 border-t-emerald-500">
                 <div class="metric-label">观察 (0–39)</div>
                 <div class="metric-value text-pos" id="summary-watch">--</div>
-                <div class="metric-note">暂未出现集中共振</div>
             </article>
         </section>
 
+        <div class="section-label">评分与拆解 · RISK RADAR</div>
         <section class="content-grid">
-            <div class="cyber-panel panel-tier-1 list-shell">
+            <div class="cyber-panel panel-tier-1 list-shell panel-reveal">
                 <div class="list-topline">
-                    <div>
-                        <h2>风险评分榜</h2>
-                        <p>按风险分数降序排列，点击行查看右侧因子拆解</p>
-                    </div>
+                    <h2 class="flex items-center gap-2">
+                        <i data-lucide="alert-triangle" class="w-4 h-4 text-accent-tone" aria-hidden="true"></i>
+                        <span>风险评分榜</span>
+                    </h2>
+                    <span class="text-xs font-mono text-muted">点击行查看因子拆解</span>
                 </div>
 
                 <div class="table-shell">
-                    <div class="hidden md:block table-wrap" tabindex="0" role="region" aria-label="Crash Risk Table">
+                    <div class="hidden md:block table-wrap" tabindex="0" role="region" aria-label="结构性崩盘预警榜单">
                         <table>
                             <caption class="sr-only">结构性崩盘预警榜单</caption>
-                            <thead>
+                            <thead class="table-head-bar">
                                 <tr>
-                                    <th scope="col" class="w-[64px]">排名</th>
+                                    <th scope="col" class="w-[60px]">排名</th>
                                     <th scope="col">标的</th>
-                                    <th scope="col" class="w-[96px]">风险分</th>
-                                    <th scope="col" class="w-[100px]">阶段</th>
+                                    <th scope="col" class="w-[88px]">风险分</th>
+                                    <th scope="col" class="w-[92px]">阶段</th>
                                     <th scope="col">主要驱动</th>
-                                    <th scope="col" class="w-[180px]">触发因子</th>
+                                    <th scope="col" class="w-[176px]">触发因子</th>
                                 </tr>
                             </thead>
                             <tbody id="crash-risk-body">
@@ -82,10 +85,10 @@
             </div>
 
             <div class="detail-stack">
-                <section class="cyber-panel detail-shell">
+                <section class="cyber-panel panel-tier-1 detail-shell panel-reveal">
                     <div class="panel-title" aria-live="polite">
                         <strong>单币详情</strong>
-                        <span id="crash-risk-detail-rank">Rank --</span>
+                        <span id="crash-risk-detail-rank" class="font-mono">Rank --</span>
                     </div>
                     <div class="mt-4">
                         <div class="detail-title" aria-live="polite">
@@ -121,20 +124,17 @@
                     <div class="detail-section">
                         <h3>来源快照</h3>
                         <ul id="crash-risk-detail-source" class="detail-list"></ul>
-                        <p id="crash-risk-detail-asof" class="mt-3 text-xs leading-5 text-muted"></p>
+                        <p id="crash-risk-detail-asof" class="mt-3 text-xs leading-5 text-muted font-mono"></p>
                     </div>
                 </section>
 
-                <section class="cyber-panel panel-tier-2 method-shell">
+                <section class="surface-inset method-shell">
                     <div class="panel-title">
                         <strong>方法说明</strong>
                     </div>
-                    <div class="mt-3">
-                        <p>
-                            本页不是自动交易信号，也不是全市场扫描器。它只读取最新 Leaderboard 与 7D/30D/60D/365D 反弹快照并集候选池，
-                            对价格扩张、OI 背离、动能衰减、承接脆弱和触发确认做规则化评分。
-                        </p>
-                    </div>
+                    <p class="mt-2">
+                        仅读取最新异动榜与 7D/30D/60D/365D 反弹快照并集候选池，对价格扩张、OI 背离、动能衰减、承接脆弱与触发确认做规则化评分，非自动交易信号。
+                    </p>
                 </section>
             </div>
         </section>

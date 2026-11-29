@@ -23,7 +23,8 @@
     --track-bg: light-dark(rgba(17, 24, 39, 0.14), rgba(255, 255, 255, 0.12));
     --border: light-dark(#111827, #3f3f46);
     --border-strong: light-dark(#111827, #52525b);
-    --border-subtle: light-dark(rgba(17, 24, 39, 0.18), rgba(255, 255, 255, 0.14));
+    --border-tier-2: light-dark(rgba(17, 24, 39, 0.36), rgba(255, 255, 255, 0.16));
+    --border-subtle: light-dark(rgba(17, 24, 39, 0.16), rgba(255, 255, 255, 0.12));
     --text: light-dark(#111827, #ededf0);
     --muted: light-dark(#4b5563, #a1a1aa);
     --primary: light-dark(#111827, #ededf0);
@@ -38,8 +39,8 @@
     --warn-text: light-dark(#9a3412, #fbbf24);
     --shadow-ink: light-dark(rgba(17, 24, 39, 0.78), #23232a);
     --shadow-lg: 4px 4px 0 var(--shadow-ink);
-    --shadow-md: 2px 2px 0 var(--shadow-ink);
-    --shadow-sm: 2px 2px 0 var(--shadow-ink);
+    --shadow-md: 2px 2px 0 color-mix(in srgb, var(--shadow-ink) 34%, transparent);
+    --shadow-sm: 1px 1px 0 color-mix(in srgb, var(--shadow-ink) 28%, transparent);
     --shadow: var(--shadow-lg);
     --scrollbar-track: light-dark(#efeadd, #111111);
     --scrollbar-thumb: light-dark(#6b7280, #52525b);
@@ -77,7 +78,8 @@ body.light-mode,
     --track-bg: rgba(17, 24, 39, 0.14);
     --border: #111827;
     --border-strong: #111827;
-    --border-subtle: rgba(17, 24, 39, 0.18);
+    --border-tier-2: rgba(17, 24, 39, 0.36);
+    --border-subtle: rgba(17, 24, 39, 0.16);
     --text: #111827;
     --muted: #4b5563;
     --primary: #111827;
@@ -90,8 +92,8 @@ body.light-mode,
     --warn-text: #9a3412;
     --shadow-ink: rgba(17, 24, 39, 0.78);
     --shadow-lg: 4px 4px 0 var(--shadow-ink);
-    --shadow-md: 2px 2px 0 var(--shadow-ink);
-    --shadow-sm: 2px 2px 0 var(--shadow-ink);
+    --shadow-md: 2px 2px 0 rgba(17, 24, 39, 0.26);
+    --shadow-sm: 1px 1px 0 rgba(17, 24, 39, 0.22);
     --shadow: var(--shadow-lg);
     --scrollbar-track: #efeadd;
     --scrollbar-thumb: #6b7280;
@@ -112,7 +114,8 @@ body.light-mode,
     --track-bg: rgba(255, 255, 255, 0.12);
     --border: #3f3f46;
     --border-strong: #52525b;
-    --border-subtle: rgba(255, 255, 255, 0.14);
+    --border-tier-2: rgba(255, 255, 255, 0.16);
+    --border-subtle: rgba(255, 255, 255, 0.12);
     --text: #ededf0;
     --muted: #a1a1aa;
     --primary: #ededf0;
@@ -125,8 +128,8 @@ body.light-mode,
     --warn-text: #fbbf24;
     --shadow-ink: #23232a;
     --shadow-lg: 3px 3px 0 var(--shadow-ink);
-    --shadow-md: 2px 2px 0 var(--shadow-ink);
-    --shadow-sm: 2px 2px 0 var(--shadow-ink);
+    --shadow-md: 2px 2px 0 rgba(35, 35, 42, 0.65);
+    --shadow-sm: 1px 1px 0 rgba(35, 35, 42, 0.55);
     --shadow: var(--shadow-lg);
     --scrollbar-track: #111111;
     --scrollbar-thumb: #52525b;
@@ -165,9 +168,9 @@ body.dark-mode::before {
 :is(html.dark-mode, :root.dark-mode) body::after,
 body.dark-mode::after {
     background-image:
-        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-    opacity: 0.25;
+        linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+    opacity: 0.18;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -184,9 +187,9 @@ body.dark-mode::after {
 
     :root:not(.light-mode):has(> head > meta[name="color-scheme"][content="light dark"]) body::after {
         background-image:
-            linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-        opacity: 0.25;
+            linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+        opacity: 0.18;
     }
 }
 
