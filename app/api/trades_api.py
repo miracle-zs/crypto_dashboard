@@ -2,7 +2,7 @@ import asyncio
 import math
 from typing import Optional
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 
 from app.core.async_utils import run_in_thread
@@ -56,11 +56,21 @@ async def get_funding_summary(db=Depends(get_db)):
 
 @router.get("/api/trades", response_model=list[Trade])
 async def get_trades(
+    response: Response,
     limit: Optional[int] = Query(None, ge=1, le=5000, description="Maximum trades to return"),
     offset: int = Query(0, ge=0, description="Pagination offset"),
+    symbol: Optional[str] = Query(None, max_length=32, description="Filter trades by symbol substring"),
+    outcome: str = Query("all", pattern="^(all|win|loss)$", description="Filter trades by PnL outcome"),
     db=Depends(get_db),
 ):
-    return await run_in_thread(_trade_queries(db).get_trades_list, limit, offset)
+    effective_outcome = None if outcome == "all" else outcome
+    queries = _trade_queries(db)
+    trades, total_count = await asyncio.gather(
+        run_in_thread(queries.get_trades_list, limit, offset, symbol, effective_outcome),
+        run_in_thread(queries.count_trades, symbol, effective_outcome),
+    )
+    response.headers["X-Total-Count"] = str(total_count)
+    return trades
 
 
 @router.get("/api/daily-stats", response_model=list[DailyStats])

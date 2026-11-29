@@ -138,28 +138,29 @@
             </div>
         </div>
 
-        <div id="rebound-panel-7" role="tabpanel" aria-labelledby="tab-rebound-7" class="rebound-tab-panel" data-rebound-window="7">
+{% macro rebound_panel(days, is_default=false) %}
+        <div id="rebound-panel-{{ days }}" role="tabpanel" aria-labelledby="tab-rebound-{{ days }}" class="rebound-tab-panel" data-rebound-window="{{ days }}"{% if not is_default %} hidden="until-found"{% endif %}>
             <div class="glass-panel panel-tier-1 overflow-hidden panel-reveal rebound-panel">
                 <div class="px-4 py-3 border-b border-rule flex justify-between items-center gap-3">
                     <h2 class="text-sm font-bold text-ink flex items-center">
-                        <i data-lucide="rocket" class="mr-2 w-4 h-4 text-accent-tone" aria-hidden="true"></i> 7D REBOUND TOP 10
+                        <i data-lucide="rocket" class="mr-2 w-4 h-4 text-accent-tone" aria-hidden="true"></i> {{ days }}D REBOUND TOP 10
                     </h2>
                     <div class="text-right">
-                        <div id="rebound-7-summary" class="text-xs font-mono text-muted">Top -- · --</div>
+                        <div id="rebound-{{ days }}-summary" class="text-xs font-mono text-muted">Top -- · --</div>
                         <div class="text-xs text-muted">快照 @ {{ rebound_snapshot_time_label }}</div>
                     </div>
                 </div>
-                <div id="rebound-7-window" class="px-4 py-2 text-xs text-muted border-b border-rule">
+                <div id="rebound-{{ days }}-window" class="px-4 py-2 text-xs text-muted border-b border-rule">
                     Window -- UTC → snapshot
                 </div>
-                <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="7D Rebound Table">
+                <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="{{ days }}D Rebound Table">
                     <table class="leader-table w-full text-left text-sm min-w-[840px]">
-                        <caption class="sr-only">7D Rebound Top 10 Table</caption>
+                        <caption class="sr-only">{{ days }}D Rebound Top 10 Table</caption>
                         <thead>
                         <tr>
                             <th scope="col" class="px-4 py-3">排名</th>
                             <th scope="col" class="px-4 py-3">标的</th>
-                            <th scope="col" class="px-4 py-3 text-right">7D 低点</th>
+                            <th scope="col" class="px-4 py-3 text-right">{{ days }}D 低点</th>
                             <th scope="col" class="px-4 py-3 text-right">现价</th>
                             <th scope="col" class="px-4 py-3 text-right">反弹幅度</th>
                             <th scope="col" class="px-4 py-3 text-right" title="Drawdown 7D High">7D 高点回撤</th>
@@ -167,120 +168,18 @@
                             <th scope="col" class="px-4 py-3 text-right">低点日期 (UTC)</th>
                         </tr>
                         </thead>
-                        <tbody id="rebound-7-body"></tbody>
+                        <tbody id="rebound-{{ days }}-body"></tbody>
                     </table>
                 </div>
-                <div id="rebound-7-cards" class="md:hidden p-3 space-y-3"></div>
+                <div id="rebound-{{ days }}-cards" class="md:hidden p-3 space-y-3"></div>
             </div>
         </div>
+{% endmacro %}
 
-        <div id="rebound-panel-30" role="tabpanel" aria-labelledby="tab-rebound-30" class="rebound-tab-panel" data-rebound-window="30" hidden="until-found">
-            <div class="glass-panel panel-tier-1 overflow-hidden panel-reveal rebound-panel">
-                <div class="px-4 py-3 border-b border-rule flex justify-between items-center gap-3">
-                    <h2 class="text-sm font-bold text-ink flex items-center">
-                        <i data-lucide="rocket" class="mr-2 w-4 h-4 text-accent-tone" aria-hidden="true"></i> 30D REBOUND TOP 10
-                    </h2>
-                    <div class="text-right">
-                        <div id="rebound-30-summary" class="text-xs font-mono text-muted">Top -- · --</div>
-                        <div class="text-xs text-muted">快照 @ {{ rebound_snapshot_time_label }}</div>
-                    </div>
-                </div>
-                <div id="rebound-30-window" class="px-4 py-2 text-xs text-muted border-b border-rule">
-                    Window -- UTC → snapshot
-                </div>
-                <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="30D Rebound Table">
-                    <table class="leader-table w-full text-left text-sm min-w-[840px]">
-                        <caption class="sr-only">30D Rebound Top 10 Table</caption>
-                        <thead>
-                        <tr>
-                            <th scope="col" class="px-4 py-3">排名</th>
-                            <th scope="col" class="px-4 py-3">标的</th>
-                            <th scope="col" class="px-4 py-3 text-right">30D 低点</th>
-                            <th scope="col" class="px-4 py-3 text-right">现价</th>
-                            <th scope="col" class="px-4 py-3 text-right">反弹幅度</th>
-                            <th scope="col" class="px-4 py-3 text-right" title="Drawdown 7D High">7D 高点回撤</th>
-                            <th scope="col" class="px-4 py-3 text-right" title="Drawdown Window High">窗口高点回撤</th>
-                            <th scope="col" class="px-4 py-3 text-right">低点日期 (UTC)</th>
-                        </tr>
-                        </thead>
-                        <tbody id="rebound-30-body"></tbody>
-                    </table>
-                </div>
-                <div id="rebound-30-cards" class="md:hidden p-3 space-y-3"></div>
-            </div>
-        </div>
-
-        <div id="rebound-panel-60" role="tabpanel" aria-labelledby="tab-rebound-60" class="rebound-tab-panel" data-rebound-window="60" hidden="until-found">
-            <div class="glass-panel panel-tier-1 overflow-hidden panel-reveal rebound-panel">
-                <div class="px-4 py-3 border-b border-rule flex justify-between items-center gap-3">
-                    <h2 class="text-sm font-bold text-ink flex items-center">
-                        <i data-lucide="rocket" class="mr-2 w-4 h-4 text-accent-tone" aria-hidden="true"></i> 60D REBOUND TOP 10
-                    </h2>
-                    <div class="text-right">
-                        <div id="rebound-60-summary" class="text-xs font-mono text-muted">Top -- · --</div>
-                        <div class="text-xs text-muted">快照 @ {{ rebound_snapshot_time_label }}</div>
-                    </div>
-                </div>
-                <div id="rebound-60-window" class="px-4 py-2 text-xs text-muted border-b border-rule">
-                    Window -- UTC → snapshot
-                </div>
-                <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="60D Rebound Table">
-                    <table class="leader-table w-full text-left text-sm min-w-[840px]">
-                        <caption class="sr-only">60D Rebound Top 10 Table</caption>
-                        <thead>
-                        <tr>
-                            <th scope="col" class="px-4 py-3">排名</th>
-                            <th scope="col" class="px-4 py-3">标的</th>
-                            <th scope="col" class="px-4 py-3 text-right">60D 低点</th>
-                            <th scope="col" class="px-4 py-3 text-right">现价</th>
-                            <th scope="col" class="px-4 py-3 text-right">反弹幅度</th>
-                            <th scope="col" class="px-4 py-3 text-right" title="Drawdown 7D High">7D 高点回撤</th>
-                            <th scope="col" class="px-4 py-3 text-right" title="Drawdown Window High">窗口高点回撤</th>
-                            <th scope="col" class="px-4 py-3 text-right">低点日期 (UTC)</th>
-                        </tr>
-                        </thead>
-                        <tbody id="rebound-60-body"></tbody>
-                    </table>
-                </div>
-                <div id="rebound-60-cards" class="md:hidden p-3 space-y-3"></div>
-            </div>
-        </div>
-
-        <div id="rebound-panel-365" role="tabpanel" aria-labelledby="tab-rebound-365" class="rebound-tab-panel" data-rebound-window="365" hidden="until-found">
-            <div class="glass-panel panel-tier-1 overflow-hidden panel-reveal rebound-panel">
-                <div class="px-4 py-3 border-b border-rule flex justify-between items-center gap-3">
-                    <h2 class="text-sm font-bold text-ink flex items-center">
-                        <i data-lucide="rocket" class="mr-2 w-4 h-4 text-accent-tone" aria-hidden="true"></i> 365D REBOUND TOP 10
-                    </h2>
-                    <div class="text-right">
-                        <div id="rebound-365-summary" class="text-xs font-mono text-muted">Top -- · --</div>
-                        <div class="text-xs text-muted">快照 @ {{ rebound_snapshot_time_label }}</div>
-                    </div>
-                </div>
-                <div id="rebound-365-window" class="px-4 py-2 text-xs text-muted border-b border-rule">
-                    Window -- UTC → snapshot
-                </div>
-                <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="365D Rebound Table">
-                    <table class="leader-table w-full text-left text-sm min-w-[840px]">
-                        <caption class="sr-only">365D Rebound Top 10 Table</caption>
-                        <thead>
-                        <tr>
-                            <th scope="col" class="px-4 py-3">排名</th>
-                            <th scope="col" class="px-4 py-3">标的</th>
-                            <th scope="col" class="px-4 py-3 text-right">365D 低点</th>
-                            <th scope="col" class="px-4 py-3 text-right">现价</th>
-                            <th scope="col" class="px-4 py-3 text-right">反弹幅度</th>
-                            <th scope="col" class="px-4 py-3 text-right" title="Drawdown 7D High">7D 高点回撤</th>
-                            <th scope="col" class="px-4 py-3 text-right" title="Drawdown Window High">窗口高点回撤</th>
-                            <th scope="col" class="px-4 py-3 text-right">低点日期 (UTC)</th>
-                        </tr>
-                        </thead>
-                        <tbody id="rebound-365-body"></tbody>
-                    </table>
-                </div>
-                <div id="rebound-365-cards" class="md:hidden p-3 space-y-3"></div>
-            </div>
-        </div>
+        {{ rebound_panel(7, true) }}
+        {{ rebound_panel(30) }}
+        {{ rebound_panel(60) }}
+        {{ rebound_panel(365) }}
     </div>
 
     <div class="section-label">指标回测 · METRIC ANALYSIS</div>
@@ -381,6 +280,24 @@
                         <i data-lucide="line-chart" class="mr-2 w-4 h-4 text-muted" aria-hidden="true"></i> 指标回测趋势
                     </h2>
                     <div class="text-xs text-muted">近 30 天 · <abbr title="前一日涨幅榜 Top10 今日落入跌幅榜占比">M1</abbr> / <abbr title="前一日涨幅榜 Top10 次日跌破 -10% 占比">M2</abbr> / <abbr title="两日前涨幅榜 Top10 48H 涨跌幅区间占比">M3</abbr></div>
+                </div>
+
+                <div id="metrics-history-chart-wrap" class="history-chart-wrap hidden">
+                    <div id="metrics-history-legend" class="flex flex-wrap items-center gap-2 mb-2.5" role="group" aria-label="趋势曲线图例筛选">
+                        <button type="button" class="history-legend-btn" data-history-series="m1" aria-pressed="true">
+                            <span class="history-legend-dot" style="background: var(--cyan-text);" aria-hidden="true"></span>M1 进跌幅榜
+                        </button>
+                        <button type="button" class="history-legend-btn" data-history-series="m2" aria-pressed="true">
+                            <span class="history-legend-dot" style="background: var(--accent);" aria-hidden="true"></span>M2 次日&lt;-10%
+                        </button>
+                        <button type="button" class="history-legend-btn" data-history-series="m3Neg" aria-pressed="true">
+                            <span class="history-legend-dot" style="background: var(--danger);" aria-hidden="true"></span>M3 &lt;-10%
+                        </button>
+                        <button type="button" class="history-legend-btn" data-history-series="m3Pos" aria-pressed="true">
+                            <span class="history-legend-dot" style="background: var(--success);" aria-hidden="true"></span>M3 &gt;+10%
+                        </button>
+                    </div>
+                    <div id="metrics-history-chart" class="w-full overflow-x-auto"></div>
                 </div>
 
                 <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="Metrics History Table">

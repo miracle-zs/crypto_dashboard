@@ -184,6 +184,30 @@
         <div class="lg:col-span-8">
             <div class="section-label mb-4">成交明细 · TRADE LOG</div>
             <div class="cyber-panel panel-tier-1 rounded-xl overflow-hidden panel-reveal min-h-[300px]">
+                <div class="px-4 py-3 border-b border-rule flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="flex items-center gap-2 flex-1 min-w-[180px] max-w-xs">
+                        <label for="trade-filter-symbol" class="sr-only">按币种筛选成交</label>
+                        <div class="relative flex-1">
+                            <i data-lucide="search" class="w-3.5 h-3.5 text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true"></i>
+                            <input
+                                id="trade-filter-symbol"
+                                type="search"
+                                placeholder="按币种筛选，如 BTC…"
+                                aria-label="按币种筛选成交"
+                                class="w-full pl-8 pr-2.5 py-1.5 text-xs font-mono rounded-lg app-input border focus:border-amber-500"
+                            />
+                        </div>
+                        <button id="trade-filter-clear" type="button" class="hidden trade-page-btn rounded-lg px-2.5 py-1.5 text-xs">清除</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div id="trade-filter-outcome" class="filter-pill-group" role="group" aria-label="按盈亏筛选成交">
+                            <button type="button" class="filter-pill" data-trade-outcome="all" aria-pressed="true">全部</button>
+                            <button type="button" class="filter-pill" data-trade-outcome="win" aria-pressed="false">仅看盈利</button>
+                            <button type="button" class="filter-pill" data-trade-outcome="loss" aria-pressed="false">仅看亏损</button>
+                        </div>
+                        <span id="trade-filter-summary" class="hidden text-xs font-mono text-muted"></span>
+                    </div>
+                </div>
                 <!-- Desktop Table View -->
                 <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="近期成交记录">
                     <table class="w-full text-left text-xs text-muted">

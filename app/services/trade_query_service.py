@@ -37,9 +37,21 @@ class TradeQueryService:
         summary = self.repo.recompute_trade_summary()
         return TradeSummary(**summary)
 
-    def get_trades_list(self, limit: Optional[int] = None, offset: int = 0) -> List[Trade]:
+    def count_trades(self, symbol: Optional[str] = None, outcome: Optional[str] = None) -> int:
+        return self.repo.count_trades(symbol=symbol, outcome=outcome)
+
+    def get_trades_list(
+        self,
+        limit: Optional[int] = None,
+        offset: int = 0,
+        symbol: Optional[str] = None,
+        outcome: Optional[str] = None,
+    ) -> List[Trade]:
         """获取交易记录列表"""
-        df = self.repo.get_all_trades(limit=limit, offset=offset)
+        if symbol is None and outcome is None:
+            df = self.repo.get_all_trades(limit=limit, offset=offset)
+        else:
+            df = self.repo.get_all_trades(limit=limit, offset=offset, symbol=symbol, outcome=outcome)
 
         if df.empty:
             return []

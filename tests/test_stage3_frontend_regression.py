@@ -130,6 +130,11 @@ def test_index_page_stage1_to_3_fixes(client):
     for rb in role_buttons:
         assert rb.find("button") is None
 
+    assert soup.find(id="trade-filter-symbol") is not None
+    outcome_group = soup.find(id="trade-filter-outcome")
+    assert outcome_group is not None
+    assert [btn.get("data-trade-outcome") for btn in outcome_group.find_all("button")] == ["all", "win", "loss"]
+
 
 def test_live_monitor_page_stage1_to_3_fixes(client):
     resp = client.get("/live-monitor")
@@ -192,7 +197,12 @@ def test_leaderboard_page_stage1_to_3_fixes(client):
     soup = BeautifulSoup(html, "html.parser")
 
     assert "7D REBOUND TOP 10" in html
+    assert "30D REBOUND TOP 10" in html
+    assert "60D REBOUND TOP 10" in html
+    assert "365D REBOUND TOP 10" in html
     assert "14D REBOUND TOP 10" not in html
+    assert soup.find(id="metrics-history-chart-wrap") is not None
+    assert soup.find(id="metrics-history-chart") is not None
     assert len(soup.find_all(attrs={"role": "tablist"})) >= 1
     assert len(soup.find_all(attrs={"role": "tab"})) >= 1
     assert len(soup.find_all(attrs={"role": "tabpanel"})) >= 1
@@ -206,6 +216,107 @@ def test_crash_risk_page_stage1_to_3_fixes(client):
 
     assert soup.find(id="crash-risk-cards") is not None
     assert soup.find(id="btn-theme-toggle") is not None
+    assert soup.find(id="crash-risk-watch-btn") is not None
+
+
+def test_trades_api_symbol_and_outcome_filtering(client):
+    import pandas as pd
+    from app.database import Database
+
+    sample_df = pd.DataFrame(
+        [
+            {
+                "No": 1,
+                "Date": "2026-11-25",
+                "Entry_Time": "2026-11-25 10:00:00",
+                "Exit_Time": "2026-11-25 12:00:00",
+                "Holding_Time": "2h 0m",
+                "Symbol": "BTCUSDT",
+                "Side": "SHORT",
+                "Price_Change_Pct": -5.0,
+                "Entry_Amount": 3000.0,
+                "Entry_Price": 100000.0,
+                "Exit_Price": 95000.0,
+                "Qty": 0.03,
+                "Fees": 2.0,
+                "PNL_Net": 148.0,
+                "Close_Type": "TP",
+                "Return_Rate": "+4.93%",
+                "Open_Price": 100000.0,
+                "PNL_Before_Fees": 150.0,
+                "Entry_Order_ID": 101,
+                "Exit_Order_ID": "201",
+            },
+            {
+                "No": 2,
+                "Date": "2026-11-26",
+                "Entry_Time": "2026-11-26 10:00:00",
+                "Exit_Time": "2026-11-26 13:00:00",
+                "Holding_Time": "3h 0m",
+                "Symbol": "BTCUSDT",
+                "Side": "SHORT",
+                "Price_Change_Pct": 3.0,
+                "Entry_Amount": 3000.0,
+                "Entry_Price": 96000.0,
+                "Exit_Price": 98880.0,
+                "Qty": 0.031,
+                "Fees": 2.0,
+                "PNL_Net": -92.0,
+                "Close_Type": "SL",
+                "Return_Rate": "-3.07%",
+                "Open_Price": 96000.0,
+                "PNL_Before_Fees": -90.0,
+                "Entry_Order_ID": 102,
+                "Exit_Order_ID": "202",
+            },
+            {
+                "No": 3,
+                "Date": "2026-11-27",
+                "Entry_Time": "2026-11-27 09:00:00",
+                "Exit_Time": "2026-11-27 11:00:00",
+                "Holding_Time": "2h 0m",
+                "Symbol": "ETHUSDT",
+                "Side": "SHORT",
+                "Price_Change_Pct": -4.0,
+                "Entry_Amount": 3000.0,
+                "Entry_Price": 3500.0,
+                "Exit_Price": 3360.0,
+                "Qty": 0.85,
+                "Fees": 1.5,
+                "PNL_Net": 117.5,
+                "Close_Type": "TP",
+                "Return_Rate": "+3.92%",
+                "Open_Price": 3500.0,
+                "PNL_Before_Fees": 119.0,
+                "Entry_Order_ID": 103,
+                "Exit_Order_ID": "203",
+            },
+        ]
+    )
+    Database().save_trades(sample_df)
+
+    resp_all = client.get("/api/trades?limit=10&offset=0")
+    assert resp_all.status_code == 200
+    assert resp_all.headers.get("x-total-count") == "3"
+    assert len(resp_all.json()) == 3
+
+    resp_btc = client.get("/api/trades?limit=10&offset=0&symbol=btc")
+    assert resp_btc.status_code == 200
+    assert resp_btc.headers.get("x-total-count") == "2"
+    assert [row["symbol"] for row in resp_btc.json()] == ["BTCUSDT", "BTCUSDT"]
+
+    resp_win = client.get("/api/trades?limit=10&offset=0&outcome=win")
+    assert resp_win.status_code == 200
+    assert resp_win.headers.get("x-total-count") == "2"
+    assert all(row["pnl_net"] > 0 for row in resp_win.json())
+
+    resp_btc_loss = client.get("/api/trades?limit=10&offset=0&symbol=BTC&outcome=loss")
+    assert resp_btc_loss.status_code == 200
+    assert resp_btc_loss.headers.get("x-total-count") == "1"
+    rows = resp_btc_loss.json()
+    assert len(rows) == 1
+    assert rows[0]["symbol"] == "BTCUSDT"
+    assert rows[0]["pnl_net"] < 0
 
 
 def test_metrics_page_stage1_to_3_fixes(client, monkeypatch):
@@ -521,6 +632,7 @@ async function runLeaderboardChecks() {
         'metric2-body', 'metric2-cards', 'metric3-summary', 'metric3-sample-note',
         'metric3-dist-label', 'metric3-dist-neg', 'metric3-dist-mid', 'metric3-dist-pos',
         'metric3-body', 'metric3-cards', 'metrics-history-body', 'metrics-history-cards',
+        'metrics-history-chart-wrap', 'metrics-history-chart', 'metrics-history-legend',
         'snapshot-date', 'btn-mobile-gainers', 'btn-mobile-losers', 'panel-gainers', 'panel-losers',
         'metric-panel-m2', 'metric-panel-m3', 'metric-panel-history',
         'rebound-panel-7', 'rebound-panel-30', 'rebound-panel-60', 'rebound-panel-365',
@@ -544,7 +656,12 @@ async function runLeaderboardChecks() {
         setupTablistKeyboard: () => {},
         fetchJson: async (url) => {
             if (url.startsWith('/api/leaderboard/dates')) return { dates: ['2026-11-28'] };
-            if (url.startsWith('/api/leaderboard/metrics-history')) return { rows: [] };
+            if (url.startsWith('/api/leaderboard/metrics-history')) return {
+                rows: [
+                    { snapshot_date: '2026-11-27', m1_prob_pct: 40, m2_prob_pct: 30, m3_lt_neg10_pct: 20, m3_gt_pos10_pct: 10, m3_eval_count: 10 },
+                    { snapshot_date: '2026-11-28', m1_prob_pct: 50, m2_prob_pct: 25, m3_lt_neg10_pct: 35, m3_gt_pos10_pct: 15, m3_eval_count: 10 },
+                ],
+            };
             if (url.startsWith('/api/rebound-7d')) return { ok: false, message: '暂无7D反弹快照' };
             if (url.startsWith('/api/rebound-')) return { ok: true, rows: [], snapshot_date: '2026-11-28', snapshot_time: '2026-11-28 07:00' };
             return {
@@ -577,6 +694,10 @@ async function runLeaderboardChecks() {
     assert.strictEqual(gainerRowHtml.includes('rank-up'), false);
     assert.strictEqual(gainerRowHtml.includes('rank-down'), false);
     assert.strictEqual(gainerRowHtml.includes('--'), true);
+
+    // Native SVG 30D trend chart renders when >= 2 history rows exist
+    assert.strictEqual(els['metrics-history-chart'].innerHTML.includes('<svg'), true);
+    assert.strictEqual(els['metrics-history-chart-wrap'].classList.contains('hidden'), false);
 
     // Resize across 768px preserves rendered rows and rebound empty states in mobile container
     desktopFlag = false;
@@ -644,6 +765,7 @@ async function runCrashRiskChecks() {
 
     assert.strictEqual(updatedTimestamps[0], '2026-11-28 12:34 UTC+8');
     assert.strictEqual(els['crash-risk-body'].children.length, 1);
+    assert.strictEqual(els['crash-risk-detail-components'].children[0].textContent.includes('OI 背离'), true);
 
     // Trigger refresh failure -> existing table row & detail must stay intact
     shouldFailRefresh = true;

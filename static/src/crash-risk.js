@@ -30,6 +30,7 @@ import { createCrashRiskRenderer } from './crash-risk/renderer.js';
         emptyStateBody: document.getElementById('crash-risk-empty-body'),
         detailRank: document.getElementById('crash-risk-detail-rank'),
         detailTitle: document.getElementById('crash-risk-detail-title'),
+        detailWatchBtn: document.getElementById('crash-risk-watch-btn'),
         detailStage: document.getElementById('crash-risk-detail-stage'),
         detailScore: document.getElementById('crash-risk-detail-score'),
         detailDriversCount: document.getElementById('crash-risk-detail-drivers-count'),
@@ -54,6 +55,40 @@ import { createCrashRiskRenderer } from './crash-risk/renderer.js';
             : window.innerWidth >= 768;
     }
 
+    const watchedSymbols = new Set();
+
+    function syncWatchedButtons(symbol) {
+        const normalized = String(symbol || '').trim().toUpperCase();
+        if (!normalized) return;
+        const watched = watchedSymbols.has(normalized);
+        if (typeof document.querySelectorAll === 'function') {
+            document.querySelectorAll('button[data-action="quick-watch"]').forEach((btn) => {
+                if (String(btn.dataset?.symbol || '').toUpperCase() !== normalized) return;
+                btn.classList.toggle('is-watched', watched);
+                btn.setAttribute('aria-pressed', String(watched));
+                btn.title = watched ? '已在明日观察' : '加入明日观察';
+                const span = btn.querySelector?.('span');
+                if (span) {
+                    span.textContent = watched ? '已观察' : '观察';
+                } else {
+                    btn.textContent = watched ? '已观察' : '+观察';
+                }
+            });
+        }
+    }
+
+    async function handleQuickWatch(symbol, triggerBtn) {
+        if (typeof window.quickAddWatchNote !== 'function') return;
+        const res = await window.quickAddWatchNote(symbol, triggerBtn);
+        if (res.ok && res.symbol) {
+            watchedSymbols.add(res.symbol);
+            syncWatchedButtons(res.symbol);
+            if (state.payload) {
+                renderer.renderRows(state.payload);
+            }
+        }
+    }
+
     const renderer = createCrashRiskRenderer({
         els,
         state,
@@ -61,6 +96,8 @@ import { createCrashRiskRenderer } from './crash-risk/renderer.js';
         toFiniteNumber: window.toFiniteNumber,
         isDesktopViewport,
         onSelectRow: selectCrashRiskRow,
+        isWatched: (sym) => watchedSymbols.has(String(sym || '').trim().toUpperCase()),
+        onQuickWatch: handleQuickWatch,
     });
 
     function selectCrashRiskRow(row, rank, payload, options = {}) {
@@ -238,6 +275,13 @@ import { createCrashRiskRenderer } from './crash-risk/renderer.js';
         });
     }
 
+    if (els.detailWatchBtn) {
+        els.detailWatchBtn.addEventListener('click', () => {
+            const sym = els.detailWatchBtn.dataset?.symbol;
+            if (sym) handleQuickWatch(sym, els.detailWatchBtn);
+        });
+    }
+
     if (typeof window.watchDesktopViewport === 'function') {
         window.watchDesktopViewport(() => {
             if (state.payload) {
@@ -247,5 +291,13 @@ import { createCrashRiskRenderer } from './crash-risk/renderer.js';
     }
 
     renderer.setEmptyState('empty');
+    if (typeof window.fetchWatchNoteSymbols === 'function') {
+        window.fetchWatchNoteSymbols().then((syms) => {
+            syms.forEach((s) => watchedSymbols.add(s));
+            if (state.payload) {
+                renderer.renderRows(state.payload);
+            }
+        }).catch(() => {});
+    }
     loadCrashRisk().catch(() => {});
 })();

@@ -33,6 +33,8 @@ export function createCrashRiskRenderer({
     toFiniteNumber,
     isDesktopViewport,
     onSelectRow,
+    isWatched = () => false,
+    onQuickWatch = null,
 }) {
     function parseFiniteNumber(value) {
         if (typeof toFiniteNumber === 'function') {
@@ -152,6 +154,10 @@ export function createCrashRiskRenderer({
         if (!row) {
             if (els.detailRank) els.detailRank.textContent = 'Rank --';
             if (els.detailTitle) els.detailTitle.textContent = '选择榜单中的标的';
+            if (els.detailWatchBtn) {
+                els.detailWatchBtn.classList.add('hidden');
+                delete els.detailWatchBtn.dataset.symbol;
+            }
             if (els.detailStage) {
                 els.detailStage.textContent = '观察';
                 els.detailStage.className = 'stage-pill watch';
@@ -171,6 +177,20 @@ export function createCrashRiskRenderer({
 
         if (els.detailRank) els.detailRank.textContent = `Rank ${rank}`;
         if (els.detailTitle) els.detailTitle.textContent = row.symbol || '--';
+        if (els.detailWatchBtn) {
+            const sym = String(row.symbol || '').trim().toUpperCase();
+            if (sym) {
+                const watched = Boolean(isWatched(sym));
+                els.detailWatchBtn.classList.remove('hidden');
+                els.detailWatchBtn.dataset.symbol = sym;
+                els.detailWatchBtn.classList.toggle('is-watched', watched);
+                els.detailWatchBtn.setAttribute('aria-pressed', String(watched));
+                const label = els.detailWatchBtn.querySelector('span');
+                if (label) label.textContent = watched ? '已观察' : '观察';
+            } else {
+                els.detailWatchBtn.classList.add('hidden');
+            }
+        }
         if (els.detailStage) {
             els.detailStage.textContent = formatStage(row.stage);
             els.detailStage.className = `stage-pill ${stageClass(row.stage)}`;
@@ -289,6 +309,10 @@ export function createCrashRiskRenderer({
             const factorSummaryHtml = summarizeFactors(row.component_scores);
             const isSelected = Boolean(row.symbol && row.symbol === state.selectedSymbol);
             const rankScoreClass = scoreClass(row?.risk_score);
+            const normalizedSym = String(row.symbol || '').trim().toUpperCase();
+            const watchedBadgeHtml = normalizedSym && isWatched(normalizedSym)
+                ? '<span class="badge-cyan ml-1.5">已观察</span>'
+                : '';
 
             if (desktop && els.tableBody) {
                 const tr = document.createElement('tr');
@@ -298,7 +322,7 @@ export function createCrashRiskRenderer({
                 tr.setAttribute('aria-selected', String(isSelected));
                 tr.innerHTML = `
                     <td class="font-mono text-muted">${index + 1}</td>
-                    <td class="symbol-cell">${safeEscape(row.symbol)}</td>
+                    <td class="symbol-cell">${safeEscape(row.symbol)}${watchedBadgeHtml}</td>
                     <td><span class="score-pill ${rankScoreClass}">${formatScore(row.risk_score)}</span></td>
                     <td><span class="stage-pill ${stageClass(row.stage)}">${safeEscape(formatStage(row.stage))}</span></td>
                     <td>
@@ -330,9 +354,10 @@ export function createCrashRiskRenderer({
                 card.setAttribute('aria-selected', String(isSelected));
                 card.innerHTML = `
                     <div class="flex justify-between items-center gap-2 mb-2">
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-2 flex-wrap">
                             <span class="font-mono text-xs text-muted">#${index + 1}</span>
                             <span class="symbol-cell text-base">${safeEscape(row.symbol)}</span>
+                            ${watchedBadgeHtml}
                         </div>
                         <div class="flex items-center gap-2">
                             <span class="score-pill ${rankScoreClass}">${formatScore(row.risk_score)}</span>

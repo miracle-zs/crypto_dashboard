@@ -3,6 +3,7 @@ export function createCoreBoardsRenderer({
     isDesktopViewport,
     formatters,
     els,
+    isWatched = () => false,
 }) {
     const {
         parseFiniteNumber,
@@ -13,6 +14,14 @@ export function createCoreBoardsRenderer({
         getDrawdownClass,
         renderEmptyMessage,
     } = formatters;
+
+    function buildWatchButton(rawSymbol) {
+        const normalized = String(rawSymbol || '').trim().toUpperCase();
+        if (!normalized) return '';
+        const watched = Boolean(isWatched(normalized));
+        const safeSym = escapeHtml(normalized);
+        return `<button type="button" class="watch-quick-btn ml-1.5 ${watched ? 'is-watched' : ''}" data-action="quick-watch" data-symbol="${safeSym}" aria-pressed="${watched}" title="${watched ? '已在明日观察' : '加入明日观察'}">${watched ? '已观察' : '+观察'}</button>`;
+    }
 
     function renderRows(rows) {
         const { tableBody, cards } = els;
@@ -34,6 +43,7 @@ export function createCoreBoardsRenderer({
             const dd7Class = getDrawdownClass(row.drawdown_from_7d_high_pct);
             const ddWindowClass = getDrawdownClass(row.drawdown_from_window_high_pct);
             const safeSymbol = escapeHtml(row.symbol || '--');
+            const watchBtn = buildWatchButton(row.symbol);
             const safeChange = formatChange(row.change);
             const changeNum = parseFiniteNumber(row.change);
             const changeClass = changeNum === null
@@ -44,7 +54,7 @@ export function createCoreBoardsRenderer({
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td class="px-2.5 py-2.5 font-mono whitespace-nowrap">${idx + 1}</td>
-                    <td class="px-2.5 py-2.5 font-semibold whitespace-nowrap">${safeSymbol} ${held}</td>
+                    <td class="px-2.5 py-2.5 font-semibold whitespace-nowrap">${safeSymbol} ${held}${watchBtn}</td>
                     <td class="px-2.5 py-2.5 text-right font-mono whitespace-nowrap">${formatPrice(row.last_price ?? row.price)}</td>
                     <td class="px-2.5 py-2.5 text-right ${changeClass} font-bold whitespace-nowrap">${safeChange}</td>
                     <td class="px-2.5 py-2.5 text-right font-mono whitespace-nowrap ${dd7Class}">${formatPercent(row.drawdown_from_7d_high_pct)}</td>
@@ -60,7 +70,7 @@ export function createCoreBoardsRenderer({
                         <span class="font-mono text-xs">#${idx + 1}</span>
                         <span class="${changeClass} font-bold">${safeChange}</span>
                     </div>
-                    <div class="font-bold">${safeSymbol} ${held}</div>
+                    <div class="font-bold flex items-center flex-wrap gap-1">${safeSymbol} ${held}${watchBtn}</div>
                     <div class="mobile-core">
                         <div>
                             <div class="k">最新价</div>
@@ -130,6 +140,7 @@ export function createCoreBoardsRenderer({
         cachedLosersRows.forEach((row, idx) => {
             const held = row.is_held ? '<span class="held-badge">已持仓</span>' : '';
             const safeSymbol = escapeHtml(row.symbol || '--');
+            const watchBtn = buildWatchButton(row.symbol);
             const safePrevRank = escapeHtml(row.prev_gainer_rank || '--');
             const reversal = row.was_prev_gainer_top
                 ? `<span class="reversal-badge">昨涨#${safePrevRank}</span>`
@@ -147,7 +158,7 @@ export function createCoreBoardsRenderer({
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td class="px-2.5 py-2.5 font-mono whitespace-nowrap">${idx + 1}</td>
-                    <td class="px-2.5 py-2.5 font-semibold whitespace-nowrap">${safeSymbol} ${held}</td>
+                    <td class="px-2.5 py-2.5 font-semibold whitespace-nowrap">${safeSymbol} ${held}${watchBtn}</td>
                     <td class="px-2.5 py-2.5 text-right font-mono whitespace-nowrap">${formatPrice(row.last_price ?? row.price)}</td>
                     <td class="px-2.5 py-2.5 text-right ${changeClass} font-bold whitespace-nowrap">${safeChange}</td>
                     <td class="px-2.5 py-2.5 text-right font-mono whitespace-nowrap">${formatVolume(row.volume)}</td>
@@ -162,7 +173,7 @@ export function createCoreBoardsRenderer({
                         <span class="font-mono text-xs">#${idx + 1}</span>
                         <span class="${changeClass} font-bold">${safeChange}</span>
                     </div>
-                    <div class="font-bold">${safeSymbol} ${held}</div>
+                    <div class="font-bold flex items-center flex-wrap gap-1">${safeSymbol} ${held}${watchBtn}</div>
                     <div class="mobile-core">
                         <div>
                             <div class="k">最新价</div>
@@ -230,13 +241,14 @@ export function createCoreBoardsRenderer({
             const held = row.is_held ? '<span class="held-badge">已持仓</span>' : '';
             const safeRank = escapeHtml(row.rank || idx + 1);
             const safeSymbol = escapeHtml(row.symbol || '--');
+            const watchBtn = buildWatchButton(row.symbol);
             const safeLowAt = escapeHtml(lowAtValue || '--');
 
             if (desktop) {
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
                     <td class="px-4 py-3 font-mono">${safeRank}</td>
-                    <td class="px-4 py-3 font-semibold">${safeSymbol} ${held}</td>
+                    <td class="px-4 py-3 font-semibold whitespace-nowrap">${safeSymbol} ${held}${watchBtn}</td>
                     <td class="px-4 py-3 text-right font-mono">${formatPrice(lowValue)}</td>
                     <td class="px-4 py-3 text-right font-mono">${formatPrice(row.current_price)}</td>
                     <td class="px-4 py-3 text-right ${reboundClass} font-bold">${formatChange(reboundRaw)}</td>
@@ -253,7 +265,7 @@ export function createCoreBoardsRenderer({
                         <span class="font-mono text-xs">#${safeRank}</span>
                         <span class="${reboundClass} font-bold">${formatChange(reboundRaw)}</span>
                     </div>
-                    <div class="font-bold">${safeSymbol} ${held}</div>
+                    <div class="font-bold flex items-center flex-wrap gap-1">${safeSymbol} ${held}${watchBtn}</div>
                     <div class="mobile-core">
                         <div>
                             <div class="k">${windowDays}D Low</div>

@@ -116,7 +116,34 @@ class TradeReadRepository:
             return None
         return int(row["total_trades"])
 
-    def get_all_trades(self, limit: int = None, offset: int = 0):
+    @staticmethod
+    def _build_trade_filter_sql(symbol=None, outcome=None):
+        clauses = []
+        params = []
+        if symbol is not None:
+            normalized = str(symbol).strip().upper()
+            if normalized:
+                escaped = normalized.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                clauses.append("UPPER(symbol) LIKE ? ESCAPE '\\'")
+                params.append(f"%{escaped}%")
+        if outcome == "win":
+            clauses.append("pnl_net > 0")
+        elif outcome == "loss":
+            clauses.append("pnl_net <= 0")
+        where_sql = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+        return where_sql, params
+
+    def count_trades(self, symbol: str = None, outcome: str = None) -> int:
+        where_sql, params = self._build_trade_filter_sql(symbol=symbol, outcome=outcome)
+        conn = self.db._get_connection()
+        try:
+            row = conn.execute(f"SELECT COUNT(*) AS cnt FROM trades{where_sql}", params).fetchone()
+            return int(row["cnt"] or 0) if row else 0
+        finally:
+            conn.close()
+
+    def get_all_trades(self, limit: int = None, offset: int = 0, symbol: str = None, outcome: str = None):
+        where_sql, filter_params = self._build_trade_filter_sql(symbol=symbol, outcome=outcome)
         conn = self.db._get_connection()
         try:
             base_select = """
@@ -125,13 +152,14 @@ class TradeReadRepository:
                        fees, pnl_net, close_type, return_rate, open_price,
                        pnl_before_fees, entry_order_id, exit_order_id
             """
-            params = []
+            params = list(filter_params)
             if limit is not None:
                 query = f"""
                     SELECT *
                     FROM (
                         {base_select}
                         FROM trades
+                        {where_sql}
                         ORDER BY entry_time DESC
                         LIMIT ?
                     """
@@ -144,10 +172,10 @@ class TradeReadRepository:
                     ORDER BY entry_time ASC
                 """
             elif offset > 0:
-                query = f"{base_select} FROM trades ORDER BY entry_time ASC LIMIT -1 OFFSET ?"
+                query = f"{base_select} FROM trades{where_sql} ORDER BY entry_time ASC LIMIT -1 OFFSET ?"
                 params.append(int(offset))
             else:
-                query = f"{base_select} FROM trades ORDER BY entry_time ASC"
+                query = f"{base_select} FROM trades{where_sql} ORDER BY entry_time ASC"
 
             df = pd.read_sql_query(query, conn, params=params)
         finally:

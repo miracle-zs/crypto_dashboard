@@ -411,7 +411,7 @@
     }
 
     async function fetchJson(url, options = {}) {
-        const { timeoutMs = 15000, signal: callerSignal, ...restOptions } = options || {};
+        const { timeoutMs = 15000, signal: callerSignal, onResponse, ...restOptions } = options || {};
         const controller = typeof AbortController === 'function' ? new AbortController() : null;
         let timedOut = false;
         let timeoutId = null;
@@ -455,6 +455,9 @@
                 error.status = response.status;
                 if (detail) error.detail = detail;
                 throw error;
+            }
+            if (typeof onResponse === 'function') {
+                onResponse(response);
             }
             return await response.json();
         } catch (err) {
@@ -767,6 +770,57 @@
         };
     }
 
+    async function fetchWatchNoteSymbols() {
+        try {
+            const payload = await fetchJson('/api/watch-notes?limit=200', { timeoutMs: 8000 });
+            const items = Array.isArray(payload?.items) ? payload.items : [];
+            return new Set(
+                items
+                    .map((item) => String(item?.symbol || '').trim().toUpperCase())
+                    .filter(Boolean)
+            );
+        } catch (_err) {
+            return new Set();
+        }
+    }
+
+    async function quickAddWatchNote(rawSymbol, triggerBtn = null) {
+        const symbol = String(rawSymbol || '').trim().toUpperCase();
+        if (!symbol) return { ok: false, existsToday: false };
+        if (triggerBtn) {
+            triggerBtn.disabled = true;
+            triggerBtn.setAttribute('aria-busy', 'true');
+        }
+        try {
+            const response = await adminFetch('/api/watch-notes', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ symbol }),
+            });
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                const detail = payload?.detail || payload?.message || `HTTP ${response.status}`;
+                throw new Error(detail);
+            }
+            const existsToday = Boolean(payload?.exists_today);
+            if (existsToday) {
+                showToast(`${symbol} 今日已在明日观察列表中`, 'warn');
+            } else {
+                showToast(`${symbol} 已加入明日观察`, 'success');
+            }
+            return { ok: true, existsToday, symbol };
+        } catch (err) {
+            const msg = err && err.message ? err.message : '请求失败';
+            showToast(`加入观察失败: ${msg}`, 'error');
+            return { ok: false, existsToday: false, symbol };
+        } finally {
+            if (triggerBtn && triggerBtn.isConnected) {
+                triggerBtn.disabled = false;
+                triggerBtn.removeAttribute('aria-busy');
+            }
+        }
+    }
+
     global.toFiniteNumber = toFiniteNumber;
     global.formatUsd = formatUsd;
     global.formatSignedUsd = formatSignedUsd;
@@ -783,6 +837,8 @@
     global.showConfirmDialog = showConfirmDialog;
     global.fetchJson = fetchJson;
     global.adminFetch = adminFetch;
+    global.fetchWatchNoteSymbols = fetchWatchNoteSymbols;
+    global.quickAddWatchNote = quickAddWatchNote;
     global.showToast = showToast;
     global.setConnectionStatus = setConnectionStatus;
     global.updateLastUpdated = updateLastUpdated;

@@ -16,14 +16,48 @@ export function createTradesAndRanksPanel({
     let lastValidTradePageOffset = 0;
     let tradePageHasNext = false;
     let totalTradePages = 1;
+    let unfilteredTotalTrades = 0;
+    let filteredTotalTrades = null;
+    let activeSymbolFilter = '';
+    let activeOutcomeFilter = 'all';
     let tradePageRequestSeq = 0;
     let tradePageAbortController = null;
     let hasLoadedTrades = false;
     let tradesLoadError = null;
 
+    function hasActiveFilters() {
+        return Boolean(activeSymbolFilter) || activeOutcomeFilter !== 'all';
+    }
+
     function setTotalTrades(totalTrades) {
         const count = Math.max(0, toFiniteNumber(totalTrades, 0));
-        totalTradePages = Math.max(1, Math.ceil(count / TRADE_PAGE_SIZE));
+        unfilteredTotalTrades = count;
+        if (!hasActiveFilters() && filteredTotalTrades === null) {
+            totalTradePages = Math.max(1, Math.ceil(count / TRADE_PAGE_SIZE));
+        }
+    }
+
+    function syncFilterControls() {
+        const clearBtn = document.getElementById('trade-filter-clear');
+        const summaryEl = document.getElementById('trade-filter-summary');
+        const outcomeGroup = document.getElementById('trade-filter-outcome');
+        if (outcomeGroup) {
+            outcomeGroup.querySelectorAll('button[data-trade-outcome]').forEach((btn) => {
+                btn.setAttribute('aria-pressed', String(btn.dataset.tradeOutcome === activeOutcomeFilter));
+            });
+        }
+        const active = hasActiveFilters();
+        if (clearBtn) {
+            clearBtn.classList.toggle('hidden', !active);
+        }
+        if (summaryEl) {
+            if (active && filteredTotalTrades !== null) {
+                summaryEl.textContent = `命中 ${filteredTotalTrades} 条`;
+                summaryEl.classList.remove('hidden');
+            } else {
+                summaryEl.classList.add('hidden');
+            }
+        }
     }
 
     function renderTradePageOptions() {
@@ -98,15 +132,16 @@ export function createTradesAndRanksPanel({
         const reversedData = [...safeTradeData].reverse();
 
         if (reversedData.length === 0) {
+            const emptyText = hasActiveFilters() ? '当前筛选条件下无匹配交易记录' : '暂无交易记录';
             if (isMobile) {
                 if (tbody) tbody.replaceChildren();
                 if (mobileContainer) {
-                    mobileContainer.replaceChildren(htmlToFragment('<div class="text-center text-muted py-8">暂无交易记录</div>'));
+                    mobileContainer.replaceChildren(htmlToFragment(`<div class="text-center text-muted py-8">${emptyText}</div>`));
                 }
             } else {
                 if (mobileContainer) mobileContainer.replaceChildren();
                 if (tbody) {
-                    tbody.replaceChildren(htmlToFragment('<tr><td colspan="8" class="px-6 py-8 text-center text-muted">暂无交易记录</td></tr>'));
+                    tbody.replaceChildren(htmlToFragment(`<tr><td colspan="8" class="px-6 py-8 text-center text-muted">${emptyText}</td></tr>`));
                 }
             }
             if (mobileToggleWrap) mobileToggleWrap.classList.add('hidden');
@@ -268,10 +303,40 @@ export function createTradesAndRanksPanel({
         }
 
         try {
-            const tradesUrl = `/api/trades?limit=${TRADE_PAGE_SIZE + 1}&offset=${tradePageOffset}`;
-            const fetchOptions = controller ? { signal: controller.signal } : {};
+            const params = new URLSearchParams({
+                limit: String(TRADE_PAGE_SIZE + 1),
+                offset: String(tradePageOffset),
+            });
+            if (activeSymbolFilter) {
+                params.set('symbol', activeSymbolFilter);
+            }
+            if (activeOutcomeFilter !== 'all') {
+                params.set('outcome', activeOutcomeFilter);
+            }
+            const tradesUrl = `/api/trades?${params.toString()}`;
+            let headerTotalCount = null;
+            const fetchOptions = {
+                ...(controller ? { signal: controller.signal } : {}),
+                onResponse: (resp) => {
+                    const rawCount = resp?.headers?.get?.('X-Total-Count');
+                    if (rawCount !== null && rawCount !== undefined && rawCount !== '') {
+                        const parsed = Number(rawCount);
+                        if (Number.isFinite(parsed) && parsed >= 0) {
+                            headerTotalCount = parsed;
+                        }
+                    }
+                },
+            };
             const tradesRaw = await fetchJson(tradesUrl, fetchOptions);
             if (requestSeq !== tradePageRequestSeq) return;
+
+            if (headerTotalCount !== null) {
+                filteredTotalTrades = headerTotalCount;
+                totalTradePages = Math.max(1, Math.ceil(headerTotalCount / TRADE_PAGE_SIZE));
+            } else if (!hasActiveFilters()) {
+                filteredTotalTrades = null;
+                totalTradePages = Math.max(1, Math.ceil(unfilteredTotalTrades / TRADE_PAGE_SIZE));
+            }
 
             const tradesWithProbe = Array.isArray(tradesRaw) ? tradesRaw : [];
             tradePageHasNext = tradesWithProbe.length > TRADE_PAGE_SIZE;
@@ -297,6 +362,7 @@ export function createTradesAndRanksPanel({
             hasLoadedTrades = true;
             tradesLoadError = null;
             latestTrades = tradesData;
+            syncFilterControls();
             renderTable(latestTrades);
             updateTradePagination(latestTrades.length);
         } catch (error) {
@@ -364,6 +430,58 @@ export function createTradesAndRanksPanel({
     }
 
     function bindEvents() {
+        const symbolInput = document.getElementById('trade-filter-symbol');
+        const clearBtn = document.getElementById('trade-filter-clear');
+        const outcomeGroup = document.getElementById('trade-filter-outcome');
+
+        const applyFilters = () => {
+            tradePageOffset = 0;
+            lastValidTradePageOffset = 0;
+            tradeLogMobileExpanded = false;
+            syncFilterControls();
+            fetchTradesPage({ suppressOutOfRangeAlert: true });
+        };
+
+        const debouncedSymbolFilter = typeof window !== 'undefined' && typeof window.debounce === 'function'
+            ? window.debounce(() => {
+                const next = String(symbolInput?.value || '').trim().toUpperCase();
+                if (next === activeSymbolFilter) return;
+                activeSymbolFilter = next;
+                applyFilters();
+            }, 220)
+            : () => {
+                const next = String(symbolInput?.value || '').trim().toUpperCase();
+                if (next === activeSymbolFilter) return;
+                activeSymbolFilter = next;
+                applyFilters();
+            };
+
+        symbolInput?.addEventListener('input', debouncedSymbolFilter);
+        symbolInput?.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                const next = String(symbolInput.value || '').trim().toUpperCase();
+                activeSymbolFilter = next;
+                applyFilters();
+            }
+        });
+
+        outcomeGroup?.addEventListener('click', (event) => {
+            const btn = event.target.closest('button[data-trade-outcome]');
+            if (!btn) return;
+            const nextOutcome = btn.dataset.tradeOutcome || 'all';
+            if (nextOutcome === activeOutcomeFilter) return;
+            activeOutcomeFilter = nextOutcome;
+            applyFilters();
+        });
+
+        clearBtn?.addEventListener('click', () => {
+            activeSymbolFilter = '';
+            activeOutcomeFilter = 'all';
+            if (symbolInput) symbolInput.value = '';
+            applyFilters();
+        });
+
         document.getElementById('trade-list-mobile-toggle')?.addEventListener('click', () => {
             tradeLogMobileExpanded = !tradeLogMobileExpanded;
             renderTable(latestTrades);

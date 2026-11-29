@@ -250,6 +250,119 @@ export function createMetricsPanelsRenderer({
         }
     }
 
+    const HISTORY_SERIES = [
+        { key: 'm1', field: 'm1_prob_pct', label: 'M1 进跌幅榜', color: 'var(--cyan-text)' },
+        { key: 'm2', field: 'm2_prob_pct', label: 'M2 次日<-10%', color: 'var(--accent)' },
+        { key: 'm3Neg', field: 'm3_lt_neg10_pct', label: 'M3 <-10%', color: 'var(--danger)' },
+        { key: 'm3Pos', field: 'm3_gt_pos10_pct', label: 'M3 >+10%', color: 'var(--success)' },
+    ];
+    const visibleHistorySeries = new Set(HISTORY_SERIES.map((s) => s.key));
+    let lastHistoryRows = [];
+
+    function renderMetricsHistoryChart(rows) {
+        const { metricsHistoryChartWrap, metricsHistoryChart } = els;
+        if (!metricsHistoryChartWrap || !metricsHistoryChart) return;
+
+        const list = Array.isArray(rows) ? rows : [];
+        lastHistoryRows = list;
+
+        const chronological = [...list].sort((a, b) =>
+            String(a?.snapshot_date || '').localeCompare(String(b?.snapshot_date || ''))
+        );
+        if (chronological.length < 2) {
+            metricsHistoryChartWrap.classList.add('hidden');
+            metricsHistoryChart.innerHTML = '';
+            return;
+        }
+
+        const width = 680;
+        const height = 196;
+        const pad = { top: 14, right: 16, bottom: 26, left: 38 };
+        const plotW = width - pad.left - pad.right;
+        const plotH = height - pad.top - pad.bottom;
+
+        const xFor = (idx) => {
+            if (chronological.length <= 1) return pad.left + plotW / 2;
+            return pad.left + (idx / (chronological.length - 1)) * plotW;
+        };
+        const yFor = (pct) => {
+            const clamped = Math.max(0, Math.min(100, pct));
+            return pad.top + ((100 - clamped) / 100) * plotH;
+        };
+
+        const gridSvg = [0, 25, 50, 75, 100].map((tick) => {
+            const y = yFor(tick).toFixed(1);
+            return `
+                <line class="history-grid-line" x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}" />
+                <text class="history-axis-label" x="${pad.left - 6}" y="${(Number(y) + 3).toFixed(1)}" text-anchor="end">${tick}%</text>
+            `;
+        }).join('');
+
+        const tickCount = Math.min(6, chronological.length);
+        const tickIndices = new Set();
+        for (let i = 0; i < tickCount; i += 1) {
+            tickIndices.add(Math.round((i * (chronological.length - 1)) / Math.max(1, tickCount - 1)));
+        }
+        const xTicksSvg = Array.from(tickIndices).map((idx) => {
+            const x = xFor(idx).toFixed(1);
+            const rawDate = String(chronological[idx]?.snapshot_date || '');
+            const shortDate = escapeHtml(rawDate.length >= 10 ? rawDate.slice(5, 10) : rawDate);
+            return `<text class="history-axis-label" x="${x}" y="${height - 6}" text-anchor="middle">${shortDate}</text>`;
+        }).join('');
+
+        const seriesSvg = HISTORY_SERIES.filter((s) => visibleHistorySeries.has(s.key)).map((series) => {
+            const segments = [];
+            let currentSeg = [];
+            const dots = [];
+
+            chronological.forEach((row, idx) => {
+                const val = parseFiniteNumber(row?.[series.field]);
+                if (val === null) {
+                    if (currentSeg.length >= 2) segments.push(currentSeg);
+                    currentSeg = [];
+                    return;
+                }
+                const x = xFor(idx);
+                const y = yFor(val);
+                currentSeg.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+                const safeDate = escapeHtml(row?.snapshot_date || '--');
+                dots.push(
+                    `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.8" fill="${series.color}">`
+                    + `<title>${safeDate} · ${escapeHtml(series.label)}: ${val.toFixed(1)}%</title></circle>`
+                );
+            });
+            if (currentSeg.length >= 2) segments.push(currentSeg);
+
+            const polylines = segments
+                .map((pts) => `<polyline class="history-series-line" stroke="${series.color}" points="${pts.join(' ')}" />`)
+                .join('');
+            return `<g data-series="${series.key}">${polylines}${dots.join('')}</g>`;
+        }).join('');
+
+        metricsHistoryChartWrap.classList.remove('hidden');
+        metricsHistoryChart.innerHTML = `
+            <svg class="history-svg-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="近 30 天 M1、M2、M3 指标回测趋势折线图">
+                ${gridSvg}
+                ${xTicksSvg}
+                ${seriesSvg}
+            </svg>
+        `;
+    }
+
+    function toggleHistorySeries(seriesKey, buttonEl = null) {
+        if (!HISTORY_SERIES.some((s) => s.key === seriesKey)) return;
+        if (visibleHistorySeries.has(seriesKey)) {
+            if (visibleHistorySeries.size <= 1) return;
+            visibleHistorySeries.delete(seriesKey);
+        } else {
+            visibleHistorySeries.add(seriesKey);
+        }
+        if (buttonEl) {
+            buttonEl.setAttribute('aria-pressed', String(visibleHistorySeries.has(seriesKey)));
+        }
+        renderMetricsHistoryChart(lastHistoryRows);
+    }
+
     function renderMetricsHistory(rows) {
         const { metricsHistoryBody, metricsHistoryCards } = els;
         if (!metricsHistoryBody || !metricsHistoryCards) return [];
@@ -257,6 +370,7 @@ export function createMetricsPanelsRenderer({
         const list = Array.isArray(rows) ? rows : [];
         metricsHistoryBody.innerHTML = '';
         metricsHistoryCards.innerHTML = '';
+        renderMetricsHistoryChart(list);
 
         if (list.length === 0) {
             renderEmptyMessage(metricsHistoryBody, metricsHistoryCards, 6, '暂无历史指标数据');
@@ -311,7 +425,9 @@ export function createMetricsPanelsRenderer({
     }
 
     function renderMetricsHistoryError(message, onRetry) {
-        const { metricsHistoryBody, metricsHistoryCards } = els;
+        const { metricsHistoryBody, metricsHistoryCards, metricsHistoryChartWrap, metricsHistoryChart } = els;
+        if (metricsHistoryChartWrap) metricsHistoryChartWrap.classList.add('hidden');
+        if (metricsHistoryChart) metricsHistoryChart.innerHTML = '';
         if (!metricsHistoryBody && !metricsHistoryCards) return;
         renderSectionError(metricsHistoryBody, metricsHistoryCards, 6, message, onRetry);
     }
@@ -321,5 +437,6 @@ export function createMetricsPanelsRenderer({
         renderMetric3,
         renderMetricsHistory,
         renderMetricsHistoryError,
+        toggleHistorySeries,
     };
 }

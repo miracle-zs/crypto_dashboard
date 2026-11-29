@@ -93,7 +93,13 @@
                     <div class="mt-4">
                         <div class="detail-title" aria-live="polite">
                             <strong id="crash-risk-detail-title">选择榜单中的标的</strong>
-                            <span id="crash-risk-detail-stage" class="stage-pill watch">观察</span>
+                            <div class="flex items-center gap-2">
+                                <button id="crash-risk-watch-btn" type="button" class="watch-quick-btn hidden" data-action="quick-watch" aria-pressed="false" title="加入明日观察">
+                                    <i data-lucide="bookmark" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                                    <span>观察</span>
+                                </button>
+                                <span id="crash-risk-detail-stage" class="stage-pill watch">观察</span>
+                            </div>
                         </div>
                         <div class="detail-kpis">
                             <div class="detail-kpi">

@@ -75,6 +75,9 @@ import { createMetricsPanelsRenderer } from './leaderboard/metrics-panels.js';
         metric3Cards: document.getElementById('metric3-cards'),
         metricsHistoryBody: document.getElementById('metrics-history-body'),
         metricsHistoryCards: document.getElementById('metrics-history-cards'),
+        metricsHistoryChartWrap: document.getElementById('metrics-history-chart-wrap'),
+        metricsHistoryChart: document.getElementById('metrics-history-chart'),
+        metricsHistoryLegend: document.getElementById('metrics-history-legend'),
         snapshotDateSelect: document.getElementById('snapshot-date'),
         btnMobileGainers: document.getElementById('btn-mobile-gainers'),
         btnMobileLosers: document.getElementById('btn-mobile-losers'),
@@ -104,12 +107,28 @@ import { createMetricsPanelsRenderer } from './leaderboard/metrics-panels.js';
         global.lucide.createIcons({ nodes: [els.leaderboardRoot], attrs: { 'stroke-width': 1.6 } });
     }
 
+    const watchedSymbols = new Set();
+
+    function syncWatchedButtons(symbol) {
+        const normalized = String(symbol || '').trim().toUpperCase();
+        if (!normalized || typeof document.querySelectorAll !== 'function') return;
+        const watched = watchedSymbols.has(normalized);
+        document.querySelectorAll('button[data-action="quick-watch"]').forEach((btn) => {
+            if (String(btn.dataset?.symbol || '').toUpperCase() !== normalized) return;
+            btn.classList.toggle('is-watched', watched);
+            btn.setAttribute('aria-pressed', String(watched));
+            btn.title = watched ? '已在明日观察' : '加入明日观察';
+            btn.textContent = watched ? '已观察' : '+观察';
+        });
+    }
+
     const formatters = createLeaderboardFormatters({ escapeHtml, global });
     const coreBoards = createCoreBoardsRenderer({
         escapeHtml,
         isDesktopViewport,
         formatters,
         els,
+        isWatched: (sym) => watchedSymbols.has(String(sym || '').trim().toUpperCase()),
     });
     const metricsPanels = createMetricsPanelsRenderer({
         escapeHtml,
@@ -625,6 +644,22 @@ import { createMetricsPanelsRenderer } from './leaderboard/metrics-panels.js';
             setRefreshButtonLoading(false);
         }
     });
+    els.metricsHistoryLegend?.addEventListener('click', (event) => {
+        const btn = event.target?.closest?.('button[data-history-series]');
+        if (!btn) return;
+        metricsPanels.toggleHistorySeries(btn.dataset.historySeries, btn);
+    });
+
+    els.leaderboardRoot?.addEventListener('click', async (event) => {
+        const btn = event.target?.closest?.('button[data-action="quick-watch"]');
+        if (!btn || btn.disabled || typeof global.quickAddWatchNote !== 'function') return;
+        const res = await global.quickAddWatchNote(btn.dataset.symbol, btn);
+        if (res.ok && res.symbol) {
+            watchedSymbols.add(res.symbol);
+            syncWatchedButtons(res.symbol);
+        }
+    });
+
     els.snapshotDateSelect?.addEventListener('change', loadLeaderboard);
     els.btnMobileGainers?.addEventListener('click', () => setMobileBoard('gainers'));
     els.btnMobileLosers?.addEventListener('click', () => setMobileBoard('losers'));
@@ -703,6 +738,14 @@ import { createMetricsPanelsRenderer } from './leaderboard/metrics-panels.js';
     setMetricTab('m2');
 
     (async () => {
+        if (typeof global.fetchWatchNoteSymbols === 'function') {
+            global.fetchWatchNoteSymbols().then((syms) => {
+                syms.forEach((s) => {
+                    watchedSymbols.add(s);
+                    syncWatchedButtons(s);
+                });
+            }).catch(() => {});
+        }
         await loadSnapshotDates();
         await Promise.all([loadLeaderboard(), loadMetricsHistory()]);
     })();
