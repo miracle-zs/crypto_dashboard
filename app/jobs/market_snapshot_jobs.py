@@ -43,6 +43,12 @@ def build_and_save_all_market_snapshots_job(scheduler, utc8):
         result = build_all_market_snapshots(scheduler, utc8)
         leaderboard = result["leaderboard"]
         rebounds = result["rebounds"]
+        if not leaderboard["rows"]:
+            logger.error(
+                f"{source}失败: 涨跌幅榜为空, "
+                f"candidates={leaderboard['candidates']}, effective={leaderboard['effective']}"
+            )
+            return {"ok": False, "reason": "no_data", "message": "涨跌幅榜为空，未保存市场快照"}
         scheduler.snapshot_repo.save_leaderboard_snapshot(leaderboard)
         if scheduler.enable_rebound_7d_snapshot:
             scheduler.snapshot_repo.save_rebound_7d_snapshot(rebounds[14])

@@ -146,7 +146,7 @@ def update_daily_kline_cache(
     now_ms: int | None = None,
     limiter: RollingWeightLimiter | None = None,
 ):
-    """Backfill missing symbols once, then upsert only the latest two daily bars."""
+    """Backfill missing symbols and catch up daily bars after an interruption."""
     if not getattr(scheduler, "daily_kline_repo", None):
         raise RuntimeError("daily_kline_repo 未配置")
     if not scheduler.processor:
@@ -175,11 +175,14 @@ def update_daily_kline_cache(
                 }
                 backfill_symbols += 1
             else:
+                today_open = resolved_now_ms // DAY_MS * DAY_MS
+                start_time = max(int(latest_open_time), today_open - (int(history_days) - 1) * DAY_MS)
+                missing_days = (today_open - start_time) // DAY_MS + 1
                 params = {
                     "symbol": symbol,
                     "interval": "1d",
-                    "startTime": int(latest_open_time),
-                    "limit": 5,
+                    "startTime": start_time,
+                    "limit": max(5, int(missing_days)),
                 }
                 incremental_symbols += 1
 

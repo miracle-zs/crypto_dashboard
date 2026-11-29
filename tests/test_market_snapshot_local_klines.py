@@ -15,7 +15,7 @@ def _reset_exchange_cache():
     market_snapshot_service._EXCHANGE_SYMBOLS_CACHE["expires_at"] = 0.0
 
 
-def test_daily_kline_update_backfills_once_then_requests_only_five_rows(monkeypatch):
+def test_daily_kline_update_catches_up_after_long_gap(monkeypatch):
     _reset_exchange_cache()
     monkeypatch.setenv("EXCHANGE_INFO_CACHE_TTL_SECONDS", "300")
     latest_btc = 2 * DAY_MS
@@ -85,7 +85,7 @@ def test_daily_kline_update_backfills_once_then_requests_only_five_rows(monkeypa
 
     kline_calls = [params for path, params in client.calls if path == "/fapi/v1/klines"]
     assert kline_calls == [
-        {"symbol": "BTCUSDT", "interval": "1d", "startTime": latest_btc, "limit": 5},
+        {"symbol": "BTCUSDT", "interval": "1d", "startTime": latest_btc, "limit": 19},
         {"symbol": "ETHUSDT", "interval": "1d", "limit": 365},
     ]
     assert result["request_weight"] == 4
@@ -265,7 +265,7 @@ def test_market_snapshot_job_saves_only_enabled_rebound_windows(monkeypatch):
         market_snapshot_jobs,
         "build_all_market_snapshots",
         lambda *_args: {
-            "leaderboard": {"snapshot_date": "2026-10-28", "rows": []},
+            "leaderboard": {"snapshot_date": "2026-10-28", "top": 1, "rows": [{"symbol": "BTCUSDT"}]},
             "rebounds": {14: "7d", 30: "30d", 60: "60d", 365: "365d"},
             "request_weight": 40,
         },
@@ -275,11 +275,34 @@ def test_market_snapshot_job_saves_only_enabled_rebound_windows(monkeypatch):
 
     assert result["ok"] is True
     assert saved == [
-        ("leaderboard", {"snapshot_date": "2026-10-28", "rows": []}),
+        ("leaderboard", {"snapshot_date": "2026-10-28", "top": 1, "rows": [{"symbol": "BTCUSDT"}]}),
         ("30d", "30d"),
         ("365d", "365d"),
         ("metrics", "2026-10-28"),
     ]
+
+
+def test_market_snapshot_job_rejects_empty_leaderboard(monkeypatch):
+    from app.jobs import market_snapshot_jobs
+
+    saved = []
+    scheduler = SimpleNamespace(
+        processor=object(),
+        snapshot_repo=SimpleNamespace(save_leaderboard_snapshot=saved.append),
+        _is_api_cooldown_active=lambda source: False,
+        _release_api_job_slot=lambda: None,
+    )
+    monkeypatch.setattr(market_snapshot_jobs, "try_enter_slot", lambda *args, **kwargs: True)
+    monkeypatch.setattr(market_snapshot_jobs, "build_all_market_snapshots", lambda *_args: {
+        "leaderboard": {"snapshot_date": "2026-11-27", "candidates": 522, "effective": 0, "top": 0, "rows": []},
+        "rebounds": {},
+    })
+
+    result = market_snapshot_jobs.build_and_save_all_market_snapshots_job(scheduler, timezone.utc)
+
+    assert result["ok"] is False
+    assert result["reason"] == "no_data"
+    assert saved == []
 
 
 def test_morning_notification_reads_saved_snapshot_without_binance(monkeypatch):
