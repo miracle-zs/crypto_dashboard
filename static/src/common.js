@@ -77,14 +77,29 @@
     }
 
     function watchDesktopViewport(onChange) {
-        if (typeof global.matchMedia !== 'function' || typeof onChange !== 'function') return;
+        if (typeof global.matchMedia !== 'function' || typeof onChange !== 'function') {
+            return () => {};
+        }
         const desktopMq = global.matchMedia('(min-width: 768px)');
-        const handler = debounce(() => onChange(desktopMq.matches), 100);
+        let disposed = false;
+        const handler = debounce(() => {
+            if (!disposed) {
+                onChange(desktopMq.matches);
+            }
+        }, 100);
         if (typeof desktopMq.addEventListener === 'function') {
             desktopMq.addEventListener('change', handler);
         } else if (typeof desktopMq.addListener === 'function') {
             desktopMq.addListener(handler);
         }
+        return function dispose() {
+            disposed = true;
+            if (typeof desktopMq.removeEventListener === 'function') {
+                desktopMq.removeEventListener('change', handler);
+            } else if (typeof desktopMq.removeListener === 'function') {
+                desktopMq.removeListener(handler);
+            }
+        };
     }
 
     function setupTablistKeyboard(tablistEl, onSelect) {
@@ -552,8 +567,13 @@
             el.getAnimations().forEach((anim) => anim.cancel());
         }
         el.classList.remove('update-flash');
-        void el.offsetWidth;
-        el.classList.add('update-flash');
+        if (typeof global.requestAnimationFrame === 'function') {
+            global.requestAnimationFrame(() => {
+                el.classList.add('update-flash');
+            });
+        } else {
+            el.classList.add('update-flash');
+        }
     }
 
     function initThemeToggle(options = {}) {
@@ -612,28 +632,32 @@
             }
         }
 
-        if (btnThemeToggle) {
-            btnThemeToggle.addEventListener('click', () => {
-                const nextDark = !isDarkMode;
-                const sysDark = getSystemPrefersDark();
-                let nextMeta = 'light dark';
-                try {
-                    if (nextDark === sysDark) {
-                        localStorage.removeItem(storageKey);
-                    } else {
-                        nextMeta = nextDark ? 'dark' : 'light';
-                        localStorage.setItem(storageKey, nextMeta);
-                    }
-                } catch (_err) {
+        const onToggleClick = () => {
+            const nextDark = !isDarkMode;
+            const sysDark = getSystemPrefersDark();
+            let nextMeta = 'light dark';
+            try {
+                if (nextDark === sysDark) {
+                    localStorage.removeItem(storageKey);
+                } else {
                     nextMeta = nextDark ? 'dark' : 'light';
+                    localStorage.setItem(storageKey, nextMeta);
                 }
-                applyTheme(nextDark, nextMeta, false);
-            });
+            } catch (_err) {
+                nextMeta = nextDark ? 'dark' : 'light';
+            }
+            applyTheme(nextDark, nextMeta, false);
+        };
+
+        if (btnThemeToggle) {
+            btnThemeToggle.addEventListener('click', onToggleClick);
         }
 
+        let darkMq = null;
+        let onSystemChange = null;
         if (typeof global.matchMedia === 'function') {
-            const darkMq = global.matchMedia('(prefers-color-scheme: dark)');
-            const onSystemChange = () => {
+            darkMq = global.matchMedia('(prefers-color-scheme: dark)');
+            onSystemChange = () => {
                 if (readStoredTheme() === null) {
                     const next = resolveTheme();
                     applyTheme(next.dark, next.metaValue, false);
@@ -646,19 +670,35 @@
             }
         }
 
+        const onStorageChange = (event) => {
+            if (event.key === storageKey) {
+                const next = resolveTheme();
+                applyTheme(next.dark, next.metaValue, false);
+            }
+        };
         if (typeof global.addEventListener === 'function') {
-            global.addEventListener('storage', (event) => {
-                if (event.key === storageKey) {
-                    const next = resolveTheme();
-                    applyTheme(next.dark, next.metaValue, false);
-                }
-            });
+            global.addEventListener('storage', onStorageChange);
         }
 
         applyTheme(currentState.dark, currentState.metaValue, true);
         return {
             applyTheme: (dark) => applyTheme(dark, dark ? 'dark' : 'light', false),
             isDarkMode: () => isDarkMode,
+            dispose: () => {
+                if (btnThemeToggle && typeof btnThemeToggle.removeEventListener === 'function') {
+                    btnThemeToggle.removeEventListener('click', onToggleClick);
+                }
+                if (darkMq && onSystemChange) {
+                    if (typeof darkMq.removeEventListener === 'function') {
+                        darkMq.removeEventListener('change', onSystemChange);
+                    } else if (typeof darkMq.removeListener === 'function') {
+                        darkMq.removeListener(onSystemChange);
+                    }
+                }
+                if (typeof global.removeEventListener === 'function') {
+                    global.removeEventListener('storage', onStorageChange);
+                }
+            },
         };
     }
 

@@ -11,7 +11,6 @@
         formatUsd,
         formatPct,
         debounce,
-        createIconsIn,
         htmlToFragment,
         isDesktopViewport,
         watchDesktopViewport,
@@ -534,50 +533,245 @@
     let durationChartInstance = null;
     let hourlyChartInstance = null;
     let dailyTradesChartInstance = null;
+    let latestEquityCategories = [];
+    let latestDailyDates = [];
+    const HOURLY_CATEGORIES = Array.from({ length: 24 }, (_, i) => i);
+
+    function getChartThemePalette(dark) {
+        return {
+            mode: dark ? 'dark' : 'light',
+            borderColor: dark ? '#334155' : '#e2e8f0',
+            axisLabelColor: dark ? '#94a3b8' : '#64748b',
+            legendLabelColor: dark ? '#94a3b8' : '#4b5563',
+            titleColor: dark ? '#94a3b8' : '#475569',
+        };
+    }
+
+    function buildEquityXAxis(categories, axisLabelColor) {
+        return {
+            categories,
+            labels: { style: { colors: axisLabelColor }, show: false }, // Hide labels if too many
+            axisBorder: { show: false },
+            axisTicks: { show: false },
+        };
+    }
+
+    function buildEquityYAxis(axisLabelColor) {
+        return {
+            labels: {
+                style: { colors: axisLabelColor },
+                formatter: (value) => {
+                    const n = Number(value);
+                    return Number.isFinite(n) ? "$" + (n / 1000).toFixed(1) + "k" : "--";
+                },
+            },
+        };
+    }
+
+    function buildDurationXAxis(axisLabelColor, titleColor) {
+        return {
+            type: 'numeric',
+            tickAmount: 10,
+            labels: {
+                style: { colors: axisLabelColor },
+                formatter: (val) => {
+                    const n = Number(val);
+                    if (!Number.isFinite(n)) return '';
+                    return n < 60 ? n.toFixed(0) + 'm' : (n / 60).toFixed(1) + 'h';
+                },
+            },
+            title: { text: 'Duration', style: { color: titleColor, fontSize: '11px' } },
+        };
+    }
+
+    function buildDurationYAxis(axisLabelColor) {
+        return {
+            labels: {
+                style: { colors: axisLabelColor },
+                formatter: (val) => {
+                    const n = Number(val);
+                    return Number.isFinite(n) ? `$${n.toFixed(0)}` : '--';
+                },
+            },
+        };
+    }
+
+    function buildDurationTooltip(mode) {
+        return {
+            theme: mode,
+            custom: function({ seriesIndex, dataPointIndex, w }) {
+                const data = w?.config?.series?.[seriesIndex]?.data?.[dataPointIndex];
+                if (!data) return '';
+                const safeSymbol = escapeHtml(data.symbol || '--');
+                const safeTime = escapeHtml(data.time || '--');
+                const pnlVal = Number(data.y);
+                const formattedPnl = formatUsd(pnlVal, 2);
+                return `
+                    <div class="chart-tooltip-card px-2.5 py-1.5 rounded text-xs">
+                        <div class="font-bold">${safeSymbol}</div>
+                        <div class="muted-copy">Time: ${safeTime}</div>
+                        <div class="${Number.isFinite(pnlVal) && pnlVal >= 0 ? 'text-emerald-400' : 'text-red-400'} font-mono">PnL: ${escapeHtml(formattedPnl)}</div>
+                    </div>
+                `;
+            },
+        };
+    }
+
+    function buildHourlyXAxis(axisLabelColor) {
+        return {
+            categories: HOURLY_CATEGORIES,
+            labels: {
+                style: { colors: axisLabelColor, fontSize: '11px' },
+                // Show every 4th hour to avoid clutter (0, 4, 8...)
+                formatter: function(val) {
+                    return val % 4 === 0 ? val + 'h' : '';
+                },
+            },
+            axisBorder: { show: false },
+            axisTicks: { show: false },
+        };
+    }
+
+    function buildHourlyYAxis(axisLabelColor) {
+        return {
+            labels: {
+                style: { colors: axisLabelColor, fontSize: '11px' },
+                formatter: (val) => {
+                    const n = Number(val);
+                    if (!Number.isFinite(n)) return '--';
+                    return n >= 1000 || n <= -1000
+                        ? (n / 1000).toFixed(1) + 'k'
+                        : n.toFixed(0);
+                },
+            },
+        };
+    }
+
+    function buildHourlyTooltip(mode) {
+        return {
+            theme: mode,
+            y: {
+                formatter: function (val) {
+                    const n = Number(val);
+                    return Number.isFinite(n) ? "$" + n.toLocaleString() : '--';
+                },
+            },
+        };
+    }
+
+    function buildDailyTradesXAxis(dates, axisLabelColor) {
+        return {
+            categories: dates,
+            labels: {
+                style: { colors: axisLabelColor, fontSize: '9px' },
+                rotate: -45,
+                rotateAlways: true,
+            },
+            axisBorder: { show: false },
+            axisTicks: { show: false },
+        };
+    }
+
+    function buildDailyTradesYAxes(axisLabelColor) {
+        return [
+            {
+                title: {
+                    text: '数量',
+                    style: { color: '#0ea5e9', fontSize: '11px' },
+                },
+                labels: {
+                    style: { colors: axisLabelColor, fontSize: '11px' },
+                    formatter: (val) => {
+                        const n = Number(val);
+                        return Number.isFinite(n) ? n.toFixed(0) : '--';
+                    },
+                },
+            },
+            {
+                opposite: true,
+                title: {
+                    text: '金额',
+                    style: { color: '#f59e0b', fontSize: '11px' },
+                },
+                labels: {
+                    style: { colors: axisLabelColor, fontSize: '11px' },
+                    formatter: (val) => {
+                        const n = Number(val);
+                        if (!Number.isFinite(n)) return '--';
+                        return n >= 1000 ? (n / 1000).toFixed(0) + 'k' : n.toFixed(0);
+                    },
+                },
+            },
+        ];
+    }
+
+    function buildDailyTradesTooltip(mode) {
+        return {
+            theme: mode,
+            shared: true,
+            intersect: false,
+            y: {
+                formatter: function (val, { seriesIndex }) {
+                    if (val === undefined || val === null) return '';
+                    const n = Number(val);
+                    if (!Number.isFinite(n)) return '--';
+                    if (seriesIndex === 0) return n.toFixed(0) + ' 笔';
+                    return '$' + n.toLocaleString();
+                },
+            },
+        };
+    }
 
     function updateDashboardChartsTheme(dark) {
         if (typeof ApexCharts !== 'function') return;
-        const mode = dark ? 'dark' : 'light';
-        const borderColor = dark ? '#334155' : '#e2e8f0';
-        const axisLabelColor = dark ? '#94a3b8' : '#64748b';
-        const legendLabelColor = dark ? '#94a3b8' : '#4b5563';
-        const baseThemeUpdate = {
-            theme: { mode },
-            grid: { borderColor },
-            tooltip: { theme: mode },
-            legend: { labels: { colors: legendLabelColor } },
-            xaxis: { labels: { style: { colors: axisLabelColor } } },
-        };
+        const { mode, borderColor, axisLabelColor, legendLabelColor, titleColor } = getChartThemePalette(dark);
 
         if (equityChartInstance) {
             equityChartInstance.updateOptions({
-                ...baseThemeUpdate,
-                yaxis: { labels: { style: { colors: axisLabelColor } } },
+                theme: { mode },
+                grid: { borderColor, strokeDashArray: 4 },
+                tooltip: { theme: mode },
+                xaxis: buildEquityXAxis(latestEquityCategories, axisLabelColor),
+                yaxis: buildEquityYAxis(axisLabelColor),
             });
         }
         if (durationChartInstance) {
             durationChartInstance.updateOptions({
-                ...baseThemeUpdate,
-                xaxis: {
-                    labels: { style: { colors: axisLabelColor } },
-                    title: { style: { color: dark ? '#94a3b8' : '#475569' } },
+                theme: { mode },
+                grid: {
+                    borderColor,
+                    strokeDashArray: 4,
+                    xaxis: { lines: { show: true } },
+                    yaxis: { lines: { show: true } },
                 },
-                yaxis: { labels: { style: { colors: axisLabelColor } } },
+                tooltip: buildDurationTooltip(mode),
+                legend: { labels: { colors: legendLabelColor } },
+                xaxis: buildDurationXAxis(axisLabelColor, titleColor),
+                yaxis: buildDurationYAxis(axisLabelColor),
             });
         }
         if (hourlyChartInstance) {
             hourlyChartInstance.updateOptions({
-                ...baseThemeUpdate,
-                yaxis: { labels: { style: { colors: axisLabelColor } } },
+                theme: { mode },
+                grid: {
+                    borderColor,
+                    strokeDashArray: 4,
+                    yaxis: { lines: { show: true } },
+                    xaxis: { lines: { show: false } },
+                },
+                tooltip: buildHourlyTooltip(mode),
+                xaxis: buildHourlyXAxis(axisLabelColor),
+                yaxis: buildHourlyYAxis(axisLabelColor),
             });
         }
         if (dailyTradesChartInstance) {
             dailyTradesChartInstance.updateOptions({
-                ...baseThemeUpdate,
-                yaxis: [
-                    { labels: { style: { colors: axisLabelColor } } },
-                    { labels: { style: { colors: axisLabelColor } } },
-                ],
+                theme: { mode },
+                grid: { borderColor, strokeDashArray: 4 },
+                tooltip: buildDailyTradesTooltip(mode),
+                legend: { labels: { colors: legendLabelColor } },
+                xaxis: buildDailyTradesXAxis(latestDailyDates, axisLabelColor),
+                yaxis: buildDailyTradesYAxes(axisLabelColor),
             });
         }
     }
@@ -589,17 +783,19 @@
             ? dataPointsRaw.map((v) => toFiniteNumber(v, 0))
             : [];
         const categories = dataPoints.map((_, i) => i === 0 ? 'Start' : i);
+        latestEquityCategories = categories;
+
+        const isDark = document.body.classList.contains('dark-mode');
+        const { mode, borderColor, axisLabelColor } = getChartThemePalette(isDark);
 
         if (equityChartInstance) {
             equityChartInstance.updateOptions({
-                xaxis: { categories },
+                xaxis: buildEquityXAxis(categories, axisLabelColor),
                 series: [{ name: 'Cumulative Trade PnL', data: dataPoints }],
             });
             return;
         }
 
-        const isDark = document.body.classList.contains('dark-mode');
-        const axisLabelColor = isDark ? '#94a3b8' : '#64748b';
         const options = {
             chart: {
                 type: 'area',
@@ -609,7 +805,7 @@
                 fontFamily: 'Space Mono'
             },
             series: [{ name: 'Cumulative Trade PnL', data: dataPoints }],
-            theme: { mode: isDark ? 'dark' : 'light' },
+            theme: { mode },
             stroke: { curve: 'smooth', width: 2.5, colors: ['#0ea5e9'] },
             fill: {
                 type: 'gradient',
@@ -622,23 +818,10 @@
                 }
             },
             dataLabels: { enabled: false },
-            grid: { borderColor: isDark ? '#334155' : '#e2e8f0', strokeDashArray: 4 },
-            xaxis: {
-                categories: categories,
-                labels: { style: { colors: axisLabelColor }, show: false }, // Hide labels if too many
-                axisBorder: { show: false },
-                axisTicks: { show: false }
-            },
-            yaxis: {
-                labels: {
-                    style: { colors: axisLabelColor },
-                    formatter: (value) => {
-                        const n = Number(value);
-                        return Number.isFinite(n) ? "$" + (n / 1000).toFixed(1) + "k" : "--";
-                    }
-                }
-            },
-            tooltip: { theme: isDark ? 'dark' : 'light' }
+            grid: { borderColor, strokeDashArray: 4 },
+            xaxis: buildEquityXAxis(categories, axisLabelColor),
+            yaxis: buildEquityYAxis(axisLabelColor),
+            tooltip: { theme: mode }
         };
 
         equityChartInstance = new ApexCharts(container, options);
@@ -678,7 +861,7 @@
         }
 
         const isDark = document.body.classList.contains('dark-mode');
-        const axisLabelColor = isDark ? '#94a3b8' : '#64748b';
+        const { mode, borderColor, axisLabelColor, legendLabelColor, titleColor } = getChartThemePalette(isDark);
         const options = {
             chart: {
                 type: 'scatter',
@@ -688,53 +871,23 @@
                 fontFamily: 'Space Mono',
                 zoom: { enabled: true, type: 'xy' }
             },
-            theme: { mode: isDark ? 'dark' : 'light' },
+            theme: { mode },
             series: [
                 { name: 'Wins', data: wins },
                 { name: 'Losses', data: losses }
             ],
             colors: ['#10b981', '#ef4444'], // Green, Red
             grid: {
-                borderColor: isDark ? '#334155' : '#e2e8f0',
+                borderColor,
                 strokeDashArray: 4,
                 xaxis: { lines: { show: true } },
                 yaxis: { lines: { show: true } },
             },
-            xaxis: {
-                type: 'numeric',
-                tickAmount: 10,
-                labels: {
-                    style: { colors: axisLabelColor },
-                    formatter: (val) => {
-                        const n = Number(val);
-                        if (!Number.isFinite(n)) return '';
-                        return n < 60 ? n.toFixed(0) + 'm' : (n / 60).toFixed(1) + 'h';
-                    }
-                },
-                title: { text: 'Duration', style: { color: isDark ? '#94a3b8' : '#475569', fontSize: '11px' } }
-            },
-            yaxis: {
-                labels: { style: { colors: axisLabelColor } },
-            },
+            xaxis: buildDurationXAxis(axisLabelColor, titleColor),
+            yaxis: buildDurationYAxis(axisLabelColor),
+            legend: { labels: { colors: legendLabelColor } },
             markers: { size: 4, strokeWidth: 0, hover: { size: 6 } },
-            tooltip: {
-                theme: isDark ? 'dark' : 'light',
-                custom: function({ seriesIndex, dataPointIndex, w }) {
-                    const data = w?.config?.series?.[seriesIndex]?.data?.[dataPointIndex];
-                    if (!data) return '';
-                    const safeSymbol = escapeHtml(data.symbol || '--');
-                    const safeTime = escapeHtml(data.time || '--');
-                    const pnlVal = Number(data.y);
-                    const formattedPnl = formatUsd(pnlVal, 2);
-                    return `
-                        <div class="chart-tooltip-card px-2.5 py-1.5 rounded text-xs">
-                            <div class="font-bold">${safeSymbol}</div>
-                            <div class="muted-copy">Time: ${safeTime}</div>
-                            <div class="${Number.isFinite(pnlVal) && pnlVal >= 0 ? 'text-emerald-400' : 'text-red-400'} font-mono">PnL: ${escapeHtml(formattedPnl)}</div>
-                        </div>
-                    `;
-                }
-            }
+            tooltip: buildDurationTooltip(mode)
         };
 
         durationChartInstance = new ApexCharts(container, options);
@@ -756,7 +909,7 @@
         }
 
         const isDark = document.body.classList.contains('dark-mode');
-        const axisLabelColor = isDark ? '#94a3b8' : '#64748b';
+        const { mode, borderColor, axisLabelColor } = getChartThemePalette(isDark);
         // 2. Configure Chart
         const options = {
             chart: {
@@ -766,7 +919,7 @@
                 fontFamily: 'Space Mono',
                 background: 'transparent'
             },
-            theme: { mode: isDark ? 'dark' : 'light' },
+            theme: { mode },
             series: [{
                 name: 'Net PnL',
                 data: hourlyPnL
@@ -791,44 +944,14 @@
             },
             dataLabels: { enabled: false },
             grid: {
-                borderColor: isDark ? '#334155' : '#e2e8f0',
+                borderColor,
                 strokeDashArray: 4,
                 yaxis: { lines: { show: true } },
                 xaxis: { lines: { show: false } }
             },
-            xaxis: {
-                categories: Array.from({ length: 24 }, (_, i) => i),
-                labels: {
-                    style: { colors: axisLabelColor, fontSize: '11px' },
-                    // Show every 4th hour to avoid clutter (0, 4, 8...)
-                    formatter: function(val) {
-                        return val % 4 === 0 ? val + 'h' : '';
-                    }
-                },
-                axisBorder: { show: false },
-                axisTicks: { show: false }
-            },
-            yaxis: {
-                labels: {
-                    style: { colors: axisLabelColor, fontSize: '11px' },
-                    formatter: (val) => {
-                        const n = Number(val);
-                        if (!Number.isFinite(n)) return '--';
-                        return n >= 1000 || n <= -1000
-                            ? (n / 1000).toFixed(1) + 'k'
-                            : n.toFixed(0);
-                    }
-                }
-            },
-            tooltip: {
-                theme: isDark ? 'dark' : 'light',
-                y: {
-                    formatter: function (val) {
-                        const n = Number(val);
-                        return Number.isFinite(n) ? "$" + n.toLocaleString() : '--';
-                    }
-                }
-            }
+            xaxis: buildHourlyXAxis(axisLabelColor),
+            yaxis: buildHourlyYAxis(axisLabelColor),
+            tooltip: buildHourlyTooltip(mode)
         };
 
         hourlyChartInstance = new ApexCharts(container, options);
@@ -855,12 +978,16 @@
             // Fallback for YYYY-MM-DD or other formats
             return raw.substring(5);
         });
+        latestDailyDates = dates;
         const tradeCounts = recentData.map(d => toFiniteNumber(d?.trade_count, 0));
         const totalAmounts = recentData.map(d => toFiniteNumber(d?.total_amount, 0));
 
+        const isDark = document.body.classList.contains('dark-mode');
+        const { mode, borderColor, axisLabelColor, legendLabelColor } = getChartThemePalette(isDark);
+
         if (dailyTradesChartInstance) {
             dailyTradesChartInstance.updateOptions({
-                xaxis: { categories: dates },
+                xaxis: buildDailyTradesXAxis(dates, axisLabelColor),
                 series: [
                     { name: '开单数量', type: 'column', data: tradeCounts },
                     { name: '开单金额', type: 'line', data: totalAmounts }
@@ -869,8 +996,6 @@
             return;
         }
 
-        const isDark = document.body.classList.contains('dark-mode');
-        const axisLabelColor = isDark ? '#94a3b8' : '#64748b';
         const options = {
             chart: {
                 type: 'line',
@@ -879,7 +1004,7 @@
                 fontFamily: 'Space Mono',
                 background: 'transparent'
             },
-            theme: { mode: isDark ? 'dark' : 'light' },
+            theme: { mode },
             series: [
                 {
                     name: '开单数量',
@@ -904,70 +1029,19 @@
                 }
             },
             dataLabels: { enabled: false },
-            tooltip: {
-                theme: isDark ? 'dark' : 'light',
-                shared: true,
-                intersect: false,
-                y: {
-                    formatter: function (val, { seriesIndex }) {
-                        if (val === undefined || val === null) return '';
-                        const n = Number(val);
-                        if (!Number.isFinite(n)) return '--';
-                        if (seriesIndex === 0) return n.toFixed(0) + ' 笔';
-                        return '$' + n.toLocaleString();
-                    }
-                }
-            },
+            tooltip: buildDailyTradesTooltip(mode),
             grid: {
-                borderColor: isDark ? '#334155' : '#e2e8f0',
+                borderColor,
                 strokeDashArray: 4
             },
-            xaxis: {
-                categories: dates,
-                labels: {
-                    style: { colors: axisLabelColor, fontSize: '9px' },
-                    rotate: -45,
-                    rotateAlways: true
-                },
-                axisBorder: { show: false },
-                axisTicks: { show: false }
-            },
-            yaxis: [
-                {
-                    title: {
-                        text: '数量',
-                        style: { color: '#0ea5e9', fontSize: '11px' }
-                    },
-                    labels: {
-                        style: { colors: axisLabelColor, fontSize: '11px' },
-                        formatter: (val) => {
-                            const n = Number(val);
-                            return Number.isFinite(n) ? n.toFixed(0) : '--';
-                        }
-                    }
-                },
-                {
-                    opposite: true,
-                    title: {
-                        text: '金额',
-                        style: { color: '#f59e0b', fontSize: '11px' }
-                    },
-                    labels: {
-                        style: { colors: axisLabelColor, fontSize: '11px' },
-                        formatter: (val) => {
-                            const n = Number(val);
-                            if (!Number.isFinite(n)) return '--';
-                            return n >= 1000 ? (n / 1000).toFixed(0) + 'k' : n.toFixed(0);
-                        }
-                    }
-                }
-            ],
+            xaxis: buildDailyTradesXAxis(dates, axisLabelColor),
+            yaxis: buildDailyTradesYAxes(axisLabelColor),
             legend: {
                 show: true,
                 position: 'top',
                 horizontalAlign: 'right',
                 fontSize: '11px',
-                labels: { colors: isDark ? '#94a3b8' : '#4b5563' },
+                labels: { colors: legendLabelColor },
                 markers: { width: 8, height: 8 }
             }
         };
@@ -1030,26 +1104,26 @@
 
                     return `
                         <tr class="table-row hover:bg-white/5 transition-colors border-b border-gray-800">
-                            <td class="px-6 py-4">
+                            <td class="px-2.5 py-3 whitespace-nowrap">
                                 <div class="text-white font-bold">${safeTimeStr}</div>
                                 <div class="text-[11px] text-gray-500">${safeDateStr}</div>
                             </td>
-                            <td class="px-6 py-4 font-bold text-cyan-400">${safeSymbol}</td>
-                            <td class="px-6 py-4 text-xs font-mono">${safeHoldingTime}</td>
-                            <td class="px-6 py-4">
-                                <span class="${t?.side === 'LONG' ? 'text-green-400 border-green-500/30' : 'text-red-400 border-red-500/30'} text-xs border px-1 rounded">
+                            <td class="px-2.5 py-3 font-bold text-cyan-400 whitespace-nowrap">${safeSymbol}</td>
+                            <td class="px-2.5 py-3 text-xs font-mono whitespace-nowrap">${safeHoldingTime}</td>
+                            <td class="px-2.5 py-3 whitespace-nowrap">
+                                <span class="${t?.side === 'LONG' ? 'text-green-400 border-green-500/30' : 'text-red-400 border-red-500/30'} text-[11px] border px-1 rounded">
                                     ${safeSide}
                                 </span>
                             </td>
-                            <td class="px-6 py-4 text-xs font-mono">${safeEntryPrice} → ${safeExitPrice}</td>
-                            <td class="px-6 py-4 text-right font-mono ${isWin ? 'text-green-400' : 'text-red-500'}">
+                            <td class="px-2.5 py-3 text-[11px] font-mono tabular-nums whitespace-nowrap">${safeEntryPrice} → ${safeExitPrice}</td>
+                            <td class="px-2.5 py-3 text-right text-xs font-mono tabular-nums whitespace-nowrap ${isWin ? 'text-green-400' : 'text-red-500'}">
                                 ${isWin ? '+' : ''}${safePnlNet}
                             </td>
-                            <td class="px-6 py-4 text-right font-mono ${isWin ? 'text-green-400' : 'text-red-500'}">
+                            <td class="px-2.5 py-3 text-right text-xs font-mono tabular-nums whitespace-nowrap ${isWin ? 'text-green-400' : 'text-red-500'}">
                                 ${safeReturnRate}
                             </td>
-                            <td class="px-6 py-4 text-center">
-                                <span class="text-[11px] px-2 py-1 rounded ${isWin ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'}">
+                            <td class="px-2.5 py-3 text-center whitespace-nowrap">
+                                <span class="text-[11px] px-1.5 py-0.5 rounded ${isWin ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'}">
                                     ${isWin ? 'WIN' : 'LOSS'}
                                 </span>
                             </td>
@@ -1057,7 +1131,6 @@
                     `;
                 });
                 tbody.replaceChildren(htmlToFragment(rows.join('')));
-                createIconsIn(tbody);
             }
             if (mobileToggleWrap) mobileToggleWrap.classList.add('hidden');
             return;
@@ -1131,7 +1204,6 @@
                 `;
             });
             mobileContainer.replaceChildren(htmlToFragment(cards.join('')));
-            createIconsIn(mobileContainer);
         }
 
         if (mobileToggleWrap && mobileToggleBtn) {

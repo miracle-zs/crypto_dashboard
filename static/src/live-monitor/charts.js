@@ -92,6 +92,25 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
         return chartTimeFormatter.format(ts);
     };
 
+    function buildAxisOptions(isDark, yAxisFormatter) {
+        const axisLabelColor = isDark ? '#94a3b8' : '#64748b';
+        return {
+            xaxis: {
+                type: 'datetime',
+                labels: {
+                    style: { colors: axisLabelColor, fontSize: '10px' },
+                    formatter: formatXAxisLabel,
+                },
+            },
+            yaxis: {
+                labels: {
+                    formatter: yAxisFormatter,
+                    style: { colors: axisLabelColor, fontSize: '10px' },
+                },
+            },
+        };
+    }
+
     function buildFinalAnnotations(state, isDark) {
         if (!state || !state.showMarkers) {
             return { xaxis: [], yaxis: [], points: [] };
@@ -210,25 +229,14 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
         const themeMode = isDark ? 'dark' : 'light';
         const gridColor = isDark ? '#334155' : '#cbd5e1';
         const legendColor = isDark ? '#a1a1aa' : '#4b5563';
-        const axisLabelColor = isDark ? '#94a3b8' : '#64748b';
 
         if (chart) {
+            const axisOptions = buildAxisOptions(isDark, latestYAxisFormatter);
             const updatePayload = {
                 theme: { mode: themeMode },
                 grid: { borderColor: gridColor },
                 legend: { labels: { colors: legendColor } },
-                xaxis: {
-                    labels: {
-                        style: { colors: axisLabelColor, fontSize: '10px' },
-                        formatter: formatXAxisLabel,
-                    },
-                },
-                yaxis: {
-                    labels: {
-                        formatter: latestYAxisFormatter,
-                        style: { colors: axisLabelColor, fontSize: '10px' },
-                    },
-                },
+                ...axisOptions,
             };
             if (latestAnnotationState) {
                 updatePayload.annotations = buildFinalAnnotations(latestAnnotationState, isDark);
@@ -486,7 +494,6 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
         };
 
         const isDark = document.documentElement.classList.contains('dark-mode');
-        const axisLabelColor = isDark ? '#94a3b8' : '#64748b';
         const finalAnnotations = buildFinalAnnotations(latestAnnotationState, isDark);
 
         const yAxisFormatter = currentView === 'percent'
@@ -501,6 +508,7 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
                 return `$${num.toLocaleString()}`;
             });
         latestYAxisFormatter = yAxisFormatter;
+        const axisOptions = buildAxisOptions(isDark, yAxisFormatter);
 
         if (!chart) {
             const themeMode = isDark ? 'dark' : 'light';
@@ -510,14 +518,7 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
                 chart: { type: 'area', height: '100%', background: 'transparent', toolbar: { show: false } },
                 theme: { mode: themeMode },
                 series: chartSeries,
-                xaxis: {
-                    type: 'datetime',
-                    labels: {
-                        style: { colors: axisLabelColor, fontSize: '10px' },
-                        formatter: formatXAxisLabel,
-                    },
-                },
-                yaxis: { labels: { formatter: yAxisFormatter, style: { colors: axisLabelColor, fontSize: '10px' } } },
+                ...axisOptions,
                 stroke: {
                     curve: 'smooth',
                     width: showIdeal ? [2, 3] : [2],
@@ -554,13 +555,7 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
         } else {
             chart.updateOptions({
                 series: chartSeries,
-                xaxis: {
-                    labels: {
-                        style: { colors: axisLabelColor, fontSize: '10px' },
-                        formatter: formatXAxisLabel,
-                    },
-                },
-                yaxis: { labels: { formatter: yAxisFormatter, style: { colors: axisLabelColor, fontSize: '10px' } } },
+                ...axisOptions,
                 annotations: finalAnnotations,
                 stroke: {
                     curve: 'smooth',

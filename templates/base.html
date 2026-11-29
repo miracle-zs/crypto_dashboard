@@ -30,7 +30,7 @@
             'metrics': '慢就是快 · 量化指标字典',
             'logs': '慢就是快 · 系统日志'
         } %}
-        <div class="flex flex-col gap-1 min-w-0">
+        <div class="brand-block flex flex-col gap-1 min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
                 <h1 class="brand-title">{% block page_title %}{{ page_titles.get(active_nav, '慢就是快') }}{% endblock %}</h1>
                 <span id="connection-status-pill" class="status-pill">
@@ -38,7 +38,7 @@
                     <span id="connection-status-text">ONLINE</span>
                 </span>
             </div>
-            <div class="brand-sub truncate">{% block page_subtitle %}CRYPTO SHORTING COCKPIT{% endblock %}</div>
+            <div class="brand-sub">{% block page_subtitle %}CRYPTO SHORTING COCKPIT{% endblock %}</div>
         </div>
 
         {% set current_path = request.url.path if request is defined else '' %}

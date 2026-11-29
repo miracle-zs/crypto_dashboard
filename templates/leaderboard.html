@@ -64,21 +64,21 @@
                     </div>
 
                     <div class="hidden md:block overflow-x-auto core-board-table-wrap" tabindex="0" role="region" aria-label="Gainers Top N Leaderboard Table">
-                        <table class="leader-table w-full text-left text-sm min-w-[780px]">
+                        <table class="leader-table w-full text-left text-xs xl:text-[13px] min-w-[600px] xl:min-w-0">
                             <caption class="sr-only">当日涨幅排序 Top N 榜单</caption>
                             <thead>
                             <tr>
-                                <th scope="col" class="px-4 py-3">Rank</th>
-                                <th scope="col" class="px-4 py-3">Symbol</th>
-                                <th scope="col" class="px-4 py-3 text-right">Price</th>
-                                <th scope="col" class="px-4 py-3 text-right">Change</th>
-                                <th scope="col" class="px-4 py-3 text-right">Drawdown 7D High</th>
-                                <th scope="col" class="px-4 py-3 text-right">Drawdown Window High</th>
-                                <th scope="col" class="px-4 py-3 text-right">24h Quote Volume</th>
+                                <th scope="col" class="px-2.5 py-2.5 whitespace-nowrap">Rank</th>
+                                <th scope="col" class="px-2.5 py-2.5 whitespace-nowrap">Symbol</th>
+                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap">Price</th>
+                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap">Change</th>
+                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap" title="Drawdown from 7D High">7D DD</th>
+                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap" title="Drawdown from Window High">Win DD</th>
+                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap" title="24h Quote Volume">24h Vol</th>
                             </tr>
                             </thead>
                             <tbody id="leaderboard-body">
-                                <tr class="animate-pulse"><td class="px-4 py-3" colspan="7"><div class="h-4 skeleton-bar rounded w-full"></div></td></tr>
+                                <tr class="animate-pulse"><td class="px-2.5 py-2.5" colspan="7"><div class="h-4 skeleton-bar rounded w-full"></div></td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -104,20 +104,20 @@
                     </div>
 
                     <div class="hidden md:block overflow-x-auto core-board-table-wrap" tabindex="0" role="region" aria-label="Losers Top N Leaderboard Table">
-                        <table class="leader-table w-full text-left text-sm min-w-[680px]">
+                        <table class="leader-table w-full text-left text-xs xl:text-[13px] min-w-[540px] xl:min-w-0">
                             <caption class="sr-only">当日跌幅排序 Top N 榜单</caption>
                             <thead>
                             <tr>
-                                <th scope="col" class="px-4 py-3">Rank</th>
-                                <th scope="col" class="px-4 py-3">Symbol</th>
-                                <th scope="col" class="px-4 py-3 text-right">Price</th>
-                                <th scope="col" class="px-4 py-3 text-right">Change</th>
-                                <th scope="col" class="px-4 py-3 text-right">24h Quote Volume</th>
-                                <th scope="col" class="px-4 py-3">Prev Gainer</th>
+                                <th scope="col" class="px-2.5 py-2.5 whitespace-nowrap">Rank</th>
+                                <th scope="col" class="px-2.5 py-2.5 whitespace-nowrap">Symbol</th>
+                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap">Price</th>
+                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap">Change</th>
+                                <th scope="col" class="px-2.5 py-2.5 text-right whitespace-nowrap" title="24h Quote Volume">24h Vol</th>
+                                <th scope="col" class="px-2.5 py-2.5 whitespace-nowrap">Prev Gainer</th>
                             </tr>
                             </thead>
                             <tbody id="losers-body">
-                                <tr class="animate-pulse"><td class="px-4 py-3" colspan="6"><div class="h-4 skeleton-bar rounded w-full"></div></td></tr>
+                                <tr class="animate-pulse"><td class="px-2.5 py-2.5" colspan="6"><div class="h-4 skeleton-bar rounded w-full"></div></td></tr>
                             </tbody>
                         </table>
                     </div>

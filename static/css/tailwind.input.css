@@ -106,19 +106,42 @@ body::after {
 }
 
 /* Header & Navigation */
+.brand-block {
+    min-width: 0;
+}
+
 .brand-title {
     font-weight: 800;
     letter-spacing: 0.04em;
     line-height: 1.1;
-    font-size: clamp(1.5rem, 2.2vw, 2.25rem);
+    font-size: clamp(1.125rem, 1.75vw, 1.875rem);
+    white-space: nowrap;
 }
 
 .brand-sub {
     color: var(--muted);
     font-weight: 600;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     font-size: 0.6875rem;
+    line-height: 1.3;
+}
+
+@media (min-width: 1024px) {
+    .brand-block {
+        flex-shrink: 0;
+    }
+
+    .brand-sub {
+        letter-spacing: 0.1em;
+        white-space: nowrap;
+    }
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+    .nav-link {
+        padding: 6px 10px;
+    }
 }
 
 .theme-toggle {
@@ -759,6 +782,20 @@ dialog#targetModal::backdrop {
     border-color: rgba(220, 38, 38, 0.35) !important;
 }
 
+html.dark-mode .theme-brutal .bg-rose-500\/10.text-rose-400,
+body.dark-mode .theme-brutal .bg-rose-500\/10.text-rose-400,
+html.dark-mode .theme-brutal .bg-red-500\/10.text-red-400,
+body.dark-mode .theme-brutal .bg-red-500\/10.text-red-400,
+html.dark-mode .risk-bad,
+body.dark-mode .risk-bad,
+html.dark-mode .risk-pill.bad,
+body.dark-mode .risk-pill.bad {
+    background-color: rgba(239, 68, 68, 0.18) !important;
+    border-color: rgba(252, 165, 165, 0.55) !important;
+    color: #fecaca !important;
+    animation: none;
+}
+
 .theme-brutal .bg-cyan-600,
 .theme-brutal .bg-cyan-700 {
     background-color: var(--accent) !important;
@@ -1005,11 +1042,14 @@ dialog#targetModal::backdrop {
 }
 
 .board-switch-btn.active,
+.rebound-tab-btn.active,
+.metric-tab-btn.active,
 .rebound-tab-btn[aria-selected="true"],
 .metric-tab-btn[aria-selected="true"] {
     background: var(--accent);
     color: #111827;
     border-color: var(--border);
+    box-shadow: none;
 }
 
 .metric-tabs {
@@ -1017,6 +1057,7 @@ dialog#targetModal::backdrop {
     flex-wrap: nowrap;
     overflow-x: auto;
     gap: 8px;
+    padding: 4px;
     scrollbar-width: none;
 }
 .metric-tabs::-webkit-scrollbar {

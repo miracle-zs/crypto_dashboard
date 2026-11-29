@@ -2,7 +2,6 @@ export function createReviewAndWatch({
     escapeHtml,
     fetchJson,
     adminFetch,
-    createIconsIn,
     htmlToFragment,
     isDesktopViewport,
     sharedFormatPct,
@@ -375,7 +374,6 @@ export function createReviewAndWatch({
                 `;
             }).join('');
             cardsEl.replaceChildren(htmlToFragment(cardsHtml));
-            createIconsIn(cardsEl);
             return;
         }
 
@@ -457,7 +455,6 @@ export function createReviewAndWatch({
             `;
         }).join('');
         tbody.replaceChildren(htmlToFragment(rowsHtml));
-        createIconsIn(tbody);
     }
 
     async function fetchNoonReviewHistory() {

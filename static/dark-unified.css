@@ -106,11 +106,37 @@ body.dark-mode {
     background-image: radial-gradient(circle at 50% -10%, #141414 0%, #0a0a0a 58%, #050505 100%);
 }
 
+:is(html.dark-mode, :root.dark-mode) body::before,
+body.dark-mode::before {
+    background: none;
+    opacity: 0;
+}
+
+:is(html.dark-mode, :root.dark-mode) body::after,
+body.dark-mode::after {
+    background-image:
+        linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+    opacity: 0.35;
+}
+
 @media (prefers-color-scheme: dark) {
     :root:not(.light-mode):has(> head > meta[name="color-scheme"][content="light dark"]) body {
         background-color: #050505;
         color: #eaeaea;
         background-image: radial-gradient(circle at 50% -10%, #141414 0%, #0a0a0a 58%, #050505 100%);
+    }
+
+    :root:not(.light-mode):has(> head > meta[name="color-scheme"][content="light dark"]) body::before {
+        background: none;
+        opacity: 0;
+    }
+
+    :root:not(.light-mode):has(> head > meta[name="color-scheme"][content="light dark"]) body::after {
+        background-image:
+            linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+        opacity: 0.35;
     }
 }
 

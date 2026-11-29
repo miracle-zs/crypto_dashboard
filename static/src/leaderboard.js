@@ -632,13 +632,13 @@
             if (desktop) {
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td class="px-4 py-3 font-mono">${idx + 1}</td>
-                    <td class="px-4 py-3 font-semibold">${safeSymbol} ${held}</td>
-                    <td class="px-4 py-3 text-right font-mono">${formatPrice(row.last_price ?? row.price)}</td>
-                    <td class="px-4 py-3 text-right ${changeClass} font-bold">${safeChange}</td>
-                    <td class="px-4 py-3 text-right font-mono ${dd7Class}">${formatPercent(row.drawdown_from_7d_high_pct)}</td>
-                    <td class="px-4 py-3 text-right font-mono ${ddWindowClass}">${formatPercent(row.drawdown_from_window_high_pct)}</td>
-                    <td class="px-4 py-3 text-right font-mono">${formatVolume(row.volume)}</td>
+                    <td class="px-2.5 py-2.5 font-mono whitespace-nowrap">${idx + 1}</td>
+                    <td class="px-2.5 py-2.5 font-semibold whitespace-nowrap">${safeSymbol} ${held}</td>
+                    <td class="px-2.5 py-2.5 text-right font-mono whitespace-nowrap">${formatPrice(row.last_price ?? row.price)}</td>
+                    <td class="px-2.5 py-2.5 text-right ${changeClass} font-bold whitespace-nowrap">${safeChange}</td>
+                    <td class="px-2.5 py-2.5 text-right font-mono whitespace-nowrap ${dd7Class}">${formatPercent(row.drawdown_from_7d_high_pct)}</td>
+                    <td class="px-2.5 py-2.5 text-right font-mono whitespace-nowrap ${ddWindowClass}">${formatPercent(row.drawdown_from_window_high_pct)}</td>
+                    <td class="px-2.5 py-2.5 text-right font-mono whitespace-nowrap">${formatVolume(row.volume)}</td>
                 `;
                 fragment.appendChild(tr);
             } else {
@@ -714,12 +714,12 @@
             if (desktop) {
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td class="px-4 py-3 font-mono">${idx + 1}</td>
-                    <td class="px-4 py-3 font-semibold">${safeSymbol} ${held}</td>
-                    <td class="px-4 py-3 text-right font-mono">${formatPrice(row.last_price ?? row.price)}</td>
-                    <td class="px-4 py-3 text-right ${changeClass} font-bold">${safeChange}</td>
-                    <td class="px-4 py-3 text-right font-mono">${formatVolume(row.volume)}</td>
-                    <td class="px-4 py-3">${reversal}</td>
+                    <td class="px-2.5 py-2.5 font-mono whitespace-nowrap">${idx + 1}</td>
+                    <td class="px-2.5 py-2.5 font-semibold whitespace-nowrap">${safeSymbol} ${held}</td>
+                    <td class="px-2.5 py-2.5 text-right font-mono whitespace-nowrap">${formatPrice(row.last_price ?? row.price)}</td>
+                    <td class="px-2.5 py-2.5 text-right ${changeClass} font-bold whitespace-nowrap">${safeChange}</td>
+                    <td class="px-2.5 py-2.5 text-right font-mono whitespace-nowrap">${formatVolume(row.volume)}</td>
+                    <td class="px-2.5 py-2.5 whitespace-nowrap">${reversal}</td>
                 `;
                 fragment.appendChild(tr);
             } else {
@@ -1070,15 +1070,23 @@
                 return;
             }
 
-            metricTop.textContent = data.top ?? '--';
-            metricDate.textContent = data.snapshot_date || '--';
-            metricTime.textContent = (data.snapshot_time || '').split(' ').slice(1).join(' ') || '--';
+            if (metricTop) {
+                metricTop.textContent = (data.top !== null && data.top !== undefined && data.top !== '') ? data.top : '--';
+            }
+            if (metricDate) {
+                metricDate.textContent = data.snapshot_date || '--';
+            }
+            if (metricTime) {
+                metricTime.textContent = (data.snapshot_time || '').split(' ').slice(1).join(' ') || '--';
+            }
             const gainersTopCount = Number(data.gainers_top_count ?? data.top ?? 0);
             const losersTopCount = Number(data.losers_top_count ?? (data.losers_rows || []).length ?? 0);
             if (gainersTitle) gainersTitle.textContent = `GAINERS TOP ${gainersTopCount || 'N'}`;
             if (losersTitle) losersTitle.textContent = `LOSERS TOP ${losersTopCount || 'N'}`;
-            statusText.textContent = `快照日期: ${data.snapshot_date} · 计算区间: ${data.window_start_utc} UTC 至快照时刻`;
-            lastUpdated.textContent = data.snapshot_time || '--';
+            statusText.textContent = `快照日期: ${data.snapshot_date || '--'} · 计算区间: ${data.window_start_utc || '--'} UTC 至快照时刻`;
+            if (lastUpdated) {
+                lastUpdated.textContent = data.snapshot_time || '--';
+            }
 
             const rows = data.rows || [];
             const losersRows = data.losers_rows || [];

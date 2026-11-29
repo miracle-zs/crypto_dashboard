@@ -120,7 +120,6 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         escapeHtml,
         fetchJson,
         adminFetch,
-        createIconsIn,
         htmlToFragment,
         isDesktopViewport,
         sharedFormatPct,

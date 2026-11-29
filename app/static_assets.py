@@ -14,7 +14,12 @@ def get_templates() -> Jinja2Templates:
 
 
 @lru_cache(maxsize=256)
-def _hash_static_asset(project_root: Path, normalized_path: str) -> str:
+def _hash_static_asset(
+    project_root: Path,
+    normalized_path: str,
+    mtime_ns: int = 0,
+    file_size: int = 0,
+) -> str:
     root_resolved = project_root.resolve()
     file_path = (root_resolved / normalized_path.lstrip("/")).resolve()
     if not file_path.is_relative_to(root_resolved) or not file_path.is_file():
@@ -26,7 +31,12 @@ def _hash_static_asset(project_root: Path, normalized_path: str) -> str:
 def static_asset_url(path: str) -> str:
     """Return a content-hashed static asset URL, or the bare path if missing."""
     normalized = path if path.startswith("/") else f"/{path}"
-    return _hash_static_asset(PROJECT_ROOT, normalized)
+    root_resolved = PROJECT_ROOT.resolve()
+    file_path = (root_resolved / normalized.lstrip("/")).resolve()
+    if not file_path.is_relative_to(root_resolved) or not file_path.is_file():
+        return normalized
+    stat = file_path.stat()
+    return _hash_static_asset(PROJECT_ROOT, normalized, stat.st_mtime_ns, stat.st_size)
 
 
 def page_asset_context(page_js_path: str, *, include_apexcharts: bool = False) -> dict[str, str]:
