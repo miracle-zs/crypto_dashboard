@@ -35,3 +35,23 @@ def test_get_balance_history_downsamples_large_result_sets(tmp_path):
     # First point and last point must be preserved
     assert results[0]["balance"] == 1000.0
     assert results[-1]["balance"] == 3999.0
+
+
+def test_sampling_orders_ties_skips_deleted_ids_and_keeps_last_once(tmp_path):
+    db = Database(str(tmp_path / "sparse.db"))
+    repo = TradeReadRepository(db)
+    conn = db._get_connection()
+    try:
+        conn.executemany(
+            "INSERT INTO balance_history(id, timestamp, balance) VALUES (?, ?, ?)",
+            [(i * 7, f"2026-01-01 00:00:0{i // 2}", i) for i in range(12, 0, -1)],
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    for end, expected in [("04", [2, 5, 8, 9]), ("05", [2, 5, 8, 11])]:
+        points = repo.get_balance_history(
+            start_time="2026-01-01 00:00:01", end_time=f"2026-01-01 00:00:{end}", max_points=3
+        )
+        assert [point["balance"] for point in points] == expected

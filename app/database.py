@@ -1,14 +1,32 @@
 """
 数据库持久化层 - 使用SQLite存储交易数据
 """
-import sqlite3
-import pandas as pd
 import os
-from pathlib import Path
+import sqlite3
 import threading
+import weakref
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+import pandas as pd
+
 from app.logger import logger
 from app.core.database_schema import init_database_schema
 from app.core.read_model import get_read_model
+
+
+class _Reader:
+    """One read-only handle per thread, released on thread or database teardown."""
+
+    def __init__(self, path: str):
+        # Database teardown can close the handle from a different thread.
+        self.connection = sqlite3.connect(
+            Path(path).resolve().as_uri() + "?mode=ro", uri=True, check_same_thread=False
+        )
+        weakref.finalize(self, self.connection.close)
+        self.connection.row_factory = sqlite3.Row
+        self.connection.execute("PRAGMA temp_store=MEMORY")
 
 
 class Database:
@@ -23,6 +41,7 @@ class Database:
             db_path = project_root / "data" / "trades.db"
 
         self.db_path = str(db_path)
+        self._readers = threading.local()
 
         # 确保数据目录存在
         dir_name = os.path.dirname(self.db_path)
@@ -53,6 +72,17 @@ class Database:
         conn.execute("PRAGMA synchronous=NORMAL;")
         conn.execute("PRAGMA temp_store=MEMORY;")
         return conn
+
+    @contextmanager
+    def read_cursor(self) -> Iterator[sqlite3.Cursor]:
+        """Reuse SQLite statements on the owning thread. End each read at cursor close."""
+        if not hasattr(self._readers, "reader"):
+            self._readers.reader = _Reader(self.db_path)
+        cursor = self._readers.reader.connection.cursor()
+        try:
+            yield cursor
+        finally:
+            cursor.close()
 
     def _init_database(self):
         """初始化数据库表结构"""

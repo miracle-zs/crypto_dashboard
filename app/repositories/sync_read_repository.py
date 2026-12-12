@@ -8,14 +8,10 @@ class SyncReadRepository:
         self.trade_repo = TradeRepository(db) if db is not None else None
 
     def get_last_entry_time(self):
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+        with self.db.read_cursor() as cursor:
             cursor.execute("SELECT MAX(entry_time) FROM trades")
             row = cursor.fetchone()
             return row[0] if row and row[0] else None
-        finally:
-            conn.close()
 
     def get_symbol_sync_watermarks(self, symbols):
         if not symbols:
@@ -24,9 +20,7 @@ class SyncReadRepository:
         normalized = [str(symbol).upper() for symbol in symbols]
         placeholders = ",".join("?" for _ in normalized)
 
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+        with self.db.read_cursor() as cursor:
             cursor.execute(
                 f"""
                 SELECT symbol, last_success_end_ms
@@ -36,8 +30,6 @@ class SyncReadRepository:
                 tuple(normalized),
             )
             rows = cursor.fetchall()
-        finally:
-            conn.close()
 
         watermarks = {symbol: None for symbol in normalized}
         for row in rows:
@@ -45,9 +37,8 @@ class SyncReadRepository:
         return watermarks
 
     def get_sync_cursor(self, stream: str, symbol: str = ""):
-        conn = self.db._get_connection()
-        try:
-            row = conn.execute(
+        with self.db.read_cursor() as cursor:
+            row = cursor.execute(
                 """
                 SELECT last_id, last_time_ms
                 FROM sync_cursors
@@ -55,8 +46,6 @@ class SyncReadRepository:
                 """,
                 (str(stream), str(symbol or "").upper()),
             ).fetchone()
-        finally:
-            conn.close()
         if not row:
             return None
         return {
@@ -69,9 +58,8 @@ class SyncReadRepository:
         if not normalized:
             return {}
         placeholders = ",".join("?" for _ in normalized)
-        conn = self.db._get_connection()
-        try:
-            rows = conn.execute(
+        with self.db.read_cursor() as cursor:
+            rows = cursor.execute(
                 f"""
                 SELECT symbol, last_id, last_time_ms
                 FROM sync_cursors
@@ -79,8 +67,6 @@ class SyncReadRepository:
                 """,
                 (str(stream), *normalized),
             ).fetchall()
-        finally:
-            conn.close()
         result = {symbol: None for symbol in normalized}
         for row in rows:
             result[str(row["symbol"])] = {
@@ -96,9 +82,7 @@ class SyncReadRepository:
         return self.trade_repo.recompute_trade_summary()
 
     def get_sync_status(self):
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+        with self.db.read_cursor() as cursor:
             cursor.execute(
                 """
                 SELECT
@@ -115,13 +99,9 @@ class SyncReadRepository:
             )
             row = cursor.fetchone()
             return dict(row) if row else {}
-        finally:
-            conn.close()
 
     def list_sync_run_logs(self, limit: int = 100):
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+        with self.db.read_cursor() as cursor:
             cursor.execute(
                 """
                 SELECT
@@ -144,8 +124,6 @@ class SyncReadRepository:
             )
             rows = cursor.fetchall()
             return [dict(row) for row in rows]
-        finally:
-            conn.close()
 
     def get_open_positions(self):
         return fetch_open_positions(self.db)
@@ -154,9 +132,7 @@ class SyncReadRepository:
         return fetch_open_position_symbols(self.db)
 
     def get_latest_transfer_event_time(self):
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+        with self.db.read_cursor() as cursor:
             cursor.execute(
                 """
                 SELECT MAX(event_time) AS latest_event_time
@@ -168,13 +144,9 @@ class SyncReadRepository:
             if not row or row["latest_event_time"] is None:
                 return None
             return int(row["latest_event_time"])
-        finally:
-            conn.close()
 
     def get_data_quality_summary(self):
-        conn = self.db._get_connection()
-        cursor = conn.cursor()
-        try:
+        with self.db.read_cursor() as cursor:
             cursor.execute(
                 """
                 SELECT
@@ -200,5 +172,3 @@ class SyncReadRepository:
                 "oldest_watermark_ms": row["oldest_watermark_ms"],
                 "newest_watermark_ms": row["newest_watermark_ms"],
             }
-        finally:
-            conn.close()

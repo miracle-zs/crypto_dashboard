@@ -1,5 +1,6 @@
 from pydantic import BaseModel, Field
 from typing import List, Optional, Any
+from typing_extensions import TypedDict
 
 class Trade(BaseModel):
     no: int
@@ -51,12 +52,12 @@ class FundingSummary(BaseModel):
     first_record_ms: Optional[int]
     last_record_ms: Optional[int]
 
-class BalanceHistoryItem(BaseModel):
+class BalanceHistoryItem(TypedDict):
     time: int
     value: float
-    cumulative_equity: Optional[float] = None
-    transfer_amount: Optional[float] = None
-    transfer_count: Optional[int] = None
+    cumulative_equity: Optional[float]
+    transfer_amount: Optional[float]
+    transfer_count: Optional[int]
 
 
 class DailyStats(BaseModel):

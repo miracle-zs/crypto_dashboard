@@ -24,6 +24,7 @@ from app.core.application_context import ApplicationContext
 from app.core.read_model import get_read_model
 from app.database import Database
 from app.main import app
+from app.repositories import trade_aggregates_query
 from app.services import balance_service, positions_service
 
 DASHBOARD = ("status", "summary", "trades?limit=11&offset=0", "trades-aggregates", "daily-stats")
@@ -38,7 +39,8 @@ async def benchmark() -> None:
     ) as client:
         cases = {
             path: (path,) for path in (
-                *DASHBOARD[1:], *MONITOR, "trades?limit=11&offset=11", "trades", "balance-history?time_range=1y"
+                *DASHBOARD, *MONITOR, "trades?limit=11&offset=11", "trades", "balance-history?time_range=1y",
+                "trades-aggregates?window=7d", "trades-aggregates?window=30d"
             )
         }
         cases.update(dashboard=DASHBOARD, monitor=MONITOR)
@@ -92,5 +94,6 @@ if __name__ == "__main__":
             patch.object(balance_api, "datetime", Clock, create=True),
             patch.object(balance_service, "datetime", Clock),
             patch.object(positions_service, "datetime", Clock),
+            patch.object(trade_aggregates_query, "datetime", Clock),
         ):
             asyncio.run(benchmark())

@@ -11,9 +11,8 @@ class TradeReadRepository:
         self.db = db
 
     def get_funding_summary(self):
-        conn = self.db._get_connection()
-        try:
-            row = conn.execute(
+        with self.db.read_cursor() as cursor:
+            row = cursor.execute(
                 """
                 SELECT SUM(income) AS amount, COUNT(*) AS record_count,
                        MIN(time_ms) AS first_record_ms, MAX(time_ms) AS last_record_ms
@@ -23,13 +22,9 @@ class TradeReadRepository:
                 ("binance_futures", "FUNDING_FEE", "USDT"),
             ).fetchone()
             return {"asset": "USDT", **dict(row)}
-        finally:
-            conn.close()
 
     def get_trade_summary(self):
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+        with self.db.read_cursor() as cursor:
             cursor.execute(
                 """
                 SELECT
@@ -57,8 +52,6 @@ class TradeReadRepository:
                 """
             )
             row = cursor.fetchone()
-        finally:
-            conn.close()
 
         if not row:
             return None
@@ -79,22 +72,19 @@ class TradeReadRepository:
         return data
 
     def get_statistics(self):
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+        with self.db.read_cursor() as cursor:
             cursor.execute(
                 """
                 SELECT
-                    COUNT(*) AS total_trades,
-                    MIN(entry_time) AS earliest_trade,
-                    MAX(entry_time) AS latest_trade,
-                    COUNT(DISTINCT symbol) AS unique_symbols
-                FROM trades
+                    (SELECT COUNT(*) FROM trades) AS total_trades,
+                    (SELECT MIN(entry_time) FROM trades) AS earliest_trade,
+                    (SELECT MAX(entry_time) FROM trades) AS latest_trade,
+                    (SELECT COUNT(*) FROM (
+                        SELECT DISTINCT symbol FROM trades WHERE symbol IS NOT NULL
+                    )) AS unique_symbols
                 """
             )
             row = cursor.fetchone()
-        finally:
-            conn.close()
 
         return {
             "total_trades": int(row["total_trades"] or 0) if row else 0,
@@ -104,13 +94,9 @@ class TradeReadRepository:
         }
 
     def get_cached_total_trades(self):
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+        with self.db.read_cursor() as cursor:
             cursor.execute("SELECT total_trades FROM sync_status WHERE id = 1")
             row = cursor.fetchone()
-        finally:
-            conn.close()
         if not row or row["total_trades"] is None:
             return None
         return int(row["total_trades"])
@@ -134,20 +120,16 @@ class TradeReadRepository:
 
     def count_trades(self, symbol: str = None, outcome: str = None) -> int:
         where_sql, params = self._build_trade_filter_sql(symbol=symbol, outcome=outcome)
-        conn = self.db._get_connection()
-        try:
-            row = conn.execute(f"SELECT COUNT(*) AS cnt FROM trades{where_sql}", params).fetchone()
+        with self.db.read_cursor() as cursor:
+            row = cursor.execute(f"SELECT COUNT(*) AS cnt FROM trades{where_sql}", params).fetchone()
             return int(row["cnt"] or 0) if row else 0
-        finally:
-            conn.close()
 
     def get_all_trades(
         self, limit: int | None = None, offset: int = 0,
         symbol: str | None = None, outcome: str | None = None,
     ) -> list[sqlite3.Row]:
         where_sql, filter_params = self._build_trade_filter_sql(symbol=symbol, outcome=outcome)
-        conn = self.db._get_connection()
-        try:
+        with self.db.read_cursor() as cursor:
             base_select = """
                 SELECT no, date, entry_time, exit_time, holding_time, symbol, side,
                        price_change_pct, entry_amount, entry_price, exit_price, qty,
@@ -179,9 +161,7 @@ class TradeReadRepository:
             else:
                 query = f"{base_select} FROM trades{where_sql} ORDER BY entry_time ASC"
 
-            return conn.execute(query, params).fetchall()
-        finally:
-            conn.close()
+            return cursor.execute(query, params).fetchall()
 
     def get_open_positions(self):
         return fetch_open_positions(self.db)
@@ -195,9 +175,7 @@ class TradeReadRepository:
         limit = kwargs.get("limit")
         max_points = kwargs.get("max_points", 1000)
 
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+        with self.db.read_cursor() as cursor:
             where_clauses = ["1=1"]
             params = []
 
@@ -225,19 +203,24 @@ class TradeReadRepository:
 
                 if total_count > max_points * 1.5:
                     step = max(1, round(total_count / max_points))
-                    query = f"""
-                        WITH ranked AS (
-                            SELECT id, ROW_NUMBER() OVER (ORDER BY timestamp, id) AS rn
-                            FROM balance_history
-                            WHERE {where_sql}
-                        )
-                        SELECT b.timestamp, b.balance, b.wallet_balance
-                        FROM ranked JOIN balance_history b ON b.id = ranked.id
-                        WHERE (rn % ?) = 1 OR rn = ?
-                        ORDER BY rn
-                    """
-                    downsample_params = list(params) + [step, total_count]
-                    cursor.execute(query, downsample_params)
+                    # Scan only the timestamp index. Fetch balances for sampled IDs
+                    # in chronological order, including the final point.
+                    cursor.row_factory = None
+                    cursor.execute(
+                        f"SELECT id FROM balance_history WHERE {where_sql} ORDER BY timestamp, id",
+                        params,
+                    )
+                    ids = [
+                        row_id for i, (row_id,) in enumerate(cursor)
+                        if i % step == 0 or i == total_count - 1
+                    ]
+                    cursor.row_factory = sqlite3.Row
+                    placeholders = ",".join("?" for _ in ids)
+                    cursor.execute(
+                        f"SELECT timestamp, balance, wallet_balance FROM balance_history "
+                        f"WHERE id IN ({placeholders}) ORDER BY timestamp, id",
+                        ids,
+                    )
                     rows = cursor.fetchall()
                     return [dict(row) for row in rows]
 
@@ -250,13 +233,9 @@ class TradeReadRepository:
             cursor.execute(query, params)
             rows = cursor.fetchall()
             return [dict(row) for row in reversed(rows)]
-        finally:
-            conn.close()
 
     def get_transfer_timeline(self):
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+        with self.db.read_cursor() as cursor:
             cursor.execute(
                 """
                 SELECT timestamp, amount
@@ -267,13 +246,9 @@ class TradeReadRepository:
             )
             rows = cursor.fetchall()
             return [dict(row) for row in rows]
-        finally:
-            conn.close()
 
     def get_daily_stats(self):
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+        with self.db.read_cursor() as cursor:
             cursor.execute(
                 """
                 SELECT
@@ -316,8 +291,6 @@ class TradeReadRepository:
                 """
             )
             rows = cursor.fetchall()
-        finally:
-            conn.close()
 
         results = []
         for row in rows:
@@ -341,19 +314,13 @@ class TradeReadRepository:
         return results
 
     def get_monthly_target(self):
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+        with self.db.read_cursor() as cursor:
             cursor.execute("SELECT monthly_target FROM user_settings WHERE id = 1")
             row = cursor.fetchone()
             return row["monthly_target"] if row else 30000
-        finally:
-            conn.close()
 
     def get_monthly_pnl(self):
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+        with self.db.read_cursor() as cursor:
             utc8 = timezone(timedelta(hours=8))
             now = datetime.now(utc8)
             month_start = now.strftime("%Y%m01")
@@ -367,8 +334,6 @@ class TradeReadRepository:
             )
             row = cursor.fetchone()
             return float(row["monthly_pnl"]) if row else 0.0
-        finally:
-            conn.close()
 
     def get_trade_aggregates(self, window: str = "all"):
         return fetch_trade_aggregates(self.db, window=window)

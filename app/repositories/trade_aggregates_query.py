@@ -3,9 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 
 def fetch_trade_aggregates(db, window: str = "all"):
-    conn = db._get_connection()
-    try:
-        cursor = conn.cursor()
+    with db.read_cursor() as cursor:
         utc8 = timezone(timedelta(hours=8))
         now = datetime.now(utc8)
         window = str(window or "all").lower()
@@ -17,50 +15,23 @@ def fetch_trade_aggregates(db, window: str = "all"):
         elif window == "30d":
             window_since = (now - timedelta(days=30)).strftime("%Y-%m-%d %H:%M:%S")
 
-        if window_since is not None:
-            source_where = " WHERE exit_time IS NOT NULL AND exit_time >= ? "
-            source_params = (window_since,)
-        else:
-            source_where = ""
-            source_params = ()
-
-        cursor.execute(
-            """
-            SELECT
-                COUNT(*) AS trades_count,
-                COALESCE(MAX(updated_at), '') AS latest_trade_updated_at
-            FROM trades
-            """
-            + source_where,
-            source_params,
-        )
-        source_row = cursor.fetchone()
-        source_trades_count = int(source_row["trades_count"] or 0) if source_row else 0
-        source_latest_updated_at = str(source_row["latest_trade_updated_at"] or "")
-
+        source = None
         if window == "all":
-            cursor.execute(
+            source = cursor.execute(
                 """
-                SELECT trades_count, latest_trade_updated_at, payload_json
-                FROM trade_aggregates_cache
-                WHERE id = 1
+                SELECT COUNT(*) AS trades_count, COALESCE(MAX(updated_at), '') AS latest_trade_updated_at
+                FROM trades
                 """
-            )
-            cache_row = cursor.fetchone()
-            if cache_row:
-                cached_payload = cache_row["payload_json"]
-                cache_trades_count = int(cache_row["trades_count"] or 0)
-                cache_latest_updated_at = str(cache_row["latest_trade_updated_at"] or "")
-                if (
-                    cached_payload
-                    and cache_trades_count == source_trades_count
-                    and cache_latest_updated_at == source_latest_updated_at
-                ):
-                    try:
-                        payload = json.loads(cached_payload)
-                        return payload
-                    except Exception:
-                        pass
+            ).fetchone()
+            cached = cursor.execute(
+                """
+                SELECT payload_json FROM trade_aggregates_cache
+                WHERE id = 1 AND trades_count = ? AND latest_trade_updated_at = ?
+                """,
+                (source["trades_count"], source["latest_trade_updated_at"]),
+            ).fetchone()
+            if cached:
+                return json.loads(cached["payload_json"])
 
         # Hourly net pnl (0-23)
         hourly_pnl = [0.0] * 24
@@ -226,8 +197,11 @@ def fetch_trade_aggregates(db, window: str = "all"):
                 "losers": losers,
             },
         }
-        if window == "all":
-            cursor.execute(
+
+    if source is not None:
+        conn = db._get_connection()
+        try:
+            conn.execute(
                 """
                 INSERT INTO trade_aggregates_cache (
                     id, trades_count, latest_trade_updated_at, payload_json, updated_at
@@ -239,12 +213,12 @@ def fetch_trade_aggregates(db, window: str = "all"):
                     updated_at = CURRENT_TIMESTAMP
                 """,
                 (
-                    source_trades_count,
-                    source_latest_updated_at,
+                    source["trades_count"],
+                    source["latest_trade_updated_at"],
                     json.dumps(payload, ensure_ascii=False),
                 ),
             )
-        conn.commit()
-        return payload
-    finally:
-        conn.close()
+            conn.commit()
+        finally:
+            conn.close()
+    return payload

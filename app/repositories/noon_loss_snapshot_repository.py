@@ -35,9 +35,7 @@ class NoonLossSnapshotRepository:
         return data
 
     def get_noon_loss_snapshot_by_date(self, snapshot_date: str):
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+        with self.db.read_cursor() as cursor:
             cursor.execute(
                 """
                 SELECT snapshot_date, snapshot_time, loss_count, total_stop_loss, pct_of_balance, balance, rows_json
@@ -48,16 +46,12 @@ class NoonLossSnapshotRepository:
                 (snapshot_date,),
             )
             row = cursor.fetchone()
-        finally:
-            conn.close()
         if not row:
             return None
         return self._row_to_snapshot(row)
 
     def get_noon_loss_review_snapshot_by_date(self, snapshot_date: str):
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+        with self.db.read_cursor() as cursor:
             cursor.execute(
                 """
                 SELECT
@@ -71,16 +65,12 @@ class NoonLossSnapshotRepository:
                 (snapshot_date,),
             )
             row = cursor.fetchone()
-        finally:
-            conn.close()
         if not row:
             return None
         return self._row_to_snapshot(row)
 
     def list_noon_loss_review_history(self, limit: int = 7) -> List[Dict]:
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+        with self.db.read_cursor() as cursor:
             today = self._today_snapshot_date_utc8()
             cursor.execute(
                 """
@@ -111,8 +101,6 @@ class NoonLossSnapshotRepository:
                 (today, int(limit)),
             )
             rows = cursor.fetchall()
-        finally:
-            conn.close()
 
         result = []
         for row in rows:
@@ -143,9 +131,7 @@ class NoonLossSnapshotRepository:
         return result
 
     def get_noon_loss_review_history_summary(self) -> Dict:
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+        with self.db.read_cursor() as cursor:
             today = self._today_snapshot_date_utc8()
             cursor.execute(
                 """
@@ -167,5 +153,3 @@ class NoonLossSnapshotRepository:
                 "reviewed_count_all": int(row["reviewed_count"] or 0),
                 "delta_sum_all": float(row["delta_sum"] or 0.0),
             }
-        finally:
-            conn.close()

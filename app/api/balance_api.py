@@ -39,7 +39,7 @@ async def get_balance_history(
             db=db, start_time=start.replace(tzinfo=None), end_time=end.replace(tzinfo=None)
         )
         points = history_list.validate_python(data)
-        return points[0].time if points else None, SnapshotResponse(history_list.dump_json(points))
+        return points[0]["time"] if points else None, SnapshotResponse(history_list.dump_json(points))
 
     # A rolling window can lose its first point even without a database write.
     cached = model.get(key, max_age_seconds=30)
