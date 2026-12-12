@@ -1,9 +1,8 @@
 """
 Services module - 从数据库读取交易数据
 """
+from datetime import datetime
 from typing import List, Optional
-
-import pandas as pd
 
 from app.database import Database
 from app.models import Trade, TradeSummary
@@ -48,48 +47,16 @@ class TradeQueryService:
         outcome: Optional[str] = None,
     ) -> List[Trade]:
         """获取交易记录列表"""
-        if symbol is None and outcome is None:
-            df = self.repo.get_all_trades(limit=limit, offset=offset)
-        else:
-            df = self.repo.get_all_trades(limit=limit, offset=offset, symbol=symbol, outcome=outcome)
-
-        if df.empty:
-            return []
-
-        # Vectorize duration calculation to avoid per-row datetime parsing overhead.
-        entry_ts = pd.to_datetime(df["Entry_Time"], format="%Y-%m-%d %H:%M:%S", errors="coerce")
-        exit_ts = pd.to_datetime(df["Exit_Time"], format="%Y-%m-%d %H:%M:%S", errors="coerce")
-        duration_minutes = (
-            (exit_ts - entry_ts).dt.total_seconds().div(60).fillna(0.0).astype(float).tolist()
-        )
-
+        rows = self.repo.get_all_trades(limit=limit, offset=offset, symbol=symbol, outcome=outcome)
         trades = []
-        for row, duration_min in zip(df.itertuples(index=False), duration_minutes):
-            trade = Trade(
-                no=int(row.No),
-                date=str(row.Date),
-                entry_time=str(row.Entry_Time),
-                exit_time=str(row.Exit_Time),
-                holding_time=str(row.Holding_Time),
-                duration_minutes=float(duration_min),
-                symbol=str(row.Symbol),
-                side=str(row.Side),
-                price_change_pct=float(row.Price_Change_Pct),
-                entry_amount=float(row.Entry_Amount),
-                entry_price=float(row.Entry_Price),
-                exit_price=float(row.Exit_Price),
-                qty=float(row.Qty),
-                fees=float(row.Fees),
-                pnl_net=float(row.PNL_Net),
-                close_type=str(row.Close_Type),
-                return_rate=str(row.Return_Rate),
-                open_price=float(row.Open_Price),
-                pnl_before_fees=float(row.PNL_Before_Fees),
-                entry_order_id=int(row.Entry_Order_ID),
-                exit_order_id=str(row.Exit_Order_ID)
-            )
-            trades.append(trade)
-
+        for row in rows:
+            try:
+                duration = datetime.fromisoformat(row["exit_time"]) - datetime.fromisoformat(row["entry_time"])
+                minutes = duration.total_seconds() / 60
+            except ValueError:
+                # Historical imports can contain unparseable timestamps.
+                minutes = 0.0
+            trades.append(Trade(**dict(row), duration_minutes=minutes))
         return trades
 
     def get_daily_stats(self):

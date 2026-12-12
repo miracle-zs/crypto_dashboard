@@ -1,6 +1,7 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from app.logger import logger
+from app.core.read_model import get_read_model
 
 
 class SyncWriteRepository:
@@ -420,7 +421,7 @@ class SyncWriteRepository:
 
     def save_transfer_income(self, **kwargs):
         event_time = int(kwargs["event_time"])
-        ts_str = datetime.utcfromtimestamp(event_time / 1000).strftime("%Y-%m-%d %H:%M:%S.%f")
+        ts_str = datetime.fromtimestamp(event_time / 1000, timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")
 
         conn = self.db._get_connection()
         try:
@@ -444,6 +445,8 @@ class SyncWriteRepository:
             )
             inserted = cursor.rowcount > 0
             conn.commit()
+            if inserted:
+                get_read_model().invalidate(prefix="balance:history:")
             return inserted
         finally:
             conn.close()

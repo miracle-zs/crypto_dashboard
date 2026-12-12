@@ -1,6 +1,8 @@
 import json
 from datetime import datetime, timezone
 
+from app.core.read_model import get_read_model
+
 
 class TradeWriteRepository:
     def __init__(self, db):
@@ -12,9 +14,10 @@ class TradeWriteRepository:
             cursor = conn.cursor()
             cursor.execute(
                 "INSERT INTO balance_history (timestamp, balance, wallet_balance) VALUES (?, ?, ?)",
-                (datetime.now(timezone.utc).replace(tzinfo=None), balance, wallet_balance),
+                (datetime.now(timezone.utc).replace(tzinfo=None).isoformat(sep=" "), balance, wallet_balance),
             )
             conn.commit()
+            get_read_model().invalidate(prefix="balance:history:")
         finally:
             conn.close()
 
@@ -176,6 +179,8 @@ class TradeWriteRepository:
 
             total_deleted = conn.total_changes - before_changes
             conn.commit()
+            if total_deleted:
+                get_read_model().invalidate(prefix="balance:history:")
             return total_deleted
         finally:
             conn.close()

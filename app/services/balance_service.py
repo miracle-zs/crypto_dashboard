@@ -1,38 +1,20 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
-from app.core.async_utils import run_in_thread
 from app.repositories import TradeRepository
 
 
 class BalanceService:
-    async def build_balance_history_response(self, *, db, time_range: str):
+    def build_balance_history_response(self, *, db, start_time: datetime, end_time: datetime) -> list[dict]:
         trade_repo = TradeRepository(db)
-        end_time = datetime.now(timezone.utc).replace(tzinfo=None)
-        start_time = None
-
-        if time_range == "1h":
-            start_time = end_time - timedelta(hours=1)
-        elif time_range == "1d":
-            start_time = end_time - timedelta(days=1)
-        elif time_range == "1w":
-            start_time = end_time - timedelta(weeks=1)
-        elif time_range == "1m":
-            start_time = end_time - timedelta(days=30)
-        elif time_range == "1y":
-            start_time = end_time - timedelta(days=365)
-        else:
-            start_time = end_time - timedelta(hours=2)
-
-        history_data = await run_in_thread(
-            trade_repo.get_balance_history,
+        history_data = trade_repo.get_balance_history(
             start_time=start_time,
-            end_time=end_time,
+            end_time=end_time.isoformat(sep=" "),
             max_points=1000,
         )
         if not history_data:
             return []
 
-        transfers = await run_in_thread(trade_repo.get_transfer_timeline)
+        transfers = trade_repo.get_transfer_timeline()
 
         sorted_transfers = []
         for t in transfers:

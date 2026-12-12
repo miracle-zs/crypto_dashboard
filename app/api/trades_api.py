@@ -1,18 +1,36 @@
 import asyncio
 import math
+from collections.abc import Callable
 from typing import Optional
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response
-from pydantic import BaseModel
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
+from pydantic import BaseModel, TypeAdapter
 
 from app.core.async_utils import run_in_thread
 from app.core.deps import get_db
+from app.core.read_model import get_read_model
+from app.api.responses import SnapshotResponse
 from app.models import DailyStats, FundingSummary, Trade, TradeAggregatesResponse, TradeSummary
 from app.security import require_admin_token
 from app.services import TradeQueryService
 from app.repositories import SyncRepository, TradeRepository
 
 router = APIRouter()
+trade_list = TypeAdapter(list[Trade])
+daily_stats = TypeAdapter(list[DailyStats])
+# The dashboard polls once a minute. Local writes invalidate these snapshots immediately.
+TRADE_CACHE_SECONDS = 120
+
+
+async def trade_snapshot(request: Request, key: str | None, load: Callable[[], SnapshotResponse]) -> Response:
+    if key is None:
+        snapshot = await run_in_thread(load)
+    else:
+        model = get_read_model()
+        snapshot = model.get(key, max_age_seconds=TRADE_CACHE_SECONDS)
+        if snapshot is None:
+            snapshot = await run_in_thread(model.get_or_load, key, load, max_age_seconds=TRADE_CACHE_SECONDS)
+    return snapshot.response(request)
 
 
 class MonthlyTargetPayload(BaseModel):
@@ -56,7 +74,7 @@ async def get_funding_summary(db=Depends(get_db)):
 
 @router.get("/api/trades", response_model=list[Trade])
 async def get_trades(
-    response: Response,
+    request: Request,
     limit: Optional[int] = Query(None, ge=1, le=5000, description="Maximum trades to return"),
     offset: int = Query(0, ge=0, description="Pagination offset"),
     symbol: Optional[str] = Query(None, max_length=32, description="Filter trades by symbol substring"),
@@ -65,25 +83,40 @@ async def get_trades(
 ):
     effective_outcome = None if outcome == "all" else outcome
     queries = _trade_queries(db)
-    trades, total_count = await asyncio.gather(
-        run_in_thread(queries.get_trades_list, limit, offset, symbol, effective_outcome),
-        run_in_thread(queries.count_trades, symbol, effective_outcome),
-    )
-    response.headers["X-Total-Count"] = str(total_count)
-    return trades
+
+    def load() -> SnapshotResponse:
+        trades = queries.get_trades_list(limit, offset, symbol, effective_outcome)
+        total = len(trades) if limit is None and offset == 0 else queries.count_trades(symbol, effective_outcome)
+        return SnapshotResponse(trade_list.dump_json(trades), total=total)
+
+    # Bound the cache to the unfiltered first page and full history.
+    key = None
+    if not symbol and not effective_outcome and offset == 0 and (limit is None or limit <= 100):
+        key = f"trades:list:{db.db_path}:{limit}"
+    return await trade_snapshot(request, key, load)
 
 
 @router.get("/api/daily-stats", response_model=list[DailyStats])
-async def get_daily_stats(db=Depends(get_db)):
-    return await run_in_thread(_trade_queries(db).get_daily_stats)
+async def get_daily_stats(request: Request, db=Depends(get_db)):
+    def load() -> SnapshotResponse:
+        rows = daily_stats.validate_python(_trade_queries(db).get_daily_stats())
+        return SnapshotResponse(daily_stats.dump_json(rows))
+
+    return await trade_snapshot(request, f"trades:daily:{db.db_path}", load)
 
 
 @router.get("/api/trades-aggregates", response_model=TradeAggregatesResponse)
 async def get_trades_aggregates(
+    request: Request,
     window: str = Query("all", pattern="^(all|7d|30d)$", description="Aggregate window: all/7d/30d"),
     db=Depends(get_db),
 ):
-    return await run_in_thread(_trade_queries(db).get_trade_aggregates, window)
+    def load() -> SnapshotResponse:
+        data = TradeAggregatesResponse.model_validate(_trade_queries(db).get_trade_aggregates(window))
+        return SnapshotResponse(data.model_dump_json().encode())
+
+    key = f"trades:aggregates:{db.db_path}" if window == "all" else None
+    return await trade_snapshot(request, key, load)
 
 
 @router.get("/api/monthly-progress")

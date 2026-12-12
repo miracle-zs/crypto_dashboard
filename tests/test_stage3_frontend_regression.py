@@ -293,7 +293,13 @@ def test_trades_api_symbol_and_outcome_filtering(client):
             },
         ]
     )
+    empty_aggregates = client.get("/api/trades-aggregates")
+    assert empty_aggregates.json()["duration_points"] == []
+    assert client.get("/api/daily-stats").json() == []
     Database().save_trades(sample_df)
+    aggregates = client.get("/api/trades-aggregates", headers={"If-None-Match": empty_aggregates.headers["etag"]})
+    assert len(aggregates.json()["duration_points"]) == 3
+    assert len(client.get("/api/daily-stats").json()) == 3
 
     resp_all = client.get("/api/trades?limit=10&offset=0")
     assert resp_all.status_code == 200
@@ -317,6 +323,22 @@ def test_trades_api_symbol_and_outcome_filtering(client):
     assert len(rows) == 1
     assert rows[0]["symbol"] == "BTCUSDT"
     assert rows[0]["pnl_net"] < 0
+
+    url = "/api/trades?limit=10&offset=0"
+    assert resp_all.headers["content-encoding"] == "gzip"
+    plain = client.get(url, headers={"Accept-Encoding": "identity"})
+    assert "content-encoding" not in plain.headers
+    assert plain.content == resp_all.content
+    headers = {"If-None-Match": resp_all.headers["etag"]}
+    unchanged = client.get(url, headers=headers)
+    assert unchanged.status_code == 304
+    assert unchanged.content == b""
+    sample_df.loc[0, "PNL_Net"] = 50.0
+    Database().save_trades(sample_df)
+    updated = client.get(url, headers=headers)
+    assert updated.status_code == 200
+    assert updated.headers["x-total-count"] == "3"
+    assert updated.json()[0]["pnl_net"] == 50.0
 
 
 def test_metrics_page_stage1_to_3_fixes(client, monkeypatch):

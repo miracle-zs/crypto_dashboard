@@ -1,7 +1,6 @@
 import json
+import sqlite3
 from datetime import datetime, timedelta, timezone
-
-import pandas as pd
 
 from app.repositories.trade_aggregates_query import fetch_trade_aggregates
 from app.repositories.open_positions_query import fetch_open_position_symbols, fetch_open_positions
@@ -142,7 +141,10 @@ class TradeReadRepository:
         finally:
             conn.close()
 
-    def get_all_trades(self, limit: int = None, offset: int = 0, symbol: str = None, outcome: str = None):
+    def get_all_trades(
+        self, limit: int | None = None, offset: int = 0,
+        symbol: str | None = None, outcome: str | None = None,
+    ) -> list[sqlite3.Row]:
         where_sql, filter_params = self._build_trade_filter_sql(symbol=symbol, outcome=outcome)
         conn = self.db._get_connection()
         try:
@@ -177,33 +179,9 @@ class TradeReadRepository:
             else:
                 query = f"{base_select} FROM trades{where_sql} ORDER BY entry_time ASC"
 
-            df = pd.read_sql_query(query, conn, params=params)
+            return conn.execute(query, params).fetchall()
         finally:
             conn.close()
-        if not df.empty:
-            df.columns = [
-                "No",
-                "Date",
-                "Entry_Time",
-                "Exit_Time",
-                "Holding_Time",
-                "Symbol",
-                "Side",
-                "Price_Change_Pct",
-                "Entry_Amount",
-                "Entry_Price",
-                "Exit_Price",
-                "Qty",
-                "Fees",
-                "PNL_Net",
-                "Close_Type",
-                "Return_Rate",
-                "Open_Price",
-                "PNL_Before_Fees",
-                "Entry_Order_ID",
-                "Exit_Order_ID",
-            ]
-        return df
 
     def get_open_positions(self):
         return fetch_open_positions(self.db)
@@ -248,13 +226,15 @@ class TradeReadRepository:
                 if total_count > max_points * 1.5:
                     step = max(1, round(total_count / max_points))
                     query = f"""
-                        SELECT timestamp, balance, wallet_balance FROM (
-                            SELECT timestamp, balance, wallet_balance,
-                                   ROW_NUMBER() OVER (ORDER BY timestamp ASC) as rn
+                        WITH ranked AS (
+                            SELECT id, ROW_NUMBER() OVER (ORDER BY timestamp, id) AS rn
                             FROM balance_history
                             WHERE {where_sql}
-                        ) WHERE (rn % ?) = 1 OR rn = ?
-                        ORDER BY timestamp ASC
+                        )
+                        SELECT b.timestamp, b.balance, b.wallet_balance
+                        FROM ranked JOIN balance_history b ON b.id = ranked.id
+                        WHERE (rn % ?) = 1 OR rn = ?
+                        ORDER BY rn
                     """
                     downsample_params = list(params) + [step, total_count]
                     cursor.execute(query, downsample_params)

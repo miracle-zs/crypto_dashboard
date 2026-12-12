@@ -1,59 +1,55 @@
-import pandas as pd
-
 from app.services.trade_query_service import TradeQueryService
 
 
 def test_get_trades_list_parses_rows_and_duration():
     class FakeRepo:
-        def get_all_trades(self, limit=None, offset=0):
-            return pd.DataFrame(
-                [
-                    {
-                        "No": 1,
-                        "Date": "20260221",
-                        "Entry_Time": "2026-02-21 10:00:00",
-                        "Exit_Time": "2026-02-21 10:15:00",
-                        "Holding_Time": "15分0秒",
-                        "Symbol": "BTC",
-                        "Side": "LONG",
-                        "Price_Change_Pct": 0.1,
-                        "Entry_Amount": 1000,
-                        "Entry_Price": 100,
-                        "Exit_Price": 110,
-                        "Qty": 10,
-                        "Fees": 1,
-                        "PNL_Net": 99,
-                        "Close_Type": "止盈",
-                        "Return_Rate": "9.90%",
-                        "Open_Price": 95,
-                        "PNL_Before_Fees": 100,
-                        "Entry_Order_ID": 11,
-                        "Exit_Order_ID": "22",
-                    },
-                    {
-                        "No": 2,
-                        "Date": "20260221",
-                        "Entry_Time": "bad-time",
-                        "Exit_Time": "2026-02-21 10:30:00",
-                        "Holding_Time": "0秒",
-                        "Symbol": "ETH",
-                        "Side": "SHORT",
-                        "Price_Change_Pct": -0.1,
-                        "Entry_Amount": 2000,
-                        "Entry_Price": 200,
-                        "Exit_Price": 180,
-                        "Qty": 10,
-                        "Fees": 2,
-                        "PNL_Net": 198,
-                        "Close_Type": "止盈",
-                        "Return_Rate": "9.90%",
-                        "Open_Price": 210,
-                        "PNL_Before_Fees": 200,
-                        "Entry_Order_ID": 33,
-                        "Exit_Order_ID": "44",
-                    },
-                ]
-            )
+        def get_all_trades(self, limit=None, offset=0, symbol=None, outcome=None):
+            return [
+                {
+                    "no": 1,
+                    "date": "20260221",
+                    "entry_time": "2026-02-21 10:00:00",
+                    "exit_time": "2026-02-21 10:15:00",
+                    "holding_time": "15分0秒",
+                    "symbol": "BTC",
+                    "side": "LONG",
+                    "price_change_pct": 0.1,
+                    "entry_amount": 1000,
+                    "entry_price": 100,
+                    "exit_price": 110,
+                    "qty": 10,
+                    "fees": 1,
+                    "pnl_net": 99,
+                    "close_type": "止盈",
+                    "return_rate": "9.90%",
+                    "open_price": 95,
+                    "pnl_before_fees": 100,
+                    "entry_order_id": 11,
+                    "exit_order_id": "22",
+                },
+                {
+                    "no": 2,
+                    "date": "20260221",
+                    "entry_time": "bad-time",
+                    "exit_time": "2026-02-21 10:30:00",
+                    "holding_time": "0秒",
+                    "symbol": "ETH",
+                    "side": "SHORT",
+                    "price_change_pct": -0.1,
+                    "entry_amount": 2000,
+                    "entry_price": 200,
+                    "exit_price": 180,
+                    "qty": 10,
+                    "fees": 2,
+                    "pnl_net": 198,
+                    "close_type": "止盈",
+                    "return_rate": "9.90%",
+                    "open_price": 210,
+                    "pnl_before_fees": 200,
+                    "entry_order_id": 33,
+                    "exit_order_id": "44",
+                },
+            ]
 
     service = TradeQueryService.__new__(TradeQueryService)
     service.repo = FakeRepo()
@@ -69,10 +65,10 @@ def test_get_trades_list_forwards_limit_and_offset():
     captured = {}
 
     class FakeRepo:
-        def get_all_trades(self, limit=None, offset=0):
+        def get_all_trades(self, limit=None, offset=0, symbol=None, outcome=None):
             captured["limit"] = limit
             captured["offset"] = offset
-            return pd.DataFrame([])
+            return []
 
     service = TradeQueryService.__new__(TradeQueryService)
     service.repo = FakeRepo()

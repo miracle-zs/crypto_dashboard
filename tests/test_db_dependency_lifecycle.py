@@ -1,4 +1,4 @@
-import inspect
+import asyncio
 from types import SimpleNamespace
 
 from starlette.requests import Request
@@ -10,10 +10,10 @@ def test_main_does_not_define_local_get_db():
     assert not hasattr(main, "get_db")
 
 
-def test_core_get_db_is_generator():
+def test_core_get_db_uses_event_loop():
     from app.core import deps
 
-    assert inspect.isgeneratorfunction(deps.get_db)
+    assert asyncio.iscoroutinefunction(deps.get_db)
 
 
 def test_db_dependency_is_context_managed(client):
@@ -28,7 +28,7 @@ def test_db_dependency_reads_the_application_context():
     app = SimpleNamespace(state=SimpleNamespace(context=SimpleNamespace(db=expected_db)))
     request = Request({"type": "http", "app": app})
 
-    assert next(get_db(request)) is expected_db
+    assert asyncio.run(get_db(request)) is expected_db
 
 
 def test_application_callers_do_not_create_fallback_databases():

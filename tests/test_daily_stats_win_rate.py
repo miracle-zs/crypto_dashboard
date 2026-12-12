@@ -68,8 +68,10 @@ def test_daily_win_rate_uses_closed_trades_and_reports_open_positions_separately
     assert stats["20261027"]["win_rate"] == 50.0
 
 
-def test_daily_win_rate_is_unknown_when_a_day_has_only_open_positions(tmp_path):
-    db = Database(db_path=str(tmp_path / "daily_stats_open_only.db"))
+def test_daily_win_rate_is_unknown_when_a_day_has_only_open_positions(client):
+    db = Database()
+    empty = client.get("/api/daily-stats")
+    assert empty.json() == []
     repo = TradeRepository(db)
     SyncRepository(db).save_open_positions(
         [{
@@ -97,3 +99,6 @@ def test_daily_win_rate_is_unknown_when_a_day_has_only_open_positions(tmp_path):
         "loss_count": 0,
         "win_rate": None,
     }]
+    updated = client.get("/api/daily-stats", headers={"If-None-Match": empty.headers["etag"]})
+    assert updated.status_code == 200
+    assert updated.json() == stats

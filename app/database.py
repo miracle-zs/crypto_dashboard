@@ -8,6 +8,7 @@ from pathlib import Path
 import threading
 from app.logger import logger
 from app.core.database_schema import init_database_schema
+from app.core.read_model import get_read_model
 
 
 class Database:
@@ -178,6 +179,7 @@ class Database:
 
             if not upsert_rows:
                 conn.commit()
+                get_read_model().invalidate(prefix="trades:")
                 return 0
 
             cursor.executemany(
@@ -212,6 +214,7 @@ class Database:
             )
 
             conn.commit()
+            get_read_model().invalidate(prefix="trades:")
             logger.info(f"数据库操作完成: 批量写入 {len(upsert_rows)} 条")
             return len(upsert_rows)
         finally:

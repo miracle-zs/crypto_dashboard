@@ -45,10 +45,12 @@ class OperationalReadModel:
                 self._sections[key] = section
             return section
 
-    def get(self, key: str) -> Any | None:
+    def get(self, key: str, *, max_age_seconds: float | None = None) -> Any | None:
         """仅读内存，不触发回源。未加载时返回 None。"""
         section = self._section(key)
-        if not section.loaded:
+        if not section.loaded or (
+            max_age_seconds is not None and time.monotonic() - section.loaded_at > max_age_seconds
+        ):
             return None
         section.hit_count += 1
         return section.value

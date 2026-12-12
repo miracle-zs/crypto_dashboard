@@ -5,6 +5,8 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.api.balance_api import router as balance_api_router
 from app.api.crash_risk_api import router as crash_risk_api_router
@@ -101,54 +103,54 @@ CONTENT_SECURITY_POLICY = (
 )
 
 
-@app.middleware("http")
-async def security_headers_middleware(request: Request, call_next):
-    response = await call_next(request)
-    response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("X-Frame-Options", "DENY")
-    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    response.headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
-    return response
+class ResponseHeadersMiddleware:
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers.setdefault("X-Content-Type-Options", "nosniff")
+                headers.setdefault("X-Frame-Options", "DENY")
+                headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+                headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+                if scope["path"].startswith("/static/") and message["status"] == 200:
+                    version = Request(scope).query_params.get("v")
+                    if version and version != "0":
+                        headers.setdefault("Cache-Control", "public, max-age=86400, immutable")
+                    else:
+                        headers.setdefault("Cache-Control", "public, max-age=3600")
+                    headers.setdefault("Vary", "Accept-Encoding")
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
 
 
-@app.middleware("http")
-async def static_cache_headers_middleware(request: Request, call_next):
-    """静态资源缓存：仅带有效版本参数且返回 200 的资源标记 immutable。"""
-    response = await call_next(request)
-    if request.url.path.startswith("/static/") and response.status_code == 200:
-        version = request.query_params.get("v")
-        if version and version != "0":
-            response.headers.setdefault("Cache-Control", "public, max-age=86400, immutable")
-        else:
-            response.headers.setdefault("Cache-Control", "public, max-age=3600")
-        response.headers.setdefault("Vary", "Accept-Encoding")
-    return response
+app.add_middleware(ResponseHeadersMiddleware)
+
+if API_METRIC_LOG_ENABLED:
+    @app.middleware("http")
+    async def request_metrics_middleware(request: Request, call_next):
+        if request.url.path == "/api/logs":
+            return await call_next(request)
+
+        response = None
+        with measure_ms("api.request", path=request.url.path, method=request.method) as snapshot:
+            try:
+                response = await call_next(request)
+                return response
+            finally:
+                status_code = response.status_code if response is not None else 500
+                log_api_metric(
+                    path=request.url.path,
+                    method=request.method,
+                    status_code=status_code,
+                    snapshot=snapshot,
+                )
 
 
-@app.middleware("http")
-async def request_metrics_middleware(request: Request, call_next):
-    if not API_METRIC_LOG_ENABLED:
-        return await call_next(request)
-
-    if request.url.path == "/api/logs":
-        return await call_next(request)
-
-    response = None
-    with measure_ms("api.request", path=request.url.path, method=request.method) as snapshot:
-        try:
-            response = await call_next(request)
-            return response
-        finally:
-            status_code = response.status_code if response is not None else 500
-            log_api_metric(
-                path=request.url.path,
-                method=request.method,
-                status_code=status_code,
-                snapshot=snapshot,
-            )
-
-
-app.add_middleware(GZipMiddleware, minimum_size=1000)
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=1)
 
 app.include_router(system_router)
 app.include_router(leaderboard_router)
