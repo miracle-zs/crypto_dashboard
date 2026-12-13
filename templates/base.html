@@ -10,9 +10,10 @@
     <script src="{{ theme_init_js_url | default('/static/js/theme-init.js') }}"></script>
     <link rel="stylesheet" href="{{ tailwind_css_url }}">
     <link rel="stylesheet" href="{{ dark_css_url }}">
+    {% block head_preloads %}{% endblock %}
     <script src="{{ lucide_js_url | default('/static/vendor/lucide.min.js') }}" defer></script>
     {% if apexcharts_js_url %}
-    <script src="{{ apexcharts_js_url }}" defer></script>
+    <script id="apexcharts-script" src="{{ apexcharts_js_url }}" {% if active_nav == 'trades' %}async fetchpriority="low"{% else %}defer{% endif %}></script>
     {% endif %}
 </head>
 <body class="min-h-screen p-3 sm:p-4 md:p-6 relative theme-brutal {% block body_class %}{% endblock %}">
@@ -43,12 +44,24 @@
 
         {% set current_path = request.url.path if request is defined else '' %}
         <nav aria-label="主导航" class="nav-strip col-span-2 order-3 lg:order-2 flex items-center gap-2 overflow-x-auto lg:overflow-visible py-1 lg:py-0 w-full lg:w-auto">
-            <a href="/" class="nav-link {% if active_nav == 'trades' or current_path == '/' %}active{% endif %}" {% if active_nav == 'trades' or current_path == '/' %}aria-current="page"{% endif %}>TRADES</a>
-            <a href="/live-monitor" class="nav-link {% if active_nav == 'live-monitor' or current_path == '/live-monitor' %}active{% endif %}" {% if active_nav == 'live-monitor' or current_path == '/live-monitor' %}aria-current="page"{% endif %}>LIVE MONITOR</a>
-            <a href="/leaderboard" class="nav-link {% if active_nav == 'leaderboard' or current_path == '/leaderboard' %}active{% endif %}" {% if active_nav == 'leaderboard' or current_path == '/leaderboard' %}aria-current="page"{% endif %}>LEADERBOARD</a>
-            <a href="/crash-risk" class="nav-link {% if active_nav == 'crash-risk' or current_path == '/crash-risk' %}active{% endif %}" {% if active_nav == 'crash-risk' or current_path == '/crash-risk' %}aria-current="page"{% endif %}>CRASH RISK</a>
-            <a href="/metrics" class="nav-link {% if active_nav == 'metrics' or current_path == '/metrics' %}active{% endif %}" {% if active_nav == 'metrics' or current_path == '/metrics' %}aria-current="page"{% endif %}>METRICS</a>
-            <a href="/logs" class="nav-link {% if active_nav == 'logs' or current_path == '/logs' %}active{% endif %}" {% if active_nav == 'logs' or current_path == '/logs' %}aria-current="page"{% endif %}>LOGS</a>
+            <a href="/" class="nav-link {% if active_nav == 'trades' or current_path == '/' %}active{% endif %}" {% if active_nav == 'trades' or current_path == '/' %}aria-current="page"{% endif %}>
+                <i data-lucide="candlestick-chart" class="w-3.5 h-3.5" aria-hidden="true"></i><span>交易复盘</span>
+            </a>
+            <a href="/live-monitor" class="nav-link {% if active_nav == 'live-monitor' or current_path == '/live-monitor' %}active{% endif %}" {% if active_nav == 'live-monitor' or current_path == '/live-monitor' %}aria-current="page"{% endif %}>
+                <i data-lucide="activity" class="w-3.5 h-3.5" aria-hidden="true"></i><span>实时风控</span>
+            </a>
+            <a href="/leaderboard" class="nav-link {% if active_nav == 'leaderboard' or current_path == '/leaderboard' %}active{% endif %}" {% if active_nav == 'leaderboard' or current_path == '/leaderboard' %}aria-current="page"{% endif %}>
+                <i data-lucide="trophy" class="w-3.5 h-3.5" aria-hidden="true"></i><span>异动榜单</span>
+            </a>
+            <a href="/crash-risk" class="nav-link {% if active_nav == 'crash-risk' or current_path == '/crash-risk' %}active{% endif %}" {% if active_nav == 'crash-risk' or current_path == '/crash-risk' %}aria-current="page"{% endif %}>
+                <i data-lucide="shield-alert" class="w-3.5 h-3.5" aria-hidden="true"></i><span>崩盘预警</span>
+            </a>
+            <a href="/metrics" class="nav-link {% if active_nav == 'metrics' or current_path == '/metrics' %}active{% endif %}" {% if active_nav == 'metrics' or current_path == '/metrics' %}aria-current="page"{% endif %}>
+                <i data-lucide="book-open" class="w-3.5 h-3.5" aria-hidden="true"></i><span>量化字典</span>
+            </a>
+            <a href="/logs" class="nav-link {% if active_nav == 'logs' or current_path == '/logs' %}active{% endif %}" {% if active_nav == 'logs' or current_path == '/logs' %}aria-current="page"{% endif %}>
+                <i data-lucide="terminal" class="w-3.5 h-3.5" aria-hidden="true"></i><span>系统日志</span>
+            </a>
         </nav>
 
         <div class="order-2 lg:order-3 flex flex-col items-end justify-center text-right gap-1 shrink-0">

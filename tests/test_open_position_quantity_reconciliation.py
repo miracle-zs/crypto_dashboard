@@ -1,5 +1,4 @@
 from types import SimpleNamespace
-import asyncio
 from datetime import datetime
 
 import pytest
@@ -52,7 +51,7 @@ def test_incomplete_position_survives_storage_and_is_not_reported_as_zero_pnl(tm
     stored = repo.get_open_positions()
     assert next(p for p in stored if p["order_id"] == 123)["is_long_term"] == 1
     monkeypatch.setattr(MarketPriceService, "get_symbol_cached_price", lambda symbol: (100.0, datetime.now(UTC8).timestamp()))
-    payload = asyncio.run(PositionsService()._build_open_positions_payload(db, "2026-01-01", datetime.now(UTC8)))
+    payload = PositionsService()._build_open_positions_payload(db, "2026-01-01", datetime.now(UTC8))
     OpenPositionsResponse(**payload)
     assert payload["summary"]["total_notional"] == 1000.0
     assert payload["summary"]["total_unrealized_pnl"] is None

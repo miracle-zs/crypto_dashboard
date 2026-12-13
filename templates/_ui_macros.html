@@ -1,0 +1,6 @@
+{% macro help_tip(tip_id, label, text) -%}
+<button type="button" class="help-tip-btn" popovertarget="{{ tip_id }}" aria-label="{{ label }}" aria-expanded="false">
+    <i data-lucide="help-circle" class="w-3.5 h-3.5" aria-hidden="true"></i>
+</button>
+<div id="{{ tip_id }}" class="help-tip-popover" popover="auto" role="tooltip">{{ text }}</div>
+{%- endmacro %}

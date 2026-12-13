@@ -106,11 +106,15 @@
     - `noon_review_*`: 23:02 夜间复盘对比统计
 
 ### 2. `GET /api/balance-history`
-获取账户历史资金曲线。内置 SQLite 窗口函数下采样，针对大周期自动保留 1000 个平滑点。
+获取账户历史资金曲线。大范围查询按时间索引等步长采样，目标约 1,000 个点，保留首尾记录。
 - **参数**:
   - `time_range` (Query, str, 默认 `"1d"`): 回溯范围，支持 `"1h"`, `"1d"`, `"1w"`, `"1m"`, `"1y"`。
 - **响应模型**: `list[BalanceHistoryItem]`
 - **返回字段**: `time` (毫秒时间戳), `value` (保证金余额), `cumulative_equity` (累计净收益), `transfer_amount` (出入金变动)。
+
+### 3. `GET /api/balance/latest`
+
+首页余额卡片读取最近 24 小时内最后一笔保证金余额，返回一个 JSON 数值。余额为零时返回 `0`，窗口内没有记录时返回 `null`。实时监控的曲线仍使用 `/api/balance-history`。
 
 ---
 

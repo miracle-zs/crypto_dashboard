@@ -137,3 +137,21 @@ def test_recompute_trade_summary_uses_exit_order_and_zero_initial_peak(tmp_path)
 
     assert summary["equity_curve"] == [10.0, 0.0]
     assert summary["max_drawdown"] == -10.0
+
+
+def test_invalid_cached_equity_is_rebuilt_from_trades(tmp_path):
+    from app.services.trade_query_service import TradeQueryService
+
+    db = Database(str(tmp_path / "summary.db"))
+    repo = TradeRepository(db)
+    repo.recompute_trade_summary()
+    conn = db._get_connection()
+    try:
+        conn.execute("UPDATE trade_summary SET equity_curve = 'broken' WHERE id = 1")
+        conn.commit()
+    finally:
+        conn.close()
+
+    assert repo.get_trade_summary() is None
+    assert TradeQueryService(db).get_summary().equity_curve == []
+    assert repo.get_trade_summary()["equity_curve"] == []

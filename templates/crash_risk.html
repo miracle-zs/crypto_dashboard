@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ui_macros.html" import help_tip %}
 {% set active_nav = 'crash-risk' %}
 
 {% block title %}ZS's CRYPTO SHORTING COCKPIT // CRASH RISK{% endblock %}
@@ -25,7 +26,10 @@
         <div class="section-label">风险分布 · OVERVIEW</div>
         <section class="metric-grid" aria-label="崩盘风险分布概览">
             <article class="cyber-panel panel-tier-2 metric-card panel-reveal">
-                <div class="metric-label cursor-help" title="来源于最新异动榜与反弹快照候选池并集">候选池总数</div>
+                <div class="metric-label inline-flex items-center">
+                    <span>候选池总数</span>
+                    {{ help_tip('tip-crash-pool', '关于候选池总数的说明', '来源于最新异动榜与 7D/30D/60D/365D 反弹快照候选池的并集。') }}
+                </div>
                 <div class="metric-value" id="summary-total">--</div>
                 <div class="metric-note">数据不足 <span id="summary-unknown" class="font-mono font-bold text-ink">--</span></div>
             </article>
@@ -138,7 +142,7 @@
                     <div class="panel-title">
                         <strong>方法说明</strong>
                     </div>
-                    <p class="mt-2">
+                    <p class="mt-2 max-w-[65ch] leading-relaxed">
                         仅读取最新异动榜与 7D/30D/60D/365D 反弹快照并集候选池，对价格扩张、OI 背离、动能衰减、承接脆弱与触发确认做规则化评分，非自动交易信号。
                     </p>
                 </section>

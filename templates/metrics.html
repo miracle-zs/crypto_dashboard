@@ -693,34 +693,34 @@
                 <h3 class="text-l2 font-bold">实盘执行时间轴 (Daily SOP)</h3>
             </div>
 
-            <p class="text-sm mb-4">
+            <p class="text-sm leading-relaxed max-w-[65ch] mb-4">
                 <span class="highlight">晨间开单 + 午间风控 + 夜间压仓 + 次日资金再分配</span> 的循环流程。
             </p>
 
-            <div class="grid gap-3 text-xs md:text-sm">
-                <div class="formula-box p-3 rounded">
+            <div class="grid gap-3 text-xs md:text-sm max-w-[68ch]">
+                <div class="formula-box p-3 rounded leading-relaxed">
                     <div class="font-mono font-bold text-accent-tone mb-1">05:00-08:00 (UTC+8) // Entry Window</div>
                     <div>标的池：当日涨幅榜 Top10 + 7D 反弹榜 Top10 + 昨日Top10今日仍上涨延续池。</div>
                     <div>每标的固定 3000U，2x 杠杆，逐仓做空。</div>
                 </div>
 
-                <div class="formula-box p-3 rounded">
+                <div class="formula-box p-3 rounded leading-relaxed">
                     <div class="font-mono font-bold text-accent-tone mb-1">{{ noon_loss_check_time_label }} // Noon Risk Cut</div>
                     <div>检查全部持仓，浮亏仓位全部平掉；其余持有。</div>
                 </div>
 
-                <div class="formula-box p-3 rounded">
+                <div class="formula-box p-3 rounded leading-relaxed">
                     <div class="font-mono font-bold text-accent-tone mb-1">{{ noon_review_time_label }} // Overnight Check</div>
                     <div>除非整体行情显著偏弱，过夜持仓控制在不超过 5 个标的。</div>
                 </div>
 
-                <div class="formula-box p-3 rounded">
+                <div class="formula-box p-3 rounded leading-relaxed">
                     <div class="font-mono font-bold text-accent-tone mb-1">Next 05:00-08:00 // Legacy Position Rebalance</div>
                     <div>旧仓位调至最大杠杆，先设定保护性止盈/出场锚点，再尽量降低保证金占用，释放资金给新仓。</div>
                 </div>
             </div>
 
-            <div class="text-xs space-y-2 surface-inset p-4 mt-4 border-l-4 border-l-emerald-500">
+            <div class="text-xs leading-relaxed space-y-2 surface-inset p-4 mt-4 border-l-4 border-l-emerald-500 max-w-[68ch]">
                 <div class="font-bold text-pos uppercase mb-1">执行要点</div>
                 <p>• 核心优势：节奏固定、执行清晰、资金利用率高。</p>
                 <p>• 主要风险：标的池同质化偏高，单边行情下做空逆风概率上升。</p>
@@ -745,7 +745,7 @@
             <h3 class="text-l2 font-bold">加仓推演表</h3>
         </div>
 
-        <p class="text-sm mb-4">
+        <p class="text-sm leading-relaxed max-w-[65ch] mb-4">
             <span class="warn">逆势加仓的数学推演。</span>当做空后价格逆向上涨时，分阶段补仓降低持仓均价，等待回调止盈离场。
         </p>
 
@@ -851,7 +851,7 @@
             </div>
         </div>
 
-        <div class="mt-6 text-xs space-y-2 surface-inset p-4 border-l-4 border-l-red-500">
+        <div class="mt-6 text-xs leading-relaxed space-y-2 surface-inset p-4 border-l-4 border-l-red-500 max-w-[68ch]">
             <div class="font-bold text-neg uppercase mb-2 flex items-center gap-1.5"><i data-lucide="alert-triangle" class="w-4 h-4" aria-hidden="true"></i> 风险提示</div>
             <p>• <span class="warn">止盈价是按照第3、4阶段降低预期计算</span>，只求赚 600U 总利润安全离场。</p>
             <p>• 加仓点设置在爆仓价前 3%-5%，留有安全边际。</p>

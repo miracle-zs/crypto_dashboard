@@ -1,10 +1,7 @@
-import asyncio
-import json
 import os
 import threading
 from collections import defaultdict
 from datetime import datetime
-from functools import partial
 
 from app.core.async_utils import run_in_thread
 from app.core.read_model import get_read_model
@@ -19,7 +16,7 @@ class PositionsService:
         self._cache_ttl_seconds = float(os.getenv("POSITIONS_CACHE_TTL_SECONDS", "3") or 3)
         self._version_lock = threading.Lock()
         self._latest_version = 0
-        self._latest_signature = ""
+        self._latest_snapshot: tuple[list[dict], dict] | None = None
 
     @staticmethod
     def _format_holding_time(total_minutes: int) -> str:
@@ -55,23 +52,13 @@ class PositionsService:
             return False
         return review_dt >= noon_dt
 
-    def _compute_signature(self, payload: dict) -> str:
-        return json.dumps(
-            {
-                "positions": payload.get("positions", []),
-                "summary": payload.get("summary", {}),
-            },
-            ensure_ascii=False,
-            sort_keys=True,
-            separators=(",", ":"),
-        )
-
     def _get_or_bump_version(self, payload: dict) -> int:
-        signature = self._compute_signature(payload)
+        # Read-model snapshots are replaced as a whole. A hit reuses both objects.
+        snapshot = (payload["positions"], payload["summary"])
         with self._version_lock:
-            if signature != self._latest_signature:
+            if snapshot != self._latest_snapshot:
                 self._latest_version += 1
-                self._latest_signature = signature
+            self._latest_snapshot = snapshot
             return self._latest_version
 
     @staticmethod
@@ -87,7 +74,7 @@ class PositionsService:
         cache_key = f"positions:open:{today_snapshot_date}"
         payload = await self._read_model.get_or_load_async(
             cache_key,
-            lambda: self._build_open_positions_payload(db, today_snapshot_date, now),
+            lambda: run_in_thread(self._build_open_positions_payload, db, today_snapshot_date, now),
             max_age_seconds=self._cache_ttl_seconds,
         )
 
@@ -112,15 +99,13 @@ class PositionsService:
             }
         return {**payload, "version": version}
 
-    async def _build_open_positions_payload(self, db, today_snapshot_date: str, now: datetime) -> dict:
+    def _build_open_positions_payload(self, db, today_snapshot_date: str, now: datetime) -> dict:
         sync_repo = SyncRepository(db)
         snapshot_repo = SnapshotRepository(db)
         profit_alert_threshold_pct = float(os.getenv("PROFIT_ALERT_THRESHOLD_PCT", "20") or 20)
-        raw_positions, noon_loss_snapshot, noon_review_snapshot = await asyncio.gather(
-            run_in_thread(sync_repo.get_open_positions),
-            run_in_thread(partial(snapshot_repo.get_noon_loss_snapshot_by_date, today_snapshot_date)),
-            run_in_thread(partial(snapshot_repo.get_noon_loss_review_snapshot_by_date, today_snapshot_date)),
-        )
+        raw_positions = sync_repo.get_open_positions()
+        noon_loss_snapshot = snapshot_repo.get_noon_loss_snapshot_by_date(today_snapshot_date)
+        noon_review_snapshot = snapshot_repo.get_noon_loss_review_snapshot_by_date(today_snapshot_date)
         noon_loss_count = int(noon_loss_snapshot.get("loss_count", 0)) if noon_loss_snapshot else 0
         noon_stop_loss_total = float(noon_loss_snapshot.get("total_stop_loss", 0.0)) if noon_loss_snapshot else 0.0
         noon_stop_loss_pct = float(noon_loss_snapshot.get("pct_of_balance", 0.0)) if noon_loss_snapshot else 0.0

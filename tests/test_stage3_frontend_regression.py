@@ -32,9 +32,30 @@ def test_rendered_html_landmarks_a11y_and_csp_invariants(client, path, expected_
 
     nav = soup.find("nav", attrs={"aria-label": "主导航"})
     assert nav is not None
+    nav_links = nav.find_all("a", class_="nav-link")
+    assert len(nav_links) == 6
+    for link in nav_links:
+        assert link.find("i", attrs={"data-lucide": True}) is not None
+        assert link.get_text(strip=True)
     active_links = nav.find_all("a", attrs={"aria-current": "page"})
     assert len(active_links) == 1
     assert active_links[0].get("href") == path
+
+    help_btns = soup.select("button.help-tip-btn[popovertarget]")
+    for btn in help_btns:
+        target_id = btn.get("popovertarget")
+        assert target_id
+        assert btn.get("aria-label")
+        assert btn.get("aria-expanded") == "false"
+        pop = soup.find(id=target_id)
+        assert pop is not None
+        assert pop.get("popover") == "auto"
+        assert pop.get("role") == "tooltip"
+
+    if path == "/live-monitor":
+        chart_script = soup.find(id="apexcharts-script")
+        assert chart_script.has_attr("defer") and not chart_script.has_attr("async")
+        assert not soup.select('link[rel="preload"][as="fetch"]')
 
     theme_btn = soup.find(id="btn-theme-toggle")
     assert theme_btn is not None
@@ -102,6 +123,14 @@ def test_index_page_stage1_to_3_fixes(client):
     assert resp.status_code == 200
     soup = BeautifulSoup(resp.text, "html.parser")
 
+    chart_script = soup.find(id="apexcharts-script")
+    assert chart_script.has_attr("async")
+    assert chart_script["fetchpriority"] == "low"
+    fetch_preloads = soup.select('link[rel="preload"][as="fetch"][crossorigin]')
+    assert {link["href"] for link in fetch_preloads} == {
+        "/api/summary", "/api/trades-aggregates", "/api/daily-stats"
+    }
+
     dialog = soup.find("dialog", id="targetModal")
     assert dialog is not None
     labelledby = dialog.get("aria-labelledby")
@@ -115,7 +144,14 @@ def test_index_page_stage1_to_3_fixes(client):
     save_btn = dialog.find(id="btn-save-target-modal")
     assert save_btn is not None
     assert save_btn.get("type") == "submit"
-    assert "btn-success" in (save_btn.get("class") or [])
+    assert "btn-primary" in (save_btn.get("class") or [])
+    assert save_btn.get_text(strip=True) == "保存月度目标"
+    target_input = dialog.find(id="targetInput")
+    assert target_input is not None
+    assert target_input.get("aria-describedby") == "targetInput-hint"
+    assert dialog.find(id="targetInput-hint") is not None
+    assert dialog.find(id="targetInput-error") is not None
+    assert len(soup.select("button.help-tip-btn[popovertarget]")) >= 5
 
     for bar_id in ("monthly-progress-bar", "bar-winrate"):
         bar = soup.find(id=bar_id)
@@ -169,7 +205,18 @@ def test_live_monitor_page_stage1_to_3_fixes(client):
     assert bar_dd.get("aria-label")
 
     # Risk triage strip & sortable/filterable open positions invariants
-    assert soup.find(id="risk-triage-bar") is not None
+    triage_bar = soup.find(id="risk-triage-bar")
+    assert triage_bar is not None
+    assert triage_bar.select_one("span.triage-metric") is not None
+    assert len(triage_bar.select("button.triage-chip")) == 3
+    watch_label = soup.find("label", attrs={"for": "watch-symbol-input"})
+    assert watch_label is not None
+    assert "sr-only" not in (watch_label.get("class") or [])
+    assert soup.find(id="watch-symbol-error") is not None
+    watch_add_btn = soup.find(id="watch-add-btn")
+    assert watch_add_btn is not None
+    assert watch_add_btn.get_text(strip=True) == "加入观察"
+    assert len(soup.select("button.help-tip-btn[popovertarget]")) >= 9
     filter_bar = soup.find(id="positions-filter-bar")
     assert filter_bar is not None
     filter_modes = [btn.get("data-pos-filter") for btn in filter_bar.find_all("button")]
@@ -217,6 +264,9 @@ def test_crash_risk_page_stage1_to_3_fixes(client):
     assert soup.find(id="crash-risk-cards") is not None
     assert soup.find(id="btn-theme-toggle") is not None
     assert soup.find(id="crash-risk-watch-btn") is not None
+    method_p = soup.select_one(".method-shell p")
+    assert method_p is not None
+    assert "max-w-[65ch]" in (method_p.get("class") or [])
 
 
 def test_trades_api_symbol_and_outcome_filtering(client):
@@ -479,6 +529,13 @@ def test_built_css_invariants_and_rebound_7d_copy():
         assert cyber_idx < util_idx, f"{util} should appear after .cyber-panel cascade layer"
 
     assert ":not([hidden=until-found])" in css_text or ':not([hidden="until-found"])' in css_text
+    assert ".doc-card:hover" not in css_text
+    assert ".help-tip-popover" in css_text
+    assert ".btn-danger-ghost" in css_text
+
+    charts_src = (PROJECT_ROOT / "static/src/index-dashboard/charts.js").read_text(encoding="utf-8")
+    assert "curve: 'straight'" in charts_src
+    assert "{ name: '开单金额', type: 'column', data: totalAmounts }" in charts_src
 
     rebound_src = (PROJECT_ROOT / "app/services/rebound_service.py").read_text(encoding="utf-8")
     assert "（7D）" in rebound_src
@@ -801,6 +858,7 @@ async function runCrashRiskChecks() {
     await new Promise(r => setTimeout(r, 20));
     assert.strictEqual(els['crash-risk-body'].children.length, 1);
     assert.strictEqual(els['crash-risk-detail-title'].textContent, 'RISKUSDT');
+    assert.strictEqual(els['crash-risk-body'].children[0].innerHTML.includes('crash-row-cue'), true);
     assert.strictEqual(els['crash-risk-refresh-state'].children[1].textContent, '刷新失败');
     assert.strictEqual(toasts.some(t => t.m.includes('upstream busy')), true);
 }

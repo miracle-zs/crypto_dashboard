@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import List, Optional
 
 from app.database import Database
-from app.models import Trade, TradeSummary
+from app.models import TRADE_LIST, Trade, TradeSummary
 from app.repositories import SettingsRepository, TradeRepository
 
 
@@ -48,16 +48,16 @@ class TradeQueryService:
     ) -> List[Trade]:
         """获取交易记录列表"""
         rows = self.repo.get_all_trades(limit=limit, offset=offset, symbol=symbol, outcome=outcome)
-        trades = []
         for row in rows:
             try:
-                duration = datetime.fromisoformat(row["exit_time"]) - datetime.fromisoformat(row["entry_time"])
-                minutes = duration.total_seconds() / 60
+                entry = datetime.fromisoformat(str(row["entry_time"]))
+                exit_time = datetime.fromisoformat(str(row["exit_time"]))
+                minutes = (exit_time - entry).total_seconds() / 60
             except ValueError:
                 # Historical imports can contain unparseable timestamps.
                 minutes = 0.0
-            trades.append(Trade(**dict(row), duration_minutes=minutes))
-        return trades
+            row["duration_minutes"] = minutes
+        return TRADE_LIST.validate_python(rows)
 
     def get_daily_stats(self):
         return self.repo.get_daily_stats()

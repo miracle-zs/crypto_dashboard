@@ -1,9 +1,13 @@
-import json
 import sqlite3
 from datetime import datetime, timedelta, timezone
 
+from pydantic import TypeAdapter, ValidationError
+
 from app.repositories.trade_aggregates_query import fetch_trade_aggregates
 from app.repositories.open_positions_query import fetch_open_position_symbols, fetch_open_positions
+
+
+EQUITY_CURVE = TypeAdapter(list[float])
 
 
 class TradeReadRepository:
@@ -58,13 +62,13 @@ class TradeReadRepository:
         data = dict(row)
         data.pop("id", None)
         data.pop("updated_at", None)
-        if data.get("equity_curve"):
-            try:
-                data["equity_curve"] = json.loads(data["equity_curve"])
-            except Exception:
-                data["equity_curve"] = []
-        else:
-            data["equity_curve"] = []
+        if data["equity_curve"] is None:
+            return None
+        try:
+            data["equity_curve"] = EQUITY_CURVE.validate_json(data["equity_curve"])
+        except ValidationError:
+            # A damaged projection is a cache miss. The service rebuilds it from trades.
+            return None
         max_single_loss = data.get("max_single_loss")
         max_drawdown = data.get("max_drawdown")
         data["max_single_loss"] = float(max_single_loss) if max_single_loss is not None else None
@@ -127,7 +131,7 @@ class TradeReadRepository:
     def get_all_trades(
         self, limit: int | None = None, offset: int = 0,
         symbol: str | None = None, outcome: str | None = None,
-    ) -> list[sqlite3.Row]:
+    ) -> list[dict[str, object]]:
         where_sql, filter_params = self._build_trade_filter_sql(symbol=symbol, outcome=outcome)
         with self.db.read_cursor() as cursor:
             base_select = """
@@ -161,7 +165,11 @@ class TradeReadRepository:
             else:
                 query = f"{base_select} FROM trades{where_sql} ORDER BY entry_time ASC"
 
-            return cursor.execute(query, params).fetchall()
+            # Read by column position instead of looking up every name in every sqlite3.Row.
+            cursor.row_factory = None
+            cursor.execute(query, params)
+            columns = tuple(column[0] for column in cursor.description)
+            return [dict(zip(columns, row, strict=True)) for row in cursor]
 
     def get_open_positions(self):
         return fetch_open_positions(self.db)

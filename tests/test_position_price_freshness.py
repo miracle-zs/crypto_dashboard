@@ -1,4 +1,3 @@
-import asyncio
 from datetime import datetime, timedelta
 
 from app.core.time import UTC8
@@ -22,7 +21,7 @@ def test_fresh_symbol_does_not_hide_another_positions_old_price(tmp_path, monkey
               "ETHUSDT": (120.0, now.timestamp()), "OTHERUSDT": (1.0, now.timestamp())}
     monkeypatch.setattr(MarketPriceService, "get_latest_cached_prices", lambda: ({key: value[0] for key, value in prices.items()}, now.timestamp()))
     monkeypatch.setattr(MarketPriceService, "get_symbol_cached_price", lambda symbol: prices.get(symbol, (None, None)))
-    payload = asyncio.run(PositionsService()._build_open_positions_payload(db, "2026-10-28", now))
+    payload = PositionsService()._build_open_positions_payload(db, "2026-10-28", now)
     OpenPositionsResponse(**payload)
     rows = {row["symbol"]: row for row in payload["positions"]}
     assert payload["stale"] is True
@@ -38,7 +37,7 @@ def test_missing_price_is_stale_even_when_another_symbol_is_fresh(tmp_path, monk
     now = datetime(2026, 10, 28, 12, 0, tzinfo=UTC8)
     monkeypatch.setattr(MarketPriceService, "get_latest_cached_prices", lambda: ({"BTCUSDT": 100.0}, now.timestamp()))
     monkeypatch.setattr(MarketPriceService, "get_symbol_cached_price", lambda symbol: (100.0, now.timestamp()) if symbol == "BTCUSDT" else (None, None))
-    payload = asyncio.run(PositionsService()._build_open_positions_payload(db, "2026-10-28", now))
+    payload = PositionsService()._build_open_positions_payload(db, "2026-10-28", now)
     rows = {row["symbol"]: row for row in payload["positions"]}
     assert payload["stale"] is True
     assert rows["ETH"]["price_stale"] is True
@@ -57,8 +56,8 @@ def test_price_becoming_stale_changes_incremental_version(tmp_path, monkeypatch)
     now = datetime(2026, 10, 28, 12, 0, tzinfo=UTC8)
     monkeypatch.setattr(MarketPriceService, "get_symbol_cached_price", lambda symbol: (100.0, now.timestamp()))
     service = PositionsService()
-    fresh = asyncio.run(service._build_open_positions_payload(db, "2026-10-28", now))
-    stale = asyncio.run(service._build_open_positions_payload(db, "2026-10-28", now + timedelta(minutes=16)))
+    fresh = service._build_open_positions_payload(db, "2026-10-28", now)
+    stale = service._build_open_positions_payload(db, "2026-10-28", now + timedelta(minutes=16))
     assert fresh["stale"] is False
     assert stale["stale"] is True
     fresh_version = service._get_or_bump_version(fresh)

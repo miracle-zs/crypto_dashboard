@@ -233,6 +233,12 @@ body.dark-mode::after {
     .theme-toggle {
         min-width: 44px;
     }
+
+    .help-tip-btn {
+        min-width: 44px;
+        min-height: 44px;
+        margin: -12px -10px -12px -6px;
+    }
 }
 
 /* Reduced Motion Accessibility */
@@ -257,9 +263,9 @@ body.dark-mode::after {
     }
 
     .kpi-card:hover,
-    .doc-card:hover,
     .nav-link:hover,
     .btn-secondary:hover,
+    .btn-danger-ghost:hover,
     .trade-page-btn:hover,
     .refresh-btn:hover,
     .theme-toggle:hover {

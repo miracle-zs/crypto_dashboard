@@ -251,7 +251,7 @@
         okBtn.type = 'button';
         okBtn.className = danger
             ? 'btn-danger rounded-lg px-4 py-2 text-xs font-bold transition-colors'
-            : 'btn-success rounded-lg px-4 py-2 text-xs font-bold transition-colors';
+            : 'btn-primary rounded-lg px-4 py-2 text-xs font-bold transition-colors';
         okBtn.textContent = confirmText;
 
         actions.appendChild(cancelBtn);
@@ -306,6 +306,7 @@
 
         const form = document.createElement('form');
         form.method = 'dialog';
+        form.noValidate = true;
 
         const titleEl = document.createElement('h2');
         titleEl.id = 'admin-token-dialog-title';
@@ -313,20 +314,36 @@
         titleEl.textContent = '管理员认证';
 
         const descEl = document.createElement('p');
+        descEl.id = 'admin-token-modal-desc';
         descEl.className = 'text-xs muted-copy mb-4';
         descEl.textContent = '此写操作需要输入管理员 Token，仅缓存在当前标签页会话中。';
 
+        const fieldWrap = document.createElement('div');
+        fieldWrap.className = 'mb-4';
+
         const labelEl = document.createElement('label');
         labelEl.htmlFor = 'admin-token-modal-input';
-        labelEl.className = 'sr-only';
+        labelEl.className = 'block text-xs font-bold text-ink mb-1.5';
         labelEl.textContent = '管理员 Token';
 
         const inputEl = document.createElement('input');
         inputEl.id = 'admin-token-modal-input';
         inputEl.type = 'password';
+        inputEl.required = true;
         inputEl.autocomplete = 'current-password';
-        inputEl.placeholder = '请输入管理员 Token';
-        inputEl.className = 'w-full mb-4 px-3 py-2.5 rounded-lg border-2 font-mono text-sm app-input';
+        inputEl.placeholder = '输入后端配置的 ADMIN_TOKEN';
+        inputEl.setAttribute('aria-invalid', 'false');
+        inputEl.setAttribute('aria-describedby', 'admin-token-modal-desc');
+        inputEl.className = 'w-full px-3 py-2.5 rounded-lg border-2 font-mono text-sm app-input';
+
+        const errorEl = document.createElement('p');
+        errorEl.id = 'admin-token-modal-error';
+        errorEl.className = 'form-field-error hidden';
+        errorEl.setAttribute('role', 'alert');
+
+        fieldWrap.appendChild(labelEl);
+        fieldWrap.appendChild(inputEl);
+        fieldWrap.appendChild(errorEl);
 
         const actions = document.createElement('div');
         actions.className = 'flex gap-3 justify-end';
@@ -338,18 +355,33 @@
 
         const submitBtn = document.createElement('button');
         submitBtn.type = 'submit';
-        submitBtn.className = 'btn-success rounded-lg px-4 py-2 text-xs font-bold transition-colors';
-        submitBtn.textContent = '确认';
+        submitBtn.className = 'btn-primary rounded-lg px-4 py-2 text-xs font-bold transition-colors';
+        submitBtn.textContent = '验证并继续';
 
         actions.appendChild(cancelBtn);
         actions.appendChild(submitBtn);
         form.appendChild(titleEl);
         form.appendChild(descEl);
-        form.appendChild(labelEl);
-        form.appendChild(inputEl);
+        form.appendChild(fieldWrap);
         form.appendChild(actions);
         dialog.appendChild(form);
         document.body.appendChild(dialog);
+
+        const setTokenError = (message) => {
+            if (!message) {
+                errorEl.textContent = '';
+                errorEl.classList.add('hidden');
+                inputEl.classList.remove('is-invalid');
+                inputEl.setAttribute('aria-invalid', 'false');
+                inputEl.setAttribute('aria-describedby', 'admin-token-modal-desc');
+                return;
+            }
+            errorEl.textContent = message;
+            errorEl.classList.remove('hidden');
+            inputEl.classList.add('is-invalid');
+            inputEl.setAttribute('aria-invalid', 'true');
+            inputEl.setAttribute('aria-describedby', 'admin-token-modal-desc admin-token-modal-error');
+        };
 
         return new Promise((resolve) => {
             let settled = false;
@@ -364,9 +396,20 @@
                 resolve(val ? String(val).trim() : '');
             };
             cancelBtn.addEventListener('click', () => finish(''));
+            inputEl.addEventListener('input', () => {
+                if (String(inputEl.value || '').trim()) {
+                    setTokenError('');
+                }
+            });
             form.addEventListener('submit', (e) => {
                 e.preventDefault();
-                finish(inputEl.value);
+                const trimmed = String(inputEl.value || '').trim();
+                if (!trimmed) {
+                    setTokenError('请输入管理员 Token，不能为空');
+                    inputEl.focus();
+                    return;
+                }
+                finish(trimmed);
             });
             dialog.addEventListener('cancel', (e) => {
                 e.preventDefault();
@@ -749,6 +792,10 @@
         }
 
         applyTheme(currentState.dark, currentState.metaValue, true);
+        const topbarEl = typeof document.querySelector === 'function' ? document.querySelector('header.topbar') : null;
+        if (topbarEl) {
+            createIconsIn(topbarEl);
+        }
         return {
             applyTheme: (dark) => applyTheme(dark, dark ? 'dark' : 'light', false),
             isDarkMode: () => isDarkMode,
@@ -820,6 +867,73 @@
             }
         }
     }
+
+    function initHelpPopovers() {
+        if (typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+
+        const supportsNativePopover = typeof HTMLElement !== 'undefined'
+            && Object.prototype.hasOwnProperty.call(HTMLElement.prototype, 'popover');
+
+        const syncTriggerState = (popoverEl, isOpen) => {
+            if (!popoverEl || !popoverEl.id || typeof document.querySelectorAll !== 'function') return;
+            const safeId = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+                ? CSS.escape(popoverEl.id)
+                : popoverEl.id;
+            document.querySelectorAll(`[popovertarget="${safeId}"]`).forEach((btn) => {
+                btn.setAttribute('aria-expanded', String(Boolean(isOpen)));
+            });
+        };
+
+        if (supportsNativePopover) {
+            // `toggle` does not bubble; capture phase keeps aria-expanded synced with native light-dismiss and Escape.
+            document.addEventListener('toggle', (event) => {
+                const target = event.target;
+                if (!target || typeof target.matches !== 'function' || !target.matches('.help-tip-popover[popover]')) {
+                    return;
+                }
+                syncTriggerState(target, event.newState === 'open');
+            }, true);
+            return;
+        }
+
+        // Progressive fallback for browsers without native Popover API
+        const closeAllFallbackPopovers = () => {
+            document.querySelectorAll('.help-tip-popover.is-open').forEach((el) => {
+                el.classList.remove('is-open');
+                syncTriggerState(el, false);
+            });
+        };
+
+        document.addEventListener('click', (event) => {
+            const trigger = event.target && typeof event.target.closest === 'function'
+                ? event.target.closest('.help-tip-btn[popovertarget]')
+                : null;
+            if (trigger) {
+                const targetId = trigger.getAttribute('popovertarget');
+                const popoverEl = targetId ? document.getElementById(targetId) : null;
+                if (!popoverEl) return;
+                const willOpen = !popoverEl.classList.contains('is-open');
+                closeAllFallbackPopovers();
+                if (willOpen) {
+                    popoverEl.classList.add('is-open');
+                    syncTriggerState(popoverEl, true);
+                }
+                return;
+            }
+            if (event.target && typeof event.target.closest === 'function' && event.target.closest('.help-tip-popover')) {
+                return;
+            }
+            closeAllFallbackPopovers();
+        });
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                closeAllFallbackPopovers();
+            }
+        });
+    }
+
+    initHelpPopovers();
 
     global.toFiniteNumber = toFiniteNumber;
     global.formatUsd = formatUsd;

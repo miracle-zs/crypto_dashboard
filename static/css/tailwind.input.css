@@ -244,14 +244,16 @@ body::after {
 }
 
 .nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     padding: 7px 12px;
     border-radius: 999px;
     border: 2px solid var(--border);
     color: var(--text);
     font-weight: 700;
-    font-size: 0.6875rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
     white-space: nowrap;
     flex-shrink: 0;
     transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
@@ -304,7 +306,7 @@ body.dark-mode .nav-link.active {
         background: var(--surface-inset);
         border: 1px solid var(--border-subtle);
         box-shadow: none;
-        border-radius: 0.5rem;
+        border-radius: 0.375rem;
     }
 
     .panel-tier-subtle {
@@ -321,7 +323,7 @@ body.dark-mode .nav-link.active {
         gap: 0.25rem;
         min-height: 34px;
         padding: 0.1875rem;
-        border-radius: 0.5rem;
+        border-radius: 0.625rem;
         border: 2px solid var(--border);
         background: var(--surface-segmented);
     }
@@ -329,7 +331,6 @@ body.dark-mode .nav-link.active {
     .btn-primary,
     .btn-success,
     .btn-danger {
-        color: #ffffff;
         border: 2px solid var(--border-strong);
         box-shadow: var(--shadow-sm);
         cursor: pointer;
@@ -337,15 +338,17 @@ body.dark-mode .nav-link.active {
     }
 
     .btn-primary {
-        background-color: #0e7490;
+        background-color: var(--accent);
+        color: #111827;
     }
     .btn-primary:hover:not(:disabled) {
-        background-color: #155e75;
+        background-color: #ea7c00;
         transform: translateY(-1px);
     }
 
     .btn-success {
         background-color: #047857;
+        color: #ffffff;
     }
     .btn-success:hover:not(:disabled) {
         background-color: #065f46;
@@ -354,6 +357,7 @@ body.dark-mode .nav-link.active {
 
     .btn-danger {
         background-color: #b91c1c;
+        color: #ffffff;
     }
     .btn-danger:hover:not(:disabled) {
         background-color: #991b1b;
@@ -468,6 +472,124 @@ body.dark-mode .nav-link.active {
     .btn-retry:disabled {
         opacity: 0.55;
         cursor: not-allowed;
+    }
+
+    .btn-danger-ghost {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.25rem;
+        padding: 0.3125rem 0.6875rem;
+        border-radius: 0.5rem;
+        border: 1.5px solid color-mix(in srgb, var(--danger) 55%, transparent);
+        background-color: var(--panel-strong);
+        color: var(--danger);
+        font-size: 0.75rem;
+        font-weight: 700;
+        line-height: 1.25;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn-danger-ghost:hover:not(:disabled) {
+        background-color: color-mix(in srgb, var(--danger) 12%, var(--panel-strong));
+        border-color: var(--danger);
+        box-shadow: var(--shadow-sm);
+        transform: translateY(-1px);
+    }
+
+    .btn-danger-ghost:active:not(:disabled) {
+        transform: translate(1px, 1px);
+        box-shadow: none;
+    }
+
+    .btn-danger-ghost:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+        box-shadow: none;
+    }
+
+    /* Touch-friendly Toggletips (Native Popover + Progressive Anchor Positioning) */
+    .help-tip-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 20px;
+        height: 20px;
+        padding: 0;
+        margin-left: 0.25rem;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--muted);
+        vertical-align: middle;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .help-tip-btn:hover,
+    .help-tip-btn[aria-expanded="true"] {
+        color: var(--accent-text);
+        background-color: var(--surface-hover);
+    }
+
+    .help-tip-popover {
+        max-width: min(290px, calc(100vw - 2rem));
+        padding: 0.5625rem 0.75rem;
+        border-radius: 0.5rem;
+        border: 2px solid var(--border-strong);
+        background: var(--panel-strong);
+        color: var(--text);
+        box-shadow: var(--shadow-md);
+        font-family: "Barlow", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+        font-size: 0.75rem;
+        font-weight: 500;
+        line-height: 1.5;
+        letter-spacing: normal;
+        text-transform: none;
+        text-align: left;
+    }
+
+    .help-tip-popover::backdrop {
+        background: transparent;
+    }
+
+    @supports (position-area: block-end) {
+        .help-tip-popover {
+            inset: auto;
+            margin: 0.375rem 0;
+            position-area: block-start span-inline-end;
+            position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+        }
+    }
+
+    @supports not selector(:popover-open) {
+        .help-tip-popover:not(.is-open) {
+            display: none;
+        }
+
+        .help-tip-popover.is-open {
+            position: fixed;
+            inset: auto 1rem 1rem 1rem;
+            margin: 0 auto;
+            z-index: 150;
+        }
+    }
+
+    .form-field-error {
+        margin-top: 0.375rem;
+        font-size: 0.75rem;
+        line-height: 1.4;
+        font-weight: 600;
+        color: var(--danger);
+    }
+
+    .app-input.is-invalid,
+    .app-input[aria-invalid="true"] {
+        border-color: var(--danger) !important;
+        background-color: color-mix(in srgb, var(--danger) 6%, var(--panel-strong));
     }
 
     .text-ink { color: var(--text); }
@@ -760,7 +882,7 @@ body.dark-mode .nav-link.active {
     background: var(--surface-warm);
     border: 1px solid var(--border-tier-2);
     box-shadow: var(--shadow-sm);
-    border-radius: 10px;
+    border-radius: 0.375rem;
 }
 
 body.mood-down::before {
@@ -948,7 +1070,7 @@ body.dark-mode .risk-pill.bad {
 .monitor-seg-btn {
     padding: 4px 10px;
     font-size: 0.75rem;
-    border-radius: 0.375rem;
+    border-radius: 0.4375rem;
     color: var(--muted);
     background: transparent;
     white-space: nowrap;
@@ -1038,13 +1160,26 @@ body.dark-mode .risk-pill.bad {
     background: color-mix(in srgb, var(--danger) 10%, var(--panel));
 }
 
+.triage-metric {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.375rem;
+    background: var(--surface-inset);
+    color: var(--text);
+    font-size: 0.75rem;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
 .triage-chip {
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
     padding: 0.25rem 0.625rem;
     border-radius: 999px;
-    border: 1px solid var(--border-subtle);
+    border: 1.5px solid var(--border-tier-2);
     background: var(--panel-strong);
     color: var(--text);
     font-size: 0.75rem;
@@ -1054,12 +1189,19 @@ body.dark-mode .risk-pill.bad {
 
 button.triage-chip {
     cursor: pointer;
-    transition: border-color 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
+    box-shadow: var(--shadow-sm);
+    transition: border-color 0.15s ease, transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 button.triage-chip:hover {
     border-color: var(--accent);
+    background: var(--surface-hover);
     transform: translateY(-1px);
+}
+
+button.triage-chip:active {
+    transform: translate(1px, 1px);
+    box-shadow: none;
 }
 
 .triage-chip.is-alert {
@@ -1180,7 +1322,7 @@ th[aria-sort="descending"] .sort-indicator::after {
 
 .snapshot-stat {
     border: 1px solid var(--border-tier-2);
-    border-radius: 8px;
+    border-radius: 0.375rem;
     padding: 10px 12px;
     background: var(--panel-strong);
     box-shadow: var(--shadow-sm);
@@ -1258,7 +1400,7 @@ th[aria-sort="descending"] .sort-indicator::after {
 .rebound-tab-btn,
 .metric-tab-btn {
     border: 2px solid var(--border);
-    border-radius: 999px;
+    border-radius: 0.5rem;
     padding: 7px 14px;
     font-size: 12px;
     font-family: "Space Mono", monospace;
@@ -1571,7 +1713,7 @@ th[aria-sort="descending"] .sort-indicator::after {
 .table-wrap {
     overflow: auto;
     border: 1px solid var(--border-subtle);
-    border-radius: 8px;
+    border-radius: 0.375rem;
     background: var(--panel-strong);
 }
 
@@ -1609,6 +1751,32 @@ th[aria-sort="descending"] .sort-indicator::after {
 .crash-risk-main .mobile-row.selected {
     border-color: var(--accent);
     box-shadow: var(--shadow-sm);
+}
+
+.crash-card-action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 0.625rem;
+    padding-top: 0.5rem;
+    border-top: 1px dashed var(--border-subtle);
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--accent-text);
+}
+
+.crash-risk-main .mobile-row.selected .crash-card-action {
+    color: var(--text);
+}
+
+.crash-row-cue {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    margin-top: 0.25rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    color: var(--accent-text);
 }
 
 .crash-risk-main td {
@@ -1729,7 +1897,7 @@ th[aria-sort="descending"] .sort-indicator::after {
 }
 
 .detail-kpi {
-    border-radius: 8px;
+    border-radius: 0.375rem;
     border: 1px solid var(--border-subtle);
     padding: 10px 11px;
     background: var(--surface-subtle);
@@ -1885,13 +2053,7 @@ th[aria-sort="descending"] .sort-indicator::after {
     background: var(--panel);
     border: 1px solid var(--border-tier-2);
     box-shadow: var(--shadow-md);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
     min-height: 210px;
-}
-
-.doc-card:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-lg);
 }
 
 .formula-box {
@@ -1904,7 +2066,7 @@ th[aria-sort="descending"] .sort-indicator::after {
 .pattern-mini {
     background: var(--surface-warm);
     border: 2px solid var(--border);
-    border-radius: 8px;
+    border-radius: 0.375rem;
     padding: 6px 8px;
 }
 

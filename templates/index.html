@@ -1,9 +1,16 @@
 {% extends "base.html" %}
+{% from "_ui_macros.html" import help_tip %}
 {% set active_nav = 'trades' %}
 
 {% block title %}ZS's CRYPTO SHORTING COCKPIT{% endblock %}
 {% block page_subtitle %}CRYPTO SHORTING COCKPIT · TRADES{% endblock %}
 {% block main_class %}dashboard-main{% endblock %}
+
+{% block head_preloads %}
+    <link rel="preload" as="fetch" crossorigin href="/api/summary">
+    <link rel="preload" as="fetch" crossorigin href="/api/trades-aggregates">
+    <link rel="preload" as="fetch" crossorigin href="/api/daily-stats">
+{% endblock %}
 
 {% block content %}
         <div id="dashboard-error-banner" class="hidden mb-6" role="alert"></div>
@@ -26,7 +33,10 @@
                             <div class="text-l2 font-bold pulse-text font-mono tabular-nums mt-1" id="disp-pnl">--</div>
                         </div>
                         <div>
-                            <div class="metric-label cursor-help" title="基于 $24K 初始本金基准计算">累计 ROI</div>
+                            <div class="metric-label inline-flex items-center">
+                                <span>累计 ROI</span>
+                                {{ help_tip('tip-index-roi', '关于累计 ROI 的说明', '基于 $24K 初始本金基准计算累计收益率。') }}
+                            </div>
                             <div class="text-l2 font-bold font-mono tabular-nums mt-1" id="disp-roi">--%</div>
                         </div>
                     </div>
@@ -36,8 +46,11 @@
                             <span>手续费 (Fees)</span>
                             <span class="text-neg font-mono font-bold tabular-nums" id="disp-fees">--</span>
                         </div>
-                        <div class="flex items-center justify-between gap-2" title="交易盈亏已扣手续费；资金费单独统计，记录区间外未验证">
-                            <span class="cursor-help">已记录资金费 (USDT)</span>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center">
+                                <span>已记录资金费 (USDT)</span>
+                                {{ help_tip('tip-index-funding', '关于资金费统计口径的说明', '交易盈亏已扣手续费；资金费单独统计，记录区间外未验证。') }}
+                            </span>
                             <span id="disp-funding" class="font-mono font-bold text-ink tabular-nums">--</span>
                         </div>
                         <div id="funding-range" class="text-right font-mono text-muted">--</div>
@@ -46,11 +59,17 @@
 
                 <div class="grid grid-cols-2 gap-4">
                     <div class="cyber-panel panel-tier-2 rounded-xl p-4 text-center panel-reveal kpi-card kpi-secondary">
-                        <div class="metric-label cursor-help" title="根据历史胜率与盈亏比估算的单笔建议仓位比例">凯利仓位 (Kelly)</div>
+                        <div class="metric-label inline-flex items-center justify-center">
+                            <span>凯利仓位 (Kelly)</span>
+                            {{ help_tip('tip-index-kelly', '关于凯利仓位的说明', '根据历史胜率与盈亏比估算的单笔建议仓位比例。') }}
+                        </div>
                         <div class="text-l2 font-bold text-ink mt-2.5 font-mono tabular-nums" id="metric-kelly">--%</div>
                     </div>
                     <div class="cyber-panel panel-tier-2 rounded-xl p-4 text-center panel-reveal kpi-card kpi-secondary">
-                        <div class="metric-label cursor-help" title="System Quality Number：>2.0 为优秀交易系统">系统质量 (SQN)</div>
+                        <div class="metric-label inline-flex items-center justify-center">
+                            <span>系统质量 (SQN)</span>
+                            {{ help_tip('tip-index-sqn', '关于系统质量 SQN 的说明', 'System Quality Number：综合期望与波动衡量稳定性，> 2.0 为优秀交易系统。') }}
+                        </div>
                         <div class="text-l2 font-bold text-ink mt-2.5 font-mono tabular-nums" id="metric-sqn">--</div>
                         <div class="text-xs text-muted mt-1">&gt; 2.0 优秀</div>
                     </div>
@@ -144,8 +163,9 @@
                 <!-- Duration Scatter Plot -->
                 <div class="cyber-panel panel-tier-2 rounded-xl p-4 panel-reveal chart-card">
                     <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
-                        <h2 class="text-sm font-bold text-ink flex items-center cursor-help" title="Cut Losses Short, Let Profits Run">
+                        <h2 class="text-sm font-bold text-ink flex items-center">
                             <i data-lucide="scatter-chart" class="mr-2 w-4 h-4 text-muted" aria-hidden="true"></i> 持仓时长分布
+                            {{ help_tip('tip-index-duration', '关于持仓时长分布的说明', 'Cut Losses Short, Let Profits Run：对比盈利与亏损单的持仓时长分布。') }}
                         </h2>
                         <span class="text-xs font-mono text-muted">PnL vs Hold</span>
                     </div>
@@ -359,19 +379,22 @@
                 <i data-lucide="target" class="mr-2 w-5 h-5 text-accent-tone" aria-hidden="true"></i> 设置月度目标
             </h2>
             <div class="mb-4">
-                <label for="targetInput" class="text-xs text-muted uppercase tracking-wider block">目标金额 (USDT)</label>
-                <input type="number" id="targetInput" autofocus
+                <label for="targetInput" class="text-xs text-ink font-bold uppercase tracking-wider block">目标金额 (USDT)</label>
+                <input type="number" id="targetInput" autofocus required
+                    aria-invalid="false" aria-describedby="targetInput-hint"
                     class="w-full mt-2 px-4 py-3 app-input border-2 rounded-lg text-xl font-bold font-mono focus:border-amber-500"
-                    placeholder="30000" min="1" step="1000">
+                    placeholder="例如 30000" min="1" step="1000">
+                <p id="targetInput-hint" class="text-xs text-muted mt-1.5">请输入大于 0 的数字（建议按 1,000 递增）</p>
+                <p id="targetInput-error" class="form-field-error hidden" role="alert"></p>
             </div>
             <div class="flex gap-3">
                 <button id="btn-close-target-modal" type="button" aria-label="取消"
                     class="flex-1 trade-page-btn px-4 py-2 rounded-lg text-xs">
                     取消
                 </button>
-                <button id="btn-save-target-modal" type="submit" aria-label="保存"
-                    class="flex-1 px-4 py-2 btn-success rounded-lg transition-colors font-bold text-xs">
-                    保存
+                <button id="btn-save-target-modal" type="submit" aria-label="保存月度目标"
+                    class="flex-1 px-4 py-2 btn-primary rounded-lg transition-colors font-bold text-xs">
+                    保存月度目标
                 </button>
             </div>
         </form>

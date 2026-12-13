@@ -67,7 +67,7 @@ export function createReviewAndWatch({
                         data-note-id="${id}"
                         data-symbol="${symbol}"
                         aria-label="删除观察币种 ${symbol}"
-                        class="ml-3 px-3 py-1.5 min-h-[36px] inline-flex items-center justify-center badge-neg hover:opacity-80 transition-opacity cursor-pointer"
+                        class="ml-3 min-h-[36px] btn-danger-ghost"
                     >
                         删除
                     </button>
@@ -93,6 +93,25 @@ export function createReviewAndWatch({
         }
     }
 
+    function setWatchInputError(message) {
+        const inputEl = document.getElementById('watch-symbol-input');
+        const errEl = document.getElementById('watch-symbol-error');
+        if (!inputEl || !errEl) return;
+        if (!message) {
+            errEl.textContent = '';
+            errEl.classList.add('hidden');
+            inputEl.classList.remove('is-invalid');
+            inputEl.setAttribute('aria-invalid', 'false');
+            inputEl.removeAttribute('aria-describedby');
+            return;
+        }
+        errEl.textContent = message;
+        errEl.classList.remove('hidden');
+        inputEl.classList.add('is-invalid');
+        inputEl.setAttribute('aria-invalid', 'true');
+        inputEl.setAttribute('aria-describedby', 'watch-symbol-error');
+    }
+
     async function addWatchNote() {
         if (isAddingWatchNote) return;
         const symbolInputEl = document.getElementById('watch-symbol-input');
@@ -101,15 +120,17 @@ export function createReviewAndWatch({
 
         const symbol = String(symbolInputEl.value || '').trim().toUpperCase();
         if (!symbol) {
-            window.showToast('请输入 Symbol', 'warn');
+            setWatchInputError('请先输入币种代码，例如 BTC 或 ETHUSDT');
+            symbolInputEl.focus();
             return;
         }
+        setWatchInputError('');
 
         isAddingWatchNote = true;
-        const origBtnText = addBtnEl ? addBtnEl.textContent : '记录';
+        const origBtnText = addBtnEl ? addBtnEl.textContent : '加入观察';
         if (addBtnEl) {
             addBtnEl.disabled = true;
-            addBtnEl.textContent = '记录中...';
+            addBtnEl.textContent = '加入中...';
         }
         try {
             const payload = await adminFetchJson(adminFetch, '/api/watch-notes', {
@@ -467,6 +488,11 @@ export function createReviewAndWatch({
         const watchSymbolInput = document.getElementById('watch-symbol-input');
         const watchAddBtn = document.getElementById('watch-add-btn');
         watchAddBtn?.addEventListener('click', addWatchNote);
+        watchSymbolInput?.addEventListener('input', () => {
+            if (String(watchSymbolInput.value || '').trim()) {
+                setWatchInputError('');
+            }
+        });
         watchSymbolInput?.addEventListener('keydown', (event) => {
             if (event.key === 'Enter') {
                 event.preventDefault();
@@ -497,8 +523,8 @@ export function createReviewAndWatch({
             const label = symbol || `#${btn.dataset.noteId}`;
             const confirmed = await showConfirmDialog({
                 title: '删除观察币种',
-                message: `确定删除观察币种 ${label} 吗？`,
-                confirmText: '删除',
+                message: `确定从明日观察中删除 ${label} 吗？删除后需重新添加。`,
+                confirmText: `删除 ${label}`,
                 cancelText: '取消',
                 danger: true,
             });

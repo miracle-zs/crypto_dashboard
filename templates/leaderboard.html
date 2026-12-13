@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_ui_macros.html" import help_tip %}
 {% set active_nav = 'leaderboard' %}
 
 {% block title %}ZS's CRYPTO SHORTING COCKPIT // LEADERBOARD{% endblock %}
@@ -94,7 +95,10 @@
                             <span id="losers-title">LOSERS TOP N</span>
                         </h2>
                         <div class="text-right">
-                            <div id="losers-hit-summary" title="M1: 前一日涨幅榜 Top10 今日落入跌幅榜的命中率" class="text-xs font-mono text-muted">M1 反转命中 --/-- · 概率 --</div>
+                            <div class="inline-flex items-center justify-end text-xs font-mono text-muted">
+                                <span id="losers-hit-summary">M1 反转命中 --/-- · 概率 --</span>
+                                {{ help_tip('tip-lb-m1', '关于 M1 反转命中的说明', 'M1：前一日涨幅榜 Top10 今日落入跌幅榜的命中率。') }}
+                            </div>
                             <div class="text-xs text-muted">快照 @ {{ leaderboard_snapshot_time_label }}</div>
                         </div>
                     </div>
@@ -197,17 +201,14 @@
                 <div class="px-4 py-3 border-b border-rule flex flex-wrap justify-between items-center gap-3">
                     <h2 class="text-sm font-bold text-ink flex items-center">
                         <i data-lucide="target" class="mr-2 w-4 h-4 text-accent-tone" aria-hidden="true"></i> 次日跌幅 ≤ -10% 追踪
+                        {{ help_tip('tip-lb-m2', '关于 M2 次日跌破指标的说明', 'M2：前一日涨幅榜 Top10 次日跌幅达到 -10% 及以下的概率与明细。') }}
                     </h2>
                     <div id="metric2-summary" class="text-xs font-mono text-muted">命中 --/-- · 概率 --</div>
                 </div>
-                <div id="metric2-hit-symbols" class="px-4 py-2 text-xs text-muted border-b border-rule">
-                    命中标的: --
-                </div>
-                <div id="metric2-sample-note" class="px-4 py-2 text-xs text-muted border-b border-rule">
-                    样本: --
-                </div>
-                <div id="metric2-continuation-pool" class="px-4 py-2 text-xs text-muted border-b border-rule">
-                    延续上涨池: --
+                <div class="px-4 py-2.5 border-b border-rule space-y-1.5 text-xs text-muted">
+                    <div id="metric2-hit-symbols">命中标的: --</div>
+                    <div id="metric2-sample-note">样本: --</div>
+                    <div id="metric2-continuation-pool">延续上涨池: --</div>
                 </div>
 
                 <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="Next-Day Change Outcome Table">
@@ -235,21 +236,22 @@
                 <div class="px-4 py-3 border-b border-rule flex flex-wrap justify-between items-center gap-3">
                     <h2 class="text-sm font-bold text-ink flex items-center">
                         <i data-lucide="clock-3" class="mr-2 w-4 h-4 text-muted" aria-hidden="true"></i> 48H 涨跌分布
+                        {{ help_tip('tip-lb-m3', '关于 M3 48H 涨跌分布指标的说明', 'M3：两日前涨幅榜 Top10 经过 48 小时后的涨跌幅区间分布统计。') }}
                     </h2>
                     <div id="metric3-summary" class="text-xs font-mono text-muted">下跌占比 -- · &lt;-10%占比 -- · &gt;+10%占比 --</div>
                 </div>
-                <div id="metric3-sample-note" class="px-4 py-2 text-xs text-muted border-b border-rule">
-                    样本: --
-                </div>
-                <div class="px-4 py-2 border-b border-rule">
-                    <div class="flex items-center justify-between text-xs text-muted">
-                        <span>48h 涨跌幅分布</span>
-                        <span id="metric3-dist-label" class="font-mono">--</span>
-                    </div>
-                    <div class="mt-2 h-2.5 rounded-full overflow-hidden flex progress-track border border-rule">
-                        <div id="metric3-dist-neg" class="h-full bg-red-500" style="width: 0%;"></div>
-                        <div id="metric3-dist-mid" class="h-full bg-zinc-400" style="width: 0%;"></div>
-                        <div id="metric3-dist-pos" class="h-full bg-emerald-500" style="width: 0%;"></div>
+                <div class="px-4 py-2.5 border-b border-rule space-y-2.5">
+                    <div id="metric3-sample-note" class="text-xs text-muted">样本: --</div>
+                    <div>
+                        <div class="flex items-center justify-between text-xs text-muted">
+                            <span>48h 涨跌幅分布</span>
+                            <span id="metric3-dist-label" class="font-mono">--</span>
+                        </div>
+                        <div class="mt-1.5 h-2.5 rounded-full overflow-hidden flex progress-track border border-rule">
+                            <div id="metric3-dist-neg" class="h-full bg-red-500" style="width: 0%;"></div>
+                            <div id="metric3-dist-mid" class="h-full bg-zinc-400" style="width: 0%;"></div>
+                            <div id="metric3-dist-pos" class="h-full bg-emerald-500" style="width: 0%;"></div>
+                        </div>
                     </div>
                 </div>
 
@@ -278,8 +280,9 @@
                 <div class="px-4 py-3 border-b border-rule flex flex-wrap justify-between items-center gap-3">
                     <h2 class="text-sm font-bold text-ink flex items-center">
                         <i data-lucide="line-chart" class="mr-2 w-4 h-4 text-muted" aria-hidden="true"></i> 指标回测趋势
+                        {{ help_tip('tip-lb-history', '关于 M1、M2、M3 历史指标的说明', 'M1：前日涨幅榜 Top10 今日进跌幅榜占比；M2：次日跌破 -10% 占比；M3：两日前涨幅榜 48H 涨跌区间占比。') }}
                     </h2>
-                    <div class="text-xs text-muted">近 30 天 · <abbr title="前一日涨幅榜 Top10 今日落入跌幅榜占比">M1</abbr> / <abbr title="前一日涨幅榜 Top10 次日跌破 -10% 占比">M2</abbr> / <abbr title="两日前涨幅榜 Top10 48H 涨跌幅区间占比">M3</abbr></div>
+                    <div class="text-xs text-muted">近 30 天 · M1 / M2 / M3</div>
                 </div>
 
                 <div id="metrics-history-chart-wrap" class="history-chart-wrap hidden">

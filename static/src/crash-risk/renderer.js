@@ -270,6 +270,10 @@ export function createCrashRiskRenderer({
                 const isSelected = Boolean(state.selectedSymbol && tr.dataset.symbol === state.selectedSymbol);
                 tr.classList.toggle('selected', isSelected);
                 tr.setAttribute('aria-selected', String(isSelected));
+                const cueEl = tr.querySelector('.crash-row-cue');
+                if (cueEl) {
+                    cueEl.textContent = isSelected ? '右侧已展开' : '查看拆解 ›';
+                }
             });
         }
         if (els.cards) {
@@ -277,6 +281,10 @@ export function createCrashRiskRenderer({
                 const isSelected = Boolean(state.selectedSymbol && card.dataset.symbol === state.selectedSymbol);
                 card.classList.toggle('selected', isSelected);
                 card.setAttribute('aria-selected', String(isSelected));
+                const actionLabel = card.querySelector('.crash-card-action-label');
+                if (actionLabel) {
+                    actionLabel.textContent = isSelected ? '当前已展开拆解' : '查看因子拆解';
+                }
             });
         }
     }
@@ -330,6 +338,7 @@ export function createCrashRiskRenderer({
                     </td>
                     <td>
                         ${factorSummaryHtml}
+                        <div class="crash-row-cue" aria-hidden="true">${isSelected ? '右侧已展开' : '查看拆解 ›'}</div>
                     </td>
                 `;
 
@@ -366,6 +375,10 @@ export function createCrashRiskRenderer({
                     </div>
                     <div class="driver-list mt-2">${driversHtml}</div>
                     <div class="mt-2">${factorSummaryHtml}</div>
+                    <div class="crash-card-action">
+                        <span class="crash-card-action-label">${isSelected ? '当前已展开拆解' : '查看因子拆解'}</span>
+                        <span aria-hidden="true">›</span>
+                    </div>
                 `;
 
                 card.addEventListener('click', () => onSelectRow(row, index + 1, payload, { scrollIntoView: true }));

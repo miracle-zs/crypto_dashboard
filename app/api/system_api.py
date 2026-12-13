@@ -8,21 +8,18 @@ from app.core.deps import get_db
 from app.logger import read_logs
 from app.models import LogsResponse, NoonLossReviewHistoryResponse, SyncRunsResponse
 from app.repositories import SnapshotRepository, SyncRepository
-from app.repositories import TradeRepository
 from app.security import require_admin_token
 
 router = APIRouter()
 
 
 @router.get("/api/status")
-async def get_status(request: Request, db=Depends(get_db)):
-    trade_repo = TradeRepository(db)
+def get_status(request: Request, db=Depends(get_db)):
+    # FastAPI runs this sync route in one worker, sharing its SQLite reader.
     sync_repo = SyncRepository(db)
-    stats, sync_status, quality = await asyncio.gather(
-        run_in_thread(trade_repo.get_statistics),
-        run_in_thread(sync_repo.get_sync_status),
-        run_in_thread(sync_repo.get_data_quality_summary),
-    )
+    stats = sync_repo.get_statistics()
+    sync_status = sync_repo.get_sync_status()
+    quality = sync_repo.get_data_quality_summary()
     scheduler = getattr(request.app.state, "scheduler", None)
     next_run = scheduler.get_next_run_time() if scheduler else None
     user_stream = getattr(request.app.state, "user_stream", None)

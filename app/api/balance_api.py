@@ -8,6 +8,7 @@ from app.core.async_utils import run_in_thread
 from app.core.deps import get_db
 from app.core.read_model import get_read_model
 from app.models import BalanceHistoryItem
+from app.repositories import TradeRepository
 from app.services.balance_service import BalanceService
 
 router = APIRouter()
@@ -20,6 +21,16 @@ WINDOWS = {
     "1m": timedelta(days=30),
     "1y": timedelta(days=365),
 }
+
+
+@router.get("/api/balance/latest")
+def get_latest_balance(db=Depends(get_db)) -> float | None:
+    """Latest account balance in the same 24-hour window as the dashboard."""
+    end = datetime.now(timezone.utc).replace(tzinfo=None)
+    rows = TradeRepository(db).get_balance_history(
+        start_time=end - WINDOWS["1d"], end_time=end.isoformat(sep=" "), limit=1
+    )
+    return rows[0]["balance"] if rows else None
 
 
 @router.get("/api/balance-history", response_model=list[BalanceHistoryItem])

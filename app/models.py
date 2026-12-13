@@ -1,8 +1,9 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, TypeAdapter
 from typing import List, Optional, Any
 from typing_extensions import TypedDict
 
-class Trade(BaseModel):
+
+class Trade(TypedDict):
     no: int
     date: str
     entry_time: str
@@ -24,6 +25,10 @@ class Trade(BaseModel):
     entry_order_id: int
     exit_order_id: str
     duration_minutes: float
+
+
+TRADE_LIST = TypeAdapter(list[Trade])
+
 
 class TradeSummary(BaseModel):
     total_pnl: float

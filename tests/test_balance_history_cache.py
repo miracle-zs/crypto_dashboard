@@ -49,3 +49,34 @@ def test_transfers_and_sliding_window_refresh_cached_equity(client, monkeypatch)
     rolled = client.get(url, headers={"If-None-Match": after.headers["etag"]})
     assert len(rolled.json()) == 1
     assert rolled.json()[0]["cumulative_equity"] == 120
+
+
+def test_latest_balance_uses_newest_point_within_dashboard_day(client, monkeypatch):
+    now = datetime(2026, 12, 10, 12, 0, 0, 500000, tzinfo=timezone.utc)
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz)
+
+    monkeypatch.setattr("app.api.balance_api.datetime", Clock)
+    url = "/api/balance/latest"
+    db = Database()
+    conn = db._get_connection()
+    try:
+        conn.executemany(
+            "INSERT INTO balance_history(timestamp, balance) VALUES (?, ?)",
+            [("2026-12-09 11:59:59", 100), ("2026-12-10 12:00:00.600000", 999)],
+        )
+        conn.commit()
+        assert client.get(url).json() is None
+
+        conn.execute("INSERT INTO balance_history(timestamp, balance) VALUES ('2026-12-10 08:00:00', 123)")
+        conn.commit()
+        assert client.get(url).json() == 123
+
+        conn.execute("INSERT INTO balance_history(timestamp, balance) VALUES ('2026-12-10 12:00:00.400000', 0)")
+        conn.commit()
+        assert client.get(url).json() == 0
+    finally:
+        conn.close()

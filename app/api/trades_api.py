@@ -10,13 +10,12 @@ from app.core.async_utils import run_in_thread
 from app.core.deps import get_db
 from app.core.read_model import get_read_model
 from app.api.responses import SnapshotResponse
-from app.models import DailyStats, FundingSummary, Trade, TradeAggregatesResponse, TradeSummary
+from app.models import TRADE_LIST, DailyStats, FundingSummary, Trade, TradeAggregatesResponse, TradeSummary
 from app.security import require_admin_token
 from app.services import TradeQueryService
 from app.repositories import SyncRepository, TradeRepository
 
 router = APIRouter()
-trade_list = TypeAdapter(list[Trade])
 daily_stats = TypeAdapter(list[DailyStats])
 # The dashboard polls once a minute. Local writes invalidate these snapshots immediately.
 TRADE_CACHE_SECONDS = 120
@@ -87,7 +86,7 @@ async def get_trades(
     def load() -> SnapshotResponse:
         trades = queries.get_trades_list(limit, offset, symbol, effective_outcome)
         total = len(trades) if limit is None and offset == 0 else queries.count_trades(symbol, effective_outcome)
-        return SnapshotResponse(trade_list.dump_json(trades), total=total)
+        return SnapshotResponse(TRADE_LIST.dump_json(trades), total=total)
 
     # Bound the cache to the unfiltered first page and full history.
     key = None

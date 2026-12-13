@@ -57,8 +57,8 @@ def test_get_trades_list_parses_rows_and_duration():
     trades = service.get_trades_list()
 
     assert len(trades) == 2
-    assert trades[0].duration_minutes == 15.0
-    assert trades[1].duration_minutes == 0.0
+    assert trades[0]["duration_minutes"] == 15.0
+    assert trades[1]["duration_minutes"] == 0.0
 
 
 def test_get_trades_list_forwards_limit_and_offset():

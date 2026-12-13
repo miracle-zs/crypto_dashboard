@@ -49,3 +49,14 @@ def test_open_positions_resets_client_when_since_version_exceeds_server_version(
     up_to_date = client.get(f"/api/open-positions?since_version={current_version}")
     assert up_to_date.status_code == 200
     assert up_to_date.json()["changed"] is False
+
+
+def test_incremental_version_tracks_positions_and_summary_only():
+    from app.services.positions_service import PositionsService
+
+    service = PositionsService()
+    first = {"positions": [{"symbol": "BTC", "qty": 2}], "summary": {"count": 1}, "as_of": "a"}
+    version = service._get_or_bump_version(first)
+    refreshed = {"positions": [{"qty": 2, "symbol": "BTC"}], "summary": {"count": 1}, "as_of": "b"}
+    assert service._get_or_bump_version(refreshed) == version
+    assert service._get_or_bump_version({**refreshed, "summary": {"count": 2}}) == version + 1

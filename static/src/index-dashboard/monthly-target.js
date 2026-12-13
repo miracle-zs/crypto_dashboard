@@ -143,12 +143,32 @@ export function createMonthlyTargetController({
         restoreTargetModalFocus();
     }
 
+    function setTargetInputError(message) {
+        const input = document.getElementById('targetInput');
+        const errEl = document.getElementById('targetInput-error');
+        if (!input || !errEl) return;
+        if (!message) {
+            errEl.textContent = '';
+            errEl.classList.add('hidden');
+            input.classList.remove('is-invalid');
+            input.setAttribute('aria-invalid', 'false');
+            input.setAttribute('aria-describedby', 'targetInput-hint');
+            return;
+        }
+        errEl.textContent = message;
+        errEl.classList.remove('hidden');
+        input.classList.add('is-invalid');
+        input.setAttribute('aria-invalid', 'true');
+        input.setAttribute('aria-describedby', 'targetInput-hint targetInput-error');
+    }
+
     function openTargetModal() {
         const triggerBtn = document.getElementById('btn-open-target-modal');
         lastModalTriggerEl = document.activeElement instanceof HTMLElement ? document.activeElement : triggerBtn;
         const modal = document.getElementById('targetModal');
         const requestSeq = ++targetModalOpenSeq;
         targetInputDirty = false;
+        setTargetInputError('');
         if (modal) {
             if (typeof modal.showModal === 'function') {
                 if (!modal.open) {
@@ -176,12 +196,20 @@ export function createMonthlyTargetController({
         if (isSavingTarget) return;
 
         const input = document.getElementById('targetInput');
-        const target = parseFloat(input?.value);
+        const rawValue = String(input?.value ?? '').trim();
+        const target = parseFloat(rawValue);
 
-        if (!Number.isFinite(target) || target <= 0) {
-            showToast('请输入有效的目标金额', 'error');
+        if (!rawValue) {
+            setTargetInputError('请填写月度目标金额（例如 30000）');
+            input?.focus();
             return;
         }
+        if (!Number.isFinite(target) || target <= 0) {
+            setTargetInputError('目标金额必须是大于 0 的数字，请重新输入');
+            input?.focus();
+            return;
+        }
+        setTargetInputError('');
 
         const saveBtn = document.getElementById('btn-save-target-modal');
         const originalLabel = saveBtn ? saveBtn.textContent : '';
@@ -225,7 +253,7 @@ export function createMonthlyTargetController({
             isSavingTarget = false;
             if (saveBtn) {
                 saveBtn.disabled = false;
-                saveBtn.textContent = originalLabel || '保存';
+                saveBtn.textContent = originalLabel || '保存月度目标';
             }
         }
     }
@@ -254,8 +282,12 @@ export function createMonthlyTargetController({
         }
         document.getElementById('btn-open-target-modal')?.addEventListener('click', openTargetModal);
         document.getElementById('btn-close-target-modal')?.addEventListener('click', closeTargetModal);
-        document.getElementById('targetInput')?.addEventListener('input', () => {
+        document.getElementById('targetInput')?.addEventListener('input', (event) => {
             targetInputDirty = true;
+            const val = parseFloat(String(event.target?.value ?? '').trim());
+            if (Number.isFinite(val) && val > 0) {
+                setTargetInputError('');
+            }
         });
     }
 

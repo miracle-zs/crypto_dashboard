@@ -212,16 +212,9 @@ import { createMonthlyTargetController } from './index-dashboard/monthly-target.
         if (!balanceEl) return;
 
         try {
-            let history = await fetchJson('/api/balance-history?time_range=1h', { ...fetchOptions, cache: 'no-store' });
+            const balance = await fetchJson('/api/balance/latest', { ...fetchOptions, cache: 'no-store' });
             if (requestSeq !== dashboardRequestSeq) return;
-            if (!Array.isArray(history) || history.length === 0) {
-                history = await fetchJson('/api/balance-history?time_range=1d', { ...fetchOptions, cache: 'no-store' });
-                if (requestSeq !== dashboardRequestSeq) return;
-            }
-            const latest = Array.isArray(history) && history.length
-                ? history[history.length - 1]
-                : null;
-            balanceEl.textContent = latest ? formatUsd(latest.value) : '--';
+            balanceEl.textContent = balance == null ? '--' : formatUsd(balance);
         } catch (error) {
             if (error && error.name === 'AbortError') return;
             if (requestSeq !== dashboardRequestSeq) return;
@@ -294,27 +287,26 @@ import { createMonthlyTargetController } from './index-dashboard/monthly-target.
         dashboardInFlight = true;
 
         const fetchOptions = dashboardAbortController ? { signal: dashboardAbortController.signal } : {};
-        const tradesPromise = tradesAndRanks.fetchTradesPage({ suppressOutOfRangeAlert: true, signal: fetchOptions.signal });
 
         try {
-            const [statusRes, summaryRes, aggregatesRes, dailyStatsRes] = await Promise.allSettled([
-                fetchJson('/api/status', fetchOptions),
+            const core = Promise.allSettled([
                 fetchJson('/api/summary', fetchOptions),
                 fetchJson('/api/trades-aggregates', fetchOptions),
                 fetchJson('/api/daily-stats', fetchOptions),
             ]);
+            const details = Promise.allSettled([
+                fetchJson('/api/status', fetchOptions),
+                loadAccountBalance(fetchOptions, requestSeq),
+                tradesAndRanks.fetchTradesPage({ suppressOutOfRangeAlert: true, signal: fetchOptions.signal }),
+                loadFundingSummary(fetchOptions, requestSeq),
+                monthlyTarget.fetchMonthlyProgress({ signal: fetchOptions.signal }),
+            ]);
+            const [summaryRes, aggregatesRes, dailyStatsRes] = await core;
             if (requestSeq !== dashboardRequestSeq) return;
 
-            const coreResults = [statusRes, summaryRes, aggregatesRes, dailyStatsRes];
+            const coreResults = [summaryRes, aggregatesRes, dailyStatsRes];
             if (coreResults.some((r) => r.status === 'rejected' && r.reason && r.reason.name === 'AbortError')) {
                 return;
-            }
-
-            if (statusRes.status === 'fulfilled' && statusRes.value && statusRes.value.configured === false) {
-                if (!warnedConfig) {
-                    showToast('System Warning: API Keys not configured in .env file', 'warn');
-                    warnedConfig = true;
-                }
             }
 
             if (summaryRes.status === 'rejected') {
@@ -348,13 +340,15 @@ import { createMonthlyTargetController } from './index-dashboard/monthly-target.
                 }
             }
 
-            await Promise.allSettled([
-                loadAccountBalance(fetchOptions, requestSeq),
-                loadFundingSummary(fetchOptions, requestSeq),
-                monthlyTarget.fetchMonthlyProgress({ signal: fetchOptions.signal }),
-                tradesPromise,
-            ]);
+            const [statusRes] = await details;
             if (requestSeq !== dashboardRequestSeq) return;
+
+            if (statusRes.status === 'fulfilled' && statusRes.value && statusRes.value.configured === false) {
+                if (!warnedConfig) {
+                    showToast('System Warning: API Keys not configured in .env file', 'warn');
+                    warnedConfig = true;
+                }
+            }
 
             if (summaryRes.status === 'fulfilled') {
                 lastDashboardFetchAt = Date.now();

@@ -5,7 +5,6 @@ export function createDashboardCharts({ escapeHtml, formatUsd, toFiniteNumber })
     let durationChartInstance = null;
     let hourlyChartInstance = null;
     let dailyTradesChartInstance = null;
-    let latestEquityCategories = [];
     let latestDailyDates = [];
     let lastEquityChartSignature = null;
     let lastDurationChartSignature = null;
@@ -27,9 +26,11 @@ export function createDashboardCharts({ escapeHtml, formatUsd, toFiniteNumber })
         };
     }
 
-    function buildEquityXAxis(categories, axisLabelColor) {
+    function buildEquityXAxis(axisLabelColor) {
         return {
-            categories,
+            // A category axis measures every label even when labels are hidden.
+            type: 'numeric',
+            tickAmount: 6,
             labels: { style: { colors: axisLabelColor }, show: false },
             axisBorder: { show: false },
             axisTicks: { show: false },
@@ -210,7 +211,7 @@ export function createDashboardCharts({ escapeHtml, formatUsd, toFiniteNumber })
                 theme: { mode },
                 grid: { borderColor, strokeDashArray: 4 },
                 tooltip: { theme: mode },
-                xaxis: buildEquityXAxis(latestEquityCategories, axisLabelColor),
+                xaxis: buildEquityXAxis(axisLabelColor),
                 yaxis: buildEquityYAxis(axisLabelColor),
             });
         }
@@ -255,9 +256,7 @@ export function createDashboardCharts({ escapeHtml, formatUsd, toFiniteNumber })
         }
     }
 
-    function renderEquityChart(dataPointsRaw) {
-        const container = document.querySelector('#equityChart');
-        if (!container || typeof window.ApexCharts !== 'function') return;
+    function renderEquityChart(container, dataPointsRaw) {
         const dataPoints = Array.isArray(dataPointsRaw)
             ? dataPointsRaw.map((v) => toFiniteNumber(v, 0))
             : [];
@@ -266,30 +265,30 @@ export function createDashboardCharts({ escapeHtml, formatUsd, toFiniteNumber })
             return;
         }
         lastEquityChartSignature = sig;
-        const categories = dataPoints.map((_, i) => (i === 0 ? 'Start' : i));
-        latestEquityCategories = categories;
+        const series = [{ name: '累计净盈亏 (PnL)', data: dataPoints.map((y, x) => ({ x, y })) }];
 
         const { mode, borderColor, axisLabelColor } = getChartThemePalette(isDarkThemeActive());
 
         if (equityChartInstance) {
             equityChartInstance.updateOptions({
-                xaxis: buildEquityXAxis(categories, axisLabelColor),
-                series: [{ name: '累计净盈亏 (PnL)', data: dataPoints }],
+                xaxis: buildEquityXAxis(axisLabelColor),
+                series,
             });
             return;
         }
 
         const options = {
             chart: {
+                animations: { enabled: false },
                 type: 'area',
                 height: 250,
                 toolbar: { show: false },
                 background: 'transparent',
                 fontFamily: 'Space Mono',
             },
-            series: [{ name: '累计净盈亏 (PnL)', data: dataPoints }],
+            series,
             theme: { mode },
-            stroke: { curve: 'smooth', width: 2.5, colors: ['#0ea5e9'] },
+            stroke: { curve: 'straight', width: 2.25, colors: ['#0ea5e9'] },
             fill: {
                 type: 'gradient',
                 gradient: {
@@ -302,18 +301,16 @@ export function createDashboardCharts({ escapeHtml, formatUsd, toFiniteNumber })
             },
             dataLabels: { enabled: false },
             grid: { borderColor, strokeDashArray: 4 },
-            xaxis: buildEquityXAxis(categories, axisLabelColor),
+            xaxis: buildEquityXAxis(axisLabelColor),
             yaxis: buildEquityYAxis(axisLabelColor),
-            tooltip: { theme: mode },
+            tooltip: { theme: mode, x: { formatter: value => value === 0 ? 'Start' : String(value) } },
         };
 
         equityChartInstance = new window.ApexCharts(container, options);
         equityChartInstance.render();
     }
 
-    function renderDurationChart(durationPointsRaw) {
-        const container = document.querySelector('#durationChart');
-        if (!container || typeof window.ApexCharts !== 'function') return;
+    function renderDurationChart(container, durationPointsRaw) {
         const durationPoints = Array.isArray(durationPointsRaw) ? durationPointsRaw : [];
         const wins = [];
         const losses = [];
@@ -352,6 +349,7 @@ export function createDashboardCharts({ escapeHtml, formatUsd, toFiniteNumber })
         const { mode, borderColor, axisLabelColor, legendLabelColor, titleColor } = getChartThemePalette(isDarkThemeActive());
         const options = {
             chart: {
+                animations: { enabled: false },
                 type: 'scatter',
                 height: 200,
                 toolbar: { show: false },
@@ -382,9 +380,7 @@ export function createDashboardCharts({ escapeHtml, formatUsd, toFiniteNumber })
         durationChartInstance.render();
     }
 
-    function renderHourlyChart(hourlyPnlRaw) {
-        const container = document.querySelector('#hourlyChart');
-        if (!container || typeof window.ApexCharts !== 'function') return;
+    function renderHourlyChart(container, hourlyPnlRaw) {
         const source = Array.isArray(hourlyPnlRaw) ? hourlyPnlRaw : [];
         const hourlyPnL = Array.from({ length: 24 }, (_, i) => toFiniteNumber(source[i], 0));
         const sig = JSON.stringify(hourlyPnL);
@@ -404,6 +400,7 @@ export function createDashboardCharts({ escapeHtml, formatUsd, toFiniteNumber })
         const { mode, borderColor, axisLabelColor } = getChartThemePalette(isDarkThemeActive());
         const options = {
             chart: {
+                animations: { enabled: false },
                 type: 'bar',
                 height: 200,
                 toolbar: { show: false },
@@ -449,9 +446,7 @@ export function createDashboardCharts({ escapeHtml, formatUsd, toFiniteNumber })
         hourlyChartInstance.render();
     }
 
-    function renderDailyTradesChart(dailyStats) {
-        const container = document.querySelector('#dailyTradesChart');
-        if (!container || typeof window.ApexCharts !== 'function') return;
+    function renderDailyTradesChart(container, dailyStats) {
         const safeStats = Array.isArray(dailyStats) ? dailyStats : [];
 
         const sortedData = [...safeStats].reverse();
@@ -480,7 +475,7 @@ export function createDashboardCharts({ escapeHtml, formatUsd, toFiniteNumber })
                 xaxis: buildDailyTradesXAxis(dates, axisLabelColor),
                 series: [
                     { name: '开单数量', type: 'column', data: tradeCounts },
-                    { name: '开单金额', type: 'line', data: totalAmounts },
+                    { name: '开单金额', type: 'column', data: totalAmounts },
                 ],
             });
             return;
@@ -488,7 +483,8 @@ export function createDashboardCharts({ escapeHtml, formatUsd, toFiniteNumber })
 
         const options = {
             chart: {
-                type: 'line',
+                animations: { enabled: false },
+                type: 'bar',
                 height: 180,
                 toolbar: { show: false },
                 fontFamily: 'Space Mono',
@@ -497,17 +493,17 @@ export function createDashboardCharts({ escapeHtml, formatUsd, toFiniteNumber })
             theme: { mode },
             series: [
                 { name: '开单数量', type: 'column', data: tradeCounts },
-                { name: '开单金额', type: 'line', data: totalAmounts },
+                { name: '开单金额', type: 'column', data: totalAmounts },
             ],
             colors: ['#0ea5e9', '#f59e0b'],
             stroke: {
-                width: [0, 3],
-                curve: 'smooth',
+                width: 2,
+                colors: ['transparent'],
             },
             plotOptions: {
                 bar: {
-                    borderRadius: 3,
-                    columnWidth: '50%',
+                    borderRadius: 2,
+                    columnWidth: '64%',
                 },
             },
             dataLabels: { enabled: false },
@@ -532,11 +528,36 @@ export function createDashboardCharts({ escapeHtml, formatUsd, toFiniteNumber })
         dailyTradesChartInstance.render();
     }
 
+    // A poll can replace pending data before the user scrolls to a chart.
+    const pending = new Map();
+    const observer = new IntersectionObserver(async (entries) => {
+        for (const { target, isIntersecting } of entries) {
+            if (!isIntersecting) continue;
+            observer.unobserve(target);
+            const { render, data } = pending.get(target);
+            pending.delete(target);
+            render(target, data);
+            await new Promise(requestAnimationFrame);
+        }
+    }, { rootMargin: '120px 0px' });
+
+    document.getElementById('apexcharts-script').addEventListener('load', () => {
+        for (const target of pending.keys()) observer.observe(target);
+    }, { once: true });
+
+    function schedule(id, render) {
+        const target = document.getElementById(id);
+        return data => {
+            pending.set(target, { render, data });
+            if (window.ApexCharts) observer.observe(target);
+        };
+    }
+
     return {
-        renderEquityChart,
-        renderDurationChart,
-        renderHourlyChart,
-        renderDailyTradesChart,
+        renderEquityChart: schedule('equityChart', renderEquityChart),
+        renderDurationChart: schedule('durationChart', renderDurationChart),
+        renderHourlyChart: schedule('hourlyChart', renderHourlyChart),
+        renderDailyTradesChart: schedule('dailyTradesChart', renderDailyTradesChart),
         updateDashboardChartsTheme,
     };
 }
