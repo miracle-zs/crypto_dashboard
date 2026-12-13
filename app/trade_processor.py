@@ -15,6 +15,7 @@ from dotenv import load_dotenv
 import pandas as pd
 
 from app.logger import logger
+from app.models import TransferIncome
 from app.binance_client import BinanceFuturesRestClient
 from app.core.trade_position_utils import (
     build_open_position_output,
@@ -166,7 +167,7 @@ class TradeDataProcessor:
                 logger.warning(f"Failed to persist income facts: {exc}")
         return records
 
-    def get_transfer_income_records(self, start_time: int, end_time: Optional[int] = None) -> List[Dict]:
+    def get_transfer_income_records(self, start_time: int, end_time: Optional[int] = None) -> list[TransferIncome]:
         """Fetch TRANSFER income records via trade_api_gateway."""
         return fetch_transfer_income_records(
             client=self.client,

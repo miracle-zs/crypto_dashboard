@@ -207,57 +207,38 @@ import { createMonthlyTargetController } from './index-dashboard/monthly-target.
         tradesAndRanks.renderSymbolLeaderboard(tradeAggregates.symbol_rank || { winners: [], losers: [] });
     }
 
-    async function loadAccountBalance(fetchOptions = {}, requestSeq = dashboardRequestSeq) {
+    function renderAccountBalance(balance) {
         const balanceEl = document.getElementById('disp-balance');
         if (!balanceEl) return;
-
-        try {
-            const balance = await fetchJson('/api/balance/latest', { ...fetchOptions, cache: 'no-store' });
-            if (requestSeq !== dashboardRequestSeq) return;
-            balanceEl.textContent = balance == null ? '--' : formatUsd(balance);
-        } catch (error) {
-            if (error && error.name === 'AbortError') return;
-            if (requestSeq !== dashboardRequestSeq) return;
-            console.error('Error fetching account balance:', error);
-            balanceEl.textContent = '--';
-        }
+        balanceEl.textContent = balance == null ? '--' : formatUsd(balance);
     }
 
-    async function loadFundingSummary(fetchOptions = {}, requestSeq = dashboardRequestSeq) {
+    function renderFundingSummary(data) {
         const amountEl = document.getElementById('disp-funding');
         const rangeEl = document.getElementById('funding-range');
         if (!amountEl || !rangeEl) return;
-        try {
-            const data = await fetchJson('/api/funding-summary', fetchOptions);
-            if (requestSeq !== dashboardRequestSeq) return;
-            if (!data || !data.record_count || data.amount == null || !Number.isFinite(Number(data.amount))) {
-                amountEl.textContent = '--';
-                rangeEl.textContent = '暂无已记录流水；不代表资金费为零。';
-                return;
-            }
-            const amount = Number(data.amount);
-            amountEl.textContent = `${amount > 0 ? '+' : ''}${amount.toLocaleString(undefined, { maximumFractionDigits: 2 })} USDT`;
-            const firstMs = Number(data.first_record_ms);
-            const lastMs = Number(data.last_record_ms);
-            const hasValidRange = data.first_record_ms != null && data.last_record_ms != null
-                && Number.isFinite(firstMs) && firstMs > 0
-                && Number.isFinite(lastMs) && lastMs > 0;
-            const formatRangeDate = (ms) => {
-                if (!Number.isFinite(ms) || ms <= 0) return '--';
-                if (typeof global.formatShanghaiDateTime === 'function') {
-                    return global.formatShanghaiDateTime(ms, { year: 'numeric', month: 'numeric', day: 'numeric' });
-                }
-                return new Date(ms).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' });
-            };
-            rangeEl.textContent = hasValidRange
-                ? `已记录 ${data.record_count} 笔 · ${formatRangeDate(firstMs)}–${formatRangeDate(lastMs)}`
-                : `已记录 ${data.record_count} 笔`;
-        } catch (error) {
-            if (error && error.name === 'AbortError') return;
-            if (requestSeq !== dashboardRequestSeq) return;
+        if (!data || !data.record_count || data.amount == null || !Number.isFinite(Number(data.amount))) {
             amountEl.textContent = '--';
-            rangeEl.textContent = '资金费读取失败';
+            rangeEl.textContent = '暂无已记录流水；不代表资金费为零。';
+            return;
         }
+        const amount = Number(data.amount);
+        amountEl.textContent = `${amount > 0 ? '+' : ''}${amount.toLocaleString(undefined, { maximumFractionDigits: 2 })} USDT`;
+        const firstMs = Number(data.first_record_ms);
+        const lastMs = Number(data.last_record_ms);
+        const hasValidRange = data.first_record_ms != null && data.last_record_ms != null
+            && Number.isFinite(firstMs) && firstMs > 0
+            && Number.isFinite(lastMs) && lastMs > 0;
+        const formatRangeDate = (ms) => {
+            if (!Number.isFinite(ms) || ms <= 0) return '--';
+            if (typeof global.formatShanghaiDateTime === 'function') {
+                return global.formatShanghaiDateTime(ms, { year: 'numeric', month: 'numeric', day: 'numeric' });
+            }
+            return new Date(ms).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' });
+        };
+        rangeEl.textContent = hasValidRange
+            ? `已记录 ${data.record_count} 笔 · ${formatRangeDate(firstMs)}–${formatRangeDate(lastMs)}`
+            : `已记录 ${data.record_count} 笔`;
     }
 
     function clearDashboardPollTimer() {
@@ -289,71 +270,29 @@ import { createMonthlyTargetController } from './index-dashboard/monthly-target.
         const fetchOptions = dashboardAbortController ? { signal: dashboardAbortController.signal } : {};
 
         try {
-            const core = Promise.allSettled([
-                fetchJson('/api/summary', fetchOptions),
-                fetchJson('/api/trades-aggregates', fetchOptions),
-                fetchJson('/api/daily-stats', fetchOptions),
-            ]);
-            const details = Promise.allSettled([
-                fetchJson('/api/status', fetchOptions),
-                loadAccountBalance(fetchOptions, requestSeq),
-                tradesAndRanks.fetchTradesPage({ suppressOutOfRangeAlert: true, signal: fetchOptions.signal }),
-                loadFundingSummary(fetchOptions, requestSeq),
-                monthlyTarget.fetchMonthlyProgress({ signal: fetchOptions.signal }),
-            ]);
-            const [summaryRes, aggregatesRes, dailyStatsRes] = await core;
+            const payload = await fetchJson('/api/dashboard/bootstrap', fetchOptions);
             if (requestSeq !== dashboardRequestSeq) return;
 
-            const coreResults = [summaryRes, aggregatesRes, dailyStatsRes];
-            if (coreResults.some((r) => r.status === 'rejected' && r.reason && r.reason.name === 'AbortError')) {
-                return;
+            updateUI(payload.summary, payload.daily_stats, payload.aggregates);
+            renderAccountBalance(payload.balance_latest);
+            renderFundingSummary(payload.funding_summary);
+            if (payload.monthly_progress) {
+                monthlyTarget.applyMonthlyProgress(payload.monthly_progress);
+            }
+            if (!tradesAndRanks.hydrateInitialPage(payload.trades, payload.trades_total)) {
+                tradesAndRanks.fetchTradesPage({ suppressOutOfRangeAlert: true, signal: fetchOptions.signal });
             }
 
-            if (summaryRes.status === 'rejected') {
-                console.error('Error fetching summary:', summaryRes.reason);
-                if (typeof global.setConnectionStatus === 'function') {
-                    global.setConnectionStatus('degraded', 'SYNC ERR');
-                }
-                setDashboardError('核心仪表盘数据加载失败，请稍后重试');
-                showToast('仪表盘数据加载失败，请稍后重试', 'error');
-            } else {
-                const aggregatesData = aggregatesRes.status === 'fulfilled' ? aggregatesRes.value : {};
-                const dailyStatsData = dailyStatsRes.status === 'fulfilled' ? dailyStatsRes.value : [];
-                updateUI(summaryRes.value, dailyStatsData, aggregatesData);
-
-                if (aggregatesRes.status === 'rejected' || dailyStatsRes.status === 'rejected') {
-                    if (aggregatesRes.status === 'rejected') {
-                        console.error('Error fetching trade aggregates:', aggregatesRes.reason);
-                    }
-                    if (dailyStatsRes.status === 'rejected') {
-                        console.error('Error fetching daily stats:', dailyStatsRes.reason);
-                    }
-                    if (typeof global.setConnectionStatus === 'function') {
-                        global.setConnectionStatus('degraded', 'SYNC ERR');
-                    }
-                    setDashboardError('部分统计数据加载失败，请重试刷新');
-                } else {
-                    setDashboardError(null);
-                    if (typeof global.setConnectionStatus === 'function') {
-                        global.setConnectionStatus('online');
-                    }
-                }
+            setDashboardError(null);
+            if (typeof global.setConnectionStatus === 'function') {
+                global.setConnectionStatus('online');
             }
-
-            const [statusRes] = await details;
-            if (requestSeq !== dashboardRequestSeq) return;
-
-            if (statusRes.status === 'fulfilled' && statusRes.value && statusRes.value.configured === false) {
-                if (!warnedConfig) {
-                    showToast('System Warning: API Keys not configured in .env file', 'warn');
-                    warnedConfig = true;
-                }
+            if (payload.configured === false && !warnedConfig) {
+                showToast('System Warning: API Keys not configured in .env file', 'warn');
+                warnedConfig = true;
             }
-
-            if (summaryRes.status === 'fulfilled') {
-                lastDashboardFetchAt = Date.now();
-                updateLastUpdated();
-            }
+            lastDashboardFetchAt = Date.now();
+            updateLastUpdated();
         } catch (error) {
             if (error && error.name === 'AbortError') return;
             console.error('Error fetching data:', error);

@@ -10,6 +10,7 @@ import hashlib
 import json
 import sqlite3
 import statistics
+import sys
 import tempfile
 import time
 from contextlib import closing
@@ -24,22 +25,63 @@ from app.core.application_context import ApplicationContext
 from app.core.read_model import get_read_model
 from app.database import Database
 from app.main import app
-from app.repositories import trade_aggregates_query
+from app.repositories import trade_aggregates_query, trade_read_repository
 from app.services import balance_service, positions_service
 
 DASHBOARD = ("status", "summary", "trades?limit=11&offset=0", "trades-aggregates", "daily-stats")
 MONITOR = ("balance-history?time_range=1d", "open-positions")
+MIXED = (*DASHBOARD, "funding-summary", "monthly-progress", *MONITOR)
 
 
-async def benchmark() -> None:
+async def benchmark(load: bool = False) -> None:
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app),
         base_url="http://benchmark/api/",
         headers={"Accept-Encoding": "gzip"},
     ) as client:
+        if load:
+            import resource
+
+            # Prime each endpoint separately so cold bursts start with a populated SQLite snapshot.
+            expected = {}
+            for path in MIXED:
+                response = (await client.get(path)).raise_for_status()
+                expected[path] = response.content, response.headers.get("x-total-count")
+                digest = hashlib.sha256(json.dumps(response.json(), sort_keys=True).encode()).hexdigest()
+                print(path, digest, response.headers.get("x-total-count"), flush=True)
+
+            print("mode clients requests p50_ms p95_ms req_per_sec cpu_ms_per_request peak_rss_mib")
+            for cold, clients in ((True, 1), (False, 1), (True, 2), (False, 2)):
+                burst = MIXED * clients
+                elapsed = []
+                cpu_ns = 0
+                for _ in range(25):
+                    if cold:
+                        get_read_model().invalidate()
+                    start_cpu = time.process_time_ns()
+                    start = time.perf_counter_ns()
+                    responses = await asyncio.gather(*(client.get(path) for path in burst))
+                    elapsed.append((time.perf_counter_ns() - start) / 1e6)
+                    cpu_ns += time.process_time_ns() - start_cpu
+                    for path, response in zip(burst, responses, strict=True):
+                        response.raise_for_status()
+                        if (response.content, response.headers.get("x-total-count")) != expected[path]:
+                            raise ValueError(f"Response changed during benchmark: {path}")
+                    # Keep the shared host responsive. Exclude this pause from throughput.
+                    await asyncio.sleep(0.05)
+                count = len(burst) * len(elapsed)
+                peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+                peak_mib = peak / (1024**2 if sys.platform == "darwin" else 1024)
+                print(
+                    "cold" if cold else "warm", clients, count, f"{statistics.median(elapsed):.3f}",
+                    f"{sorted(elapsed)[23]:.3f}", f"{count * 1000 / sum(elapsed):.2f}",
+                    f"{cpu_ns / count / 1e6:.3f}", f"{peak_mib:.2f}", flush=True,
+                )
+            return
+
         cases = {
             path: (path,) for path in (
-                *DASHBOARD, *MONITOR, "trades?limit=11&offset=11", "trades", "balance-history?time_range=1y",
+                *MIXED, "trades?limit=11&offset=11", "trades", "balance-history?time_range=1y",
                 "trades-aggregates?window=7d", "trades-aggregates?window=30d"
             )
         }
@@ -74,6 +116,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("database", type=Path)
     parser.add_argument("--as-of", type=datetime.fromisoformat, help="ISO 8601 instant with UTC offset")
+    parser.add_argument("--load", action="store_true", help="Measure mixed API bursts, CPU and peak RSS on Linux/macOS")
     args = parser.parse_args()
     instant = args.as_of or datetime.now(timezone.utc)
     if instant.tzinfo is None:
@@ -95,5 +138,6 @@ if __name__ == "__main__":
             patch.object(balance_service, "datetime", Clock),
             patch.object(positions_service, "datetime", Clock),
             patch.object(trade_aggregates_query, "datetime", Clock),
+            patch.object(trade_read_repository, "datetime", Clock),
         ):
-            asyncio.run(benchmark())
+            asyncio.run(benchmark(load=args.load))

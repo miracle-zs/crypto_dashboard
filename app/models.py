@@ -57,6 +57,16 @@ class FundingSummary(BaseModel):
     first_record_ms: Optional[int]
     last_record_ms: Optional[int]
 
+
+class TransferIncome(TypedDict):
+    event_time_ms: int
+    amount: float
+    asset: str
+    income_type: str
+    source_uid: str
+    description: str
+
+
 class BalanceHistoryItem(TypedDict):
     time: int
     value: float
@@ -290,3 +300,15 @@ class ReboundSnapshotResponse(BaseModel):
     window_start_utc: Optional[str] = None
     rows: List[dict[str, Any]] = Field(default_factory=list)
     top_count: Optional[int] = None
+
+
+class DashboardBootstrapResponse(BaseModel):
+    summary: TradeSummary
+    aggregates: TradeAggregatesResponse
+    daily_stats: List[DailyStats] = Field(default_factory=list)
+    trades: List[Trade] = Field(default_factory=list)
+    trades_total: int = 0
+    balance_latest: Optional[float] = None
+    funding_summary: FundingSummary
+    monthly_progress: dict[str, Any] = Field(default_factory=dict)
+    configured: bool = False

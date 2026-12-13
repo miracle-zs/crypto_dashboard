@@ -416,7 +416,7 @@ import { createMetricsPanelsRenderer } from './leaderboard/metrics-panels.js';
 
         try {
             const options = metricsHistoryAbortController ? { signal: metricsHistoryAbortController.signal } : {};
-            const data = await requestJson('/api/leaderboard/metrics-history?limit=30', options);
+            const data = await requestJson('/api/leaderboard/metrics-history?limit=30&include_details=false', options);
             if (requestSeq !== metricsHistoryRequestSeq) return;
             renderMetricsHistoryState(Array.isArray(data.rows) ? data.rows : []);
         } catch (err) {
@@ -746,7 +746,6 @@ import { createMetricsPanelsRenderer } from './leaderboard/metrics-panels.js';
                 });
             }).catch(() => {});
         }
-        await loadSnapshotDates();
-        await Promise.all([loadLeaderboard(), loadMetricsHistory()]);
+        await Promise.all([loadSnapshotDates(), loadLeaderboard(), loadMetricsHistory()]);
     })();
 })(window);

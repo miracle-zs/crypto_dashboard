@@ -2,7 +2,7 @@ import os
 from datetime import datetime
 from typing import Optional
 
-from app.core.cache import TTLCache
+from app.core.read_model import get_read_model
 from app.core.scheduler_config import _env_int
 from app.core.symbols import normalize_futures_symbol
 from app.core.time import UTC8
@@ -12,8 +12,8 @@ from app.repositories import SnapshotRepository, SyncRepository
 
 class ReboundService:
     def __init__(self):
-        self._cache = TTLCache()
-        self._cache_ttl_seconds = float(os.getenv("REBOUND_CACHE_TTL_SECONDS", "10") or 10)
+        self._read_model = get_read_model()
+        self._cache_ttl_seconds = float(os.getenv("REBOUND_CACHE_TTL_SECONDS", "120") or 120)
 
     @staticmethod
     def _with_drawdown_defaults(row: dict) -> dict:
@@ -32,8 +32,8 @@ class ReboundService:
     ):
         snapshot_repo = SnapshotRepository(db)
         sync_repo = SyncRepository(db)
-        cache_key = f"rebound:snapshot:{window}:{date or 'latest'}"
-        cached = self._cache.get(cache_key)
+        cache_key = f"rebound:snapshot:{getattr(db, 'db_path', '')}:{window}:{date or 'latest'}"
+        cached = self._read_model.get(cache_key, max_age_seconds=self._cache_ttl_seconds)
         if cached is not None:
             return cached
 
@@ -57,9 +57,9 @@ class ReboundService:
                     "reason": "future_date",
                     "message": f"请求日期 {date} 超过今天 {today_utc8.strftime('%Y-%m-%d')}",
                 }
-            snapshot = await run_in_thread(by_date, date)
+            snapshot = await run_in_thread(lambda: by_date(date, include_all_rows=False))
         else:
-            snapshot = await run_in_thread(latest)
+            snapshot = await run_in_thread(lambda: latest(include_all_rows=False))
 
         if not snapshot:
             r_hour = _env_int("MARKET_SNAPSHOT_HOUR", 7, minimum=0)
@@ -95,13 +95,13 @@ class ReboundService:
         snapshot["top_count"] = len(enriched_rows)
         snapshot.pop("all_rows", None)
         payload = {"ok": True, **snapshot}
-        self._cache.set(cache_key, payload, ttl_seconds=self._cache_ttl_seconds)
+        self._read_model.publish(cache_key, payload)
         return payload
 
     async def list_dates(self, *, db, window: str, limit: int):
         snapshot_repo = SnapshotRepository(db)
-        cache_key = f"rebound:dates:{window}:{int(limit)}"
-        cached = self._cache.get(cache_key)
+        cache_key = f"rebound:dates:{getattr(db, 'db_path', '')}:{window}:{int(limit)}"
+        cached = self._read_model.get(cache_key, max_age_seconds=self._cache_ttl_seconds)
         if cached is not None:
             return cached
         list_map = {
@@ -112,5 +112,5 @@ class ReboundService:
         }
         dates = await run_in_thread(list_map[window], limit)
         payload = {"dates": dates}
-        self._cache.set(cache_key, payload, ttl_seconds=self._cache_ttl_seconds)
+        self._read_model.publish(cache_key, payload)
         return payload

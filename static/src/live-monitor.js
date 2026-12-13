@@ -34,7 +34,8 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
 
     let balanceData = [];
     let latestCurrentBalance = null;
-    let lastFetchTime = 0;
+    let lastBalanceETag = null;
+    let volatilitySeries = [];
     let currentTimeRange = '1d';
     let currentView = 'equity';
     let lastRequestedTimeRange = '';
@@ -338,8 +339,9 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
             healthBandEl.className = 'risk-pill risk-safe';
         }
 
-        charts.updateVolatilityMeta([]);
-        charts.updateVolatilityChart([]);
+        volatilitySeries = [];
+        charts.updateVolatilityMeta(volatilitySeries);
+        charts.updateVolatilityChart(volatilitySeries);
         renderChartNow();
     }
 
@@ -467,8 +469,9 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         const analytics = computeEquityAnalytics(balanceData);
         maxDDWindow = analytics.maxDDWindow;
         updateUI(analytics);
-        charts.updateVolatilityMeta(analytics.volSeries);
-        charts.updateVolatilityChart(analytics.volSeries);
+        volatilitySeries = analytics.volSeries;
+        charts.updateVolatilityMeta(volatilitySeries);
+        charts.updateVolatilityChart(volatilitySeries);
         renderChartNow();
     }
 
@@ -480,27 +483,24 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
         }
         balanceAbortController = typeof AbortController === 'function' ? new AbortController() : null;
         try {
-            const fetchOptions = balanceAbortController ? { signal: balanceAbortController.signal } : {};
-            const data = await fetchJson(`/api/balance-history?time_range=${requestedRange}`, fetchOptions);
+            let etag;
+            const data = await fetchJson(`/api/balance-history?time_range=${requestedRange}`, {
+                signal: balanceAbortController?.signal,
+                ifNoneMatch: lastRequestedTimeRange === requestedRange ? lastBalanceETag : null,
+                onResponse: (response) => { etag = response.headers.get('ETag'); },
+            });
             if (requestSeq !== balanceRequestSeq) return { ok: false, aborted: true };
-            if (data && data.length > 0) {
-                const latestTime = data[data.length - 1].time;
-                if (lastRequestedTimeRange !== requestedRange || latestTime > lastFetchTime) {
-                    lastFetchTime = latestTime;
-                    lastRequestedTimeRange = requestedRange;
-                    balanceData = data;
-                    logToTerminal(`接收到 ${data.length} 条最新余额数据`);
-                    analyzeAndDisplay();
-                }
+            if (data === undefined) return { ok: true, aborted: false };
+            balanceData = data;
+            if (data.length) {
+                logToTerminal(`接收到 ${data.length} 条最新余额数据`);
+                analyzeAndDisplay();
             } else {
-                if (lastRequestedTimeRange !== requestedRange) {
-                    lastRequestedTimeRange = requestedRange;
-                    lastFetchTime = 0;
-                    balanceData = [];
-                    resetBalanceDisplay();
-                }
+                resetBalanceDisplay();
                 logToTerminal('未获取到余额数据', 'warn');
             }
+            lastBalanceETag = etag;
+            lastRequestedTimeRange = requestedRange;
             return { ok: true, aborted: false };
         } catch (error) {
             if (error && error.name === 'AbortError') return { ok: false, aborted: true };
@@ -692,6 +692,12 @@ import { createReviewAndWatch } from './live-monitor/review-and-watch.js';
     });
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    document.getElementById('apexcharts-script').addEventListener('load', () => {
+        if (!balanceData.length) return;
+        charts.updateVolatilityChart(volatilitySeries);
+        renderChartNow();
+    }, { once: true });
 
     logToTerminal('监控系统初始化...');
     runPollCycle();

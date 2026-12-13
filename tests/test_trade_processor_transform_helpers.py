@@ -174,3 +174,39 @@ def test_merge_same_minute_keeps_distinct_entry_orders():
 
     assert len(merged) == 2
     assert set(merged["Entry_Order_ID"]) == {1, 3}
+
+
+def test_merge_partial_exits_preserves_same_second_orders_and_weighted_totals():
+    position = {
+        "symbol": "BTCUSDT", "side": "LONG", "entry_order_id": 10,
+        "entry_time": 1_700_000_000_000, "exit_time": 1_700_000_060_000,
+        "entry_price": 100.0, "exit_price": 110.0, "qty": 1.0,
+        "pnl": 9.9, "fees": -0.1, "pnl_before_fees": 10.0, "exit_order_id": 90,
+    }
+    trades = TradeDataProcessor._build_trades_dataframe(
+        all_positions=[
+            {**position, "entry_order_id": 11},
+            position,
+            {**position, "exit_order_id": 80, "exit_price": 105.0, "qty": 2.0,
+             "fees": -0.2, "pnl": 9.8, "exit_time": position["entry_time"] + 86_400_000},
+            position,
+        ],
+        open_price_cache={},
+    )
+    original = trades.copy()
+    single = TradeDataProcessor.merge_same_entry_positions(trades.iloc[:2])
+    assert single["Entry_Order_ID"].tolist() == [10, 11]
+    merged = TradeDataProcessor.merge_same_entry_positions(trades)
+    pd.testing.assert_frame_equal(trades, original)
+    assert merged["Entry_Order_ID"].tolist() == [10, 11]
+    assert merged["No"].tolist() == [1, 2]
+    row = merged.iloc[0]
+    assert row["Exit_Order_ID"] == "90,80"
+    assert row["Qty"] == 4
+    assert row["Exit_Price"] == 107.5
+    assert row["Fees"] == -0.4
+    assert row["PNL_Net"] == 29.6
+    assert row["PNL_Before_Fees"] == 30
+    assert row["Return_Rate"] == "7.40%"
+    assert row["Holding_Time"] == "1天0小时"
+    assert row["Date"] == trades.iloc[2]["Date"]

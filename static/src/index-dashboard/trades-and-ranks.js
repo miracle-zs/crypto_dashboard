@@ -519,10 +519,31 @@ export function createTradesAndRanksPanel({
         }
     }
 
+    function hydrateInitialPage(rows, totalCount) {
+        if (hasActiveFilters() || tradePageOffset > 0) {
+            return false;
+        }
+        const safeRows = Array.isArray(rows) ? rows : [];
+        hasLoadedTrades = true;
+        tradesLoadError = null;
+        tradePageHasNext = safeRows.length > TRADE_PAGE_SIZE;
+        latestTrades = safeRows.slice(0, TRADE_PAGE_SIZE);
+        lastValidTradePageOffset = 0;
+        const total = Math.max(0, toFiniteNumber(totalCount, latestTrades.length));
+        unfilteredTotalTrades = total;
+        filteredTotalTrades = null;
+        totalTradePages = Math.max(1, Math.ceil(total / TRADE_PAGE_SIZE));
+        syncFilterControls();
+        renderTable(latestTrades);
+        updateTradePagination(latestTrades.length);
+        return true;
+    }
+
     return {
         setTotalTrades,
         updateTradePagination,
         fetchTradesPage,
+        hydrateInitialPage,
         renderSymbolLeaderboard,
         bindEvents,
         handleViewportChange,

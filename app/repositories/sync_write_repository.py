@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 from app.logger import logger
+from app.models import TransferIncome
 from app.core.read_model import get_read_model
 
 
@@ -178,7 +179,34 @@ class SyncWriteRepository:
                     (kwargs.get("error_message") or "")[:500],
                 ),
             )
+            last_id = int(cursor.lastrowid or 0)
+            if last_id > 0 and last_id % 200 == 0:
+                self._prune_sync_run_logs_cursor(cursor, keep_days=14, keep_rows=2000)
             conn.commit()
+        finally:
+            conn.close()
+
+    @staticmethod
+    def _prune_sync_run_logs_cursor(cursor, *, keep_days: int = 14, keep_rows: int = 2000) -> int:
+        cursor.execute(
+            """
+            DELETE FROM sync_run_log
+            WHERE created_at < datetime('now', ?)
+              AND id NOT IN (
+                  SELECT id FROM sync_run_log ORDER BY id DESC LIMIT ?
+              )
+            """,
+            (f"-{int(keep_days)} days", int(keep_rows)),
+        )
+        return int(cursor.rowcount or 0)
+
+    def prune_sync_run_logs(self, *, keep_days: int = 14, keep_rows: int = 2000) -> int:
+        conn = self.db._get_connection()
+        try:
+            cursor = conn.cursor()
+            deleted = self._prune_sync_run_logs_cursor(cursor, keep_days=keep_days, keep_rows=keep_rows)
+            conn.commit()
+            return deleted
         finally:
             conn.close()
 
@@ -419,35 +447,35 @@ class SyncWriteRepository:
             conn.close()
 
 
-    def save_transfer_income(self, **kwargs):
-        event_time = int(kwargs["event_time"])
-        ts_str = datetime.fromtimestamp(event_time / 1000, timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f")
+    def save_transfer_income_batch(self, rows: list[TransferIncome]) -> int:
+        if not rows:
+            return 0
 
+        values = [
+            (
+                datetime.fromtimestamp(row["event_time_ms"] / 1000, timezone.utc).strftime("%Y-%m-%d %H:%M:%S.%f"),
+                row["amount"], row["description"], row["event_time_ms"],
+                row["asset"], row["income_type"], row["source_uid"],
+            )
+            for row in rows
+        ]
         conn = self.db._get_connection()
         try:
-            cursor = conn.cursor()
-            cursor.execute(
+            cursor = conn.executemany(
                 """
-                INSERT OR IGNORE INTO transfers (
+                INSERT INTO transfers (
                     timestamp, amount, type, description, event_time, asset, income_type, source_uid
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, 'binance_income', ?, ?, ?, ?, ?)
+                ON CONFLICT(source_uid) WHERE source_uid IS NOT NULL DO NOTHING
                 """,
-                (
-                    ts_str,
-                    float(kwargs["amount"]),
-                    "binance_income",
-                    kwargs.get("description"),
-                    event_time,
-                    str(kwargs.get("asset") or "USDT"),
-                    str(kwargs.get("income_type") or "TRANSFER"),
-                    kwargs.get("source_uid"),
-                ),
+                values,
             )
-            inserted = cursor.rowcount > 0
             conn.commit()
-            if inserted:
-                get_read_model().invalidate(prefix="balance:history:")
-            return inserted
+            if cursor.rowcount:
+                model = get_read_model()
+                model.invalidate(prefix="balance:history:")
+                model.invalidate(prefix="dashboard:bootstrap:")
+            return cursor.rowcount
         finally:
             conn.close()
 
@@ -497,6 +525,10 @@ class SyncWriteRepository:
             )
             inserted = conn.total_changes - before_changes
             conn.commit()
+            if inserted:
+                model = get_read_model()
+                model.invalidate(prefix="trades:funding:")
+                model.invalidate(prefix="dashboard:bootstrap:")
             return inserted
         finally:
             conn.close()
@@ -566,6 +598,10 @@ class SyncWriteRepository:
             )
             inserted = conn.total_changes - before_changes
             conn.commit()
+            if inserted:
+                model = get_read_model()
+                model.invalidate(prefix="trades:funding:")
+                model.invalidate(prefix="dashboard:bootstrap:")
             return inserted
 
         finally:

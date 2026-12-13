@@ -13,7 +13,7 @@
     {% block head_preloads %}{% endblock %}
     <script src="{{ lucide_js_url | default('/static/vendor/lucide.min.js') }}" defer></script>
     {% if apexcharts_js_url %}
-    <script id="apexcharts-script" src="{{ apexcharts_js_url }}" {% if active_nav == 'trades' %}async fetchpriority="low"{% else %}defer{% endif %}></script>
+    <script id="apexcharts-script" src="{{ apexcharts_js_url }}" async fetchpriority="low"></script>
     {% endif %}
 </head>
 <body class="min-h-screen p-3 sm:p-4 md:p-6 relative theme-brutal {% block body_class %}{% endblock %}">

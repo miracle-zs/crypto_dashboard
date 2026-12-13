@@ -17,7 +17,9 @@ class TradeWriteRepository:
                 (datetime.now(timezone.utc).replace(tzinfo=None).isoformat(sep=" "), balance, wallet_balance),
             )
             conn.commit()
-            get_read_model().invalidate(prefix="balance:history:")
+            model = get_read_model()
+            model.invalidate(prefix="balance:history:")
+            model.invalidate(prefix="dashboard:bootstrap:")
         finally:
             conn.close()
 
@@ -46,6 +48,9 @@ class TradeWriteRepository:
                 (float(target),),
             )
             conn.commit()
+            model = get_read_model()
+            model.invalidate(prefix="trades:monthly:")
+            model.invalidate(prefix="dashboard:bootstrap:")
         finally:
             conn.close()
 
@@ -180,7 +185,9 @@ class TradeWriteRepository:
             total_deleted = conn.total_changes - before_changes
             conn.commit()
             if total_deleted:
-                get_read_model().invalidate(prefix="balance:history:")
+                model = get_read_model()
+                model.invalidate(prefix="balance:history:")
+                model.invalidate(prefix="dashboard:bootstrap:")
             return total_deleted
         finally:
             conn.close()

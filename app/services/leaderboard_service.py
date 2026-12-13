@@ -12,7 +12,7 @@ from app.repositories import SnapshotRepository, TradeRepository
 class LeaderboardService:
     def __init__(self):
         self._read_model = get_read_model()
-        self._cache_ttl_seconds = float(os.getenv("LEADERBOARD_CACHE_TTL_SECONDS", "10") or 10)
+        self._cache_ttl_seconds = float(os.getenv("LEADERBOARD_CACHE_TTL_SECONDS", "120") or 120)
 
     @staticmethod
     def _with_drawdown_defaults(row: dict) -> dict:
@@ -25,12 +25,10 @@ class LeaderboardService:
     async def build_snapshot_response(self, db, date: Optional[str]):
         snapshot_repo = SnapshotRepository(db)
         trade_repo = TradeRepository(db)
-        cache_key = f"leaderboard:snapshot:{date or 'latest'}"
-        cached = self._read_model.get(cache_key)
+        cache_key = f"leaderboard:snapshot:{getattr(db, 'db_path', '')}:{date or 'latest'}"
+        cached = self._read_model.get(cache_key, max_age_seconds=self._cache_ttl_seconds)
         if cached is not None:
-            age = self._read_model.age_seconds(cache_key)
-            if age is not None and age <= self._cache_ttl_seconds:
-                return cached
+            return cached
         if date:
             try:
                 requested_date = datetime.strptime(date, "%Y-%m-%d").date()
@@ -47,9 +45,13 @@ class LeaderboardService:
                     "reason": "future_date",
                     "message": f"请求日期 {date} 超过今天 {today_utc8.strftime('%Y-%m-%d')}"
                 }
-            snapshot = await run_in_thread(snapshot_repo.get_leaderboard_snapshot_by_date, date)
+            snapshot = await run_in_thread(
+                lambda: snapshot_repo.get_leaderboard_snapshot_by_date(date, include_all_rows=False)
+            )
         else:
-            snapshot = await run_in_thread(snapshot_repo.get_latest_leaderboard_snapshot)
+            snapshot = await run_in_thread(
+                lambda: snapshot_repo.get_latest_leaderboard_snapshot(include_all_rows=False)
+            )
 
         if not snapshot:
             leaderboard_hour = int(os.getenv("LEADERBOARD_ALERT_HOUR", "7"))
@@ -78,30 +80,20 @@ class LeaderboardService:
             snap_date = None
 
         yesterday_snapshot = None
-        if snap_date is not None:
-            yesterday = (snap_date - timedelta(days=1)).strftime("%Y-%m-%d")
-            yesterday_snapshot = await run_in_thread(snapshot_repo.get_leaderboard_snapshot_by_date, yesterday)
         yesterday_rank = {}
         yesterday_losers_rank = {}
-        if yesterday_snapshot:
-            for idx, row in enumerate(yesterday_snapshot.get("rows", []), start=1):
-                symbol = str(row.get("symbol", "")).upper()
-                if symbol:
-                    yesterday_rank[symbol] = idx
-            for idx, row in enumerate(yesterday_snapshot.get("losers_rows", []), start=1):
-                symbol = str(row.get("symbol", "")).upper()
-                if symbol:
-                    yesterday_losers_rank[symbol] = idx
-
         appearances_7d = {}
         losers_appearances_7d = {}
         if snap_date is not None:
+            yesterday = (snap_date - timedelta(days=1)).strftime("%Y-%m-%d")
             start_date = (snap_date - timedelta(days=6)).strftime("%Y-%m-%d")
             end_date = snap_date.strftime("%Y-%m-%d")
             snapshots_7d = await run_in_thread(
-                snapshot_repo.get_leaderboard_snapshots_between, start_date, end_date
+                lambda: snapshot_repo.get_leaderboard_snapshots_between(start_date, end_date, include_all_rows=False)
             )
             for snap in snapshots_7d:
+                if str(snap.get("snapshot_date")) == yesterday:
+                    yesterday_snapshot = snap
                 seen = set()
                 for row in snap.get("rows", []):
                     symbol = str(row.get("symbol", "")).upper()
@@ -116,6 +108,15 @@ class LeaderboardService:
                         continue
                     seen_losers.add(symbol)
                     losers_appearances_7d[symbol] = losers_appearances_7d.get(symbol, 0) + 1
+        if yesterday_snapshot:
+            for idx, row in enumerate(yesterday_snapshot.get("rows", []), start=1):
+                symbol = str(row.get("symbol", "")).upper()
+                if symbol:
+                    yesterday_rank[symbol] = idx
+            for idx, row in enumerate(yesterday_snapshot.get("losers_rows", []), start=1):
+                symbol = str(row.get("symbol", "")).upper()
+                if symbol:
+                    yesterday_losers_rank[symbol] = idx
 
         enriched_rows = []
         for idx, row in enumerate(snapshot.get("rows", []), start=1):

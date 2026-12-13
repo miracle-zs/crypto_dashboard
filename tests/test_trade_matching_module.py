@@ -90,3 +90,17 @@ def test_match_one_way_short_round_trip():
     assert len(result) == 1
     assert result[0]["side"] == "SHORT"
     assert result[0]["pnl_before_fees"] == 20
+
+
+def test_fifo_partial_exit_retains_unmatched_quantity_in_both_modes():
+    for mode in ("LONG", "BOTH"):
+        orders = [
+            {"orderId": i, "positionSide": mode, "side": side, "executedQty": qty,
+             "avgPrice": price, "updateTime": i * 1000}
+            for i, (side, qty, price) in enumerate(
+                [("BUY", "1", "100"), ("BUY", "2", "110"), ("SELL", "1.5", "120")], 1
+            )
+        ]
+        closed, remaining = match_orders_to_positions(orders, "BTCUSDT", return_open_lots=True)
+        assert [(p["entry_order_id"], p["qty"]) for p in closed] == [(1, 1.0), (2, 0.5)]
+        assert [(lot["order_id"], lot["remaining_qty"]) for lot in remaining] == [(2, 1.5)]

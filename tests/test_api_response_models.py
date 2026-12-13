@@ -16,6 +16,7 @@ def _response_model_by_path(router):
 def test_trades_aggregates_endpoint_has_response_model():
     models = _response_model_by_path(trades_router)
     assert models.get("/api/trades-aggregates") is not None
+    assert models.get("/api/dashboard/bootstrap") is not None
 
 
 def test_system_endpoints_have_response_models():

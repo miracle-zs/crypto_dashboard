@@ -55,14 +55,14 @@ class LeaderboardSnapshotRepository:
             conn.commit()
         finally:
             conn.close()
-        get_read_model().invalidate(prefix="leaderboard:snapshot:")
+        get_read_model().invalidate(prefix="leaderboard:")
 
     @staticmethod
-    def _row_to_leaderboard_snapshot(row) -> Dict:
+    def _row_to_leaderboard_snapshot(row, *, include_all_rows: bool = True) -> Dict:
         data = dict(row)
         rows_json = data.get("rows_json")
         losers_rows_json = data.get("losers_rows_json")
-        all_rows_json = data.get("all_rows_json")
+        all_rows_json = data.get("all_rows_json") if include_all_rows else None
         try:
             data["rows"] = json.loads(rows_json) if rows_json else []
         except Exception:
@@ -71,24 +71,28 @@ class LeaderboardSnapshotRepository:
             data["losers_rows"] = json.loads(losers_rows_json) if losers_rows_json else []
         except Exception:
             data["losers_rows"] = []
-        try:
-            data["all_rows"] = json.loads(all_rows_json) if all_rows_json else []
-        except Exception:
-            data["all_rows"] = []
+        if include_all_rows:
+            try:
+                data["all_rows"] = json.loads(all_rows_json) if all_rows_json else []
+            except Exception:
+                data["all_rows"] = []
         data.pop("rows_json", None)
         data.pop("losers_rows_json", None)
         data.pop("all_rows_json", None)
         data["top"] = data.pop("top_count", 0)
         return data
 
-    def get_latest_leaderboard_snapshot(self):
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
-            today = self._today_snapshot_date_utc8()
+    def get_latest_leaderboard_snapshot(self, *, include_all_rows: bool = True):
+        cols = (
+            "snapshot_date, snapshot_time, window_start_utc, candidates, effective, top_count, rows_json, losers_rows_json, all_rows_json"
+            if include_all_rows
+            else "snapshot_date, snapshot_time, window_start_utc, candidates, effective, top_count, rows_json, losers_rows_json"
+        )
+        today = self._today_snapshot_date_utc8()
+        with self.db.read_cursor() as cursor:
             cursor.execute(
-                """
-                SELECT snapshot_date, snapshot_time, window_start_utc, candidates, effective, top_count, rows_json, losers_rows_json, all_rows_json
+                f"""
+                SELECT {cols}
                 FROM leaderboard_snapshots
                 WHERE snapshot_date <= ?
                 ORDER BY snapshot_date DESC, snapshot_time DESC
@@ -97,19 +101,20 @@ class LeaderboardSnapshotRepository:
                 (today,),
             )
             row = cursor.fetchone()
-        finally:
-            conn.close()
         if not row:
             return None
-        return self._row_to_leaderboard_snapshot(row)
+        return self._row_to_leaderboard_snapshot(row, include_all_rows=include_all_rows)
 
-    def get_leaderboard_snapshot_by_date(self, snapshot_date: str):
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+    def get_leaderboard_snapshot_by_date(self, snapshot_date: str, *, include_all_rows: bool = True):
+        cols = (
+            "snapshot_date, snapshot_time, window_start_utc, candidates, effective, top_count, rows_json, losers_rows_json, all_rows_json"
+            if include_all_rows
+            else "snapshot_date, snapshot_time, window_start_utc, candidates, effective, top_count, rows_json, losers_rows_json"
+        )
+        with self.db.read_cursor() as cursor:
             cursor.execute(
-                """
-                SELECT snapshot_date, snapshot_time, window_start_utc, candidates, effective, top_count, rows_json, losers_rows_json, all_rows_json
+                f"""
+                SELECT {cols}
                 FROM leaderboard_snapshots
                 WHERE snapshot_date = ?
                 LIMIT 1
@@ -117,17 +122,13 @@ class LeaderboardSnapshotRepository:
                 (snapshot_date,),
             )
             row = cursor.fetchone()
-        finally:
-            conn.close()
         if not row:
             return None
-        return self._row_to_leaderboard_snapshot(row)
+        return self._row_to_leaderboard_snapshot(row, include_all_rows=include_all_rows)
 
     def list_leaderboard_snapshot_dates(self, limit: int):
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
-            today = self._today_snapshot_date_utc8()
+        today = self._today_snapshot_date_utc8()
+        with self.db.read_cursor() as cursor:
             cursor.execute(
                 """
                 SELECT snapshot_date
@@ -139,17 +140,18 @@ class LeaderboardSnapshotRepository:
                 (today, int(limit)),
             )
             rows = cursor.fetchall()
-        finally:
-            conn.close()
         return [str(row["snapshot_date"]) for row in rows]
 
-    def get_leaderboard_snapshots_between(self, start_date: str, end_date: str):
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+    def get_leaderboard_snapshots_between(self, start_date: str, end_date: str, *, include_all_rows: bool = True):
+        cols = (
+            "snapshot_date, snapshot_time, window_start_utc, candidates, effective, top_count, rows_json, losers_rows_json, all_rows_json"
+            if include_all_rows
+            else "snapshot_date, snapshot_time, window_start_utc, candidates, effective, top_count, rows_json, losers_rows_json"
+        )
+        with self.db.read_cursor() as cursor:
             cursor.execute(
-                """
-                SELECT snapshot_date, snapshot_time, window_start_utc, candidates, effective, top_count, rows_json, losers_rows_json, all_rows_json
+                f"""
+                SELECT {cols}
                 FROM leaderboard_snapshots
                 WHERE snapshot_date >= ? AND snapshot_date <= ?
                 ORDER BY snapshot_date DESC
@@ -157,9 +159,7 @@ class LeaderboardSnapshotRepository:
                 (start_date, end_date),
             )
             rows = cursor.fetchall()
-        finally:
-            conn.close()
-        return [self._row_to_leaderboard_snapshot(row) for row in rows]
+        return [self._row_to_leaderboard_snapshot(row, include_all_rows=include_all_rows) for row in rows]
 
     @staticmethod
     def _lb_safe_float(value) -> Optional[float]:
@@ -379,6 +379,7 @@ class LeaderboardSnapshotRepository:
             conn.commit()
         finally:
             conn.close()
+        get_read_model().invalidate(prefix="leaderboard:")
         return payload
 
     def upsert_leaderboard_daily_metrics_for_dates(self, dates):
@@ -401,9 +402,7 @@ class LeaderboardSnapshotRepository:
         return data
 
     def get_leaderboard_daily_metrics(self, snapshot_date: str):
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+        with self.db.read_cursor() as cursor:
             cursor.execute(
                 """
                 SELECT snapshot_date, created_at AS computed_at, metric1_json, metric2_json, metric3_json
@@ -414,8 +413,6 @@ class LeaderboardSnapshotRepository:
                 (snapshot_date,),
             )
             row = cursor.fetchone()
-        finally:
-            conn.close()
         if not row:
             return None
         return self._decode_daily_metrics_row(row)
@@ -425,9 +422,7 @@ class LeaderboardSnapshotRepository:
         if not normalized:
             return {}
         placeholders = ",".join(["?"] * len(normalized))
-        conn = self.db._get_connection()
-        try:
-            cursor = conn.cursor()
+        with self.db.read_cursor() as cursor:
             cursor.execute(
                 f"""
                 SELECT snapshot_date, created_at AS computed_at, metric1_json, metric2_json, metric3_json
@@ -437,8 +432,6 @@ class LeaderboardSnapshotRepository:
                 tuple(normalized),
             )
             rows = cursor.fetchall()
-        finally:
-            conn.close()
 
         result: Dict[str, Dict] = {}
         for row in rows:

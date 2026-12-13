@@ -1,4 +1,5 @@
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { gzipSync } from "node:zlib";
 import { build } from "esbuild";
 
 const vendorDir = "static/vendor";
@@ -81,3 +82,18 @@ const licenseSections = await Promise.all(
 );
 
 await writeFile(`${vendorDir}/LICENSES.md`, `${licenseSections.join("\n\n")}\n`);
+
+const precompressTargets = [
+    "static/css/tailwind.css",
+    "static/dark-unified.css",
+    ...appEntries.map((file) => `${jsOutDir}/${file}`),
+    `${vendorDir}/lucide.min.js`,
+    `${vendorDir}/apexcharts.min.js`,
+];
+
+await Promise.all(
+    precompressTargets.map(async (filePath) => {
+        const raw = await readFile(filePath);
+        await writeFile(`${filePath}.gz`, gzipSync(raw, { level: 9 }));
+    }),
+);

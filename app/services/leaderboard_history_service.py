@@ -8,7 +8,7 @@ class LeaderboardHistoryService:
         dates = await run_in_thread(snapshot_repo.list_leaderboard_snapshot_dates, limit)
         return {"dates": dates}
 
-    async def metrics_history(self, *, db, limit: int):
+    async def metrics_history(self, *, db, limit: int, include_details: bool = True):
         snapshot_repo = SnapshotRepository(db)
         dates = await run_in_thread(snapshot_repo.list_leaderboard_snapshot_dates, limit)
         if not dates:
@@ -35,19 +35,19 @@ class LeaderboardHistoryService:
             lt_neg10_pct = round(lt_neg10 * 100.0 / eval3, 2) if eval3 > 0 else None
             gt_pos10_pct = round(gt_pos10 * 100.0 / eval3, 2) if eval3 > 0 else None
 
-            rows.append(
-                {
-                    "snapshot_date": snapshot_date,
-                    "metric1": metric1,
-                    "metric2": metric2,
-                    "metric3": metric3,
-                    "m1_prob_pct": metric1.get("probability_pct"),
-                    "m1_hits": metric1.get("hits"),
-                    "m2_prob_pct": metric2.get("probability_pct"),
-                    "m2_hits": metric2.get("hits"),
-                    "m3_eval_count": eval3,
-                    "m3_lt_neg10_pct": lt_neg10_pct,
-                    "m3_gt_pos10_pct": gt_pos10_pct,
-                }
-            )
+            item = {
+                "snapshot_date": snapshot_date,
+                "m1_prob_pct": metric1.get("probability_pct"),
+                "m1_hits": metric1.get("hits"),
+                "m2_prob_pct": metric2.get("probability_pct"),
+                "m2_hits": metric2.get("hits"),
+                "m3_eval_count": eval3,
+                "m3_lt_neg10_pct": lt_neg10_pct,
+                "m3_gt_pos10_pct": gt_pos10_pct,
+            }
+            if include_details:
+                item["metric1"] = metric1
+                item["metric2"] = metric2
+                item["metric3"] = metric3
+            rows.append(item)
         return {"rows": rows}

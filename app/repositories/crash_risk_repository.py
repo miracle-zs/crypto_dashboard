@@ -1,3 +1,4 @@
+from app.core.read_model import get_read_model
 from app.repositories.snapshot_repository import SnapshotRepository
 
 
@@ -22,11 +23,11 @@ class CrashRiskRepository:
         return symbols
 
     def get_candidate_symbols_snapshot_union(self):
-        leaderboard_snapshot = self._snapshots.get_latest_leaderboard_snapshot()
-        rebound_14d_snapshot = self._snapshots.get_latest_rebound_7d_snapshot()
-        rebound_30d_snapshot = self._snapshots.get_latest_rebound_30d_snapshot()
-        rebound_60d_snapshot = self._snapshots.get_latest_rebound_60d_snapshot()
-        rebound_365d_snapshot = self._snapshots.get_latest_rebound_365d_snapshot()
+        leaderboard_snapshot = self._snapshots.get_latest_leaderboard_snapshot(include_all_rows=False)
+        rebound_14d_snapshot = self._snapshots.get_latest_rebound_7d_snapshot(include_all_rows=False)
+        rebound_30d_snapshot = self._snapshots.get_latest_rebound_30d_snapshot(include_all_rows=False)
+        rebound_60d_snapshot = self._snapshots.get_latest_rebound_60d_snapshot(include_all_rows=False)
+        rebound_365d_snapshot = self._snapshots.get_latest_rebound_365d_snapshot(include_all_rows=False)
 
         ordered_unique_symbols = []
         seen = set()
@@ -86,22 +87,20 @@ class CrashRiskRepository:
             conn.commit()
         finally:
             conn.close()
+        get_read_model().invalidate(prefix="crash_risk:")
 
     def get_latest_crash_risk_snapshot(self) -> dict | None:
         import json
 
-        conn = self.db._get_connection()
         try:
-            cursor = conn.cursor()
-            cursor.execute(
-                "SELECT payload_json FROM crash_risk_snapshots ORDER BY id DESC LIMIT 1"
-            )
-            row = cursor.fetchone()
+            with self.db.read_cursor() as cursor:
+                cursor.execute(
+                    "SELECT payload_json FROM crash_risk_snapshots ORDER BY id DESC LIMIT 1"
+                )
+                row = cursor.fetchone()
             if row and row["payload_json"]:
                 return json.loads(row["payload_json"])
             return None
         except Exception:
             return None
-        finally:
-            conn.close()
 

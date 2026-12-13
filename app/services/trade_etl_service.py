@@ -1,3 +1,4 @@
+from collections import deque
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import timezone, timedelta
@@ -759,7 +760,7 @@ def extract_open_positions_for_symbol(
     filled_orders = [order for order in orders if float(order["executedQty"]) > 0 and order["updateTime"] >= since]
     long_entries = []
     short_entries = []
-    one_way_entries = []
+    one_way_entries = deque()
 
     for order in sorted(filled_orders, key=lambda item: item["updateTime"]):
         side = order["side"]
@@ -779,7 +780,7 @@ def extract_open_positions_for_symbol(
                 entry["qty"] -= close_qty
                 remaining -= close_qty
                 if entry["qty"] <= 0.0001:
-                    one_way_entries.pop(0)
+                    one_way_entries.popleft()
             if remaining > 0:
                 one_way_entries.append(
                     {

@@ -45,8 +45,12 @@ class SyncRepository(SyncReadRepository, SyncWriteRepository):
 
     def save_open_positions(self, rows):
         saved = SyncWriteRepository.save_open_positions(self, rows)
-        get_read_model().invalidate(prefix="positions:open:")
-        get_read_model().invalidate(prefix="trades:daily:")
+        model = get_read_model()
+        model.invalidate(prefix="positions:open:")
+        model.invalidate(prefix="trades:daily:")
+        model.invalidate(prefix="dashboard:bootstrap:")
+        model.invalidate(prefix="leaderboard:")
+        model.invalidate(prefix="rebound:")
         return saved
 
     def save_position_snapshots(self, snapshot_time: str, positions: list) -> int:

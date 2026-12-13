@@ -7,6 +7,11 @@
 {% block main_class %}live-monitor-main{% endblock %}
 {% block main_attrs %}data-noon-loss-check-time="{{ noon_loss_check_time_label }}" data-noon-review-time="{{ noon_review_time_label }}"{% endblock %}
 
+{% block head_preloads %}
+    <link rel="preload" as="fetch" crossorigin href="/api/balance-history?time_range=1d">
+    <link rel="preload" as="fetch" crossorigin href="/api/open-positions">
+{% endblock %}
+
 {% block content %}
         <section id="risk-triage-bar" class="risk-triage-bar mb-4 relative z-20 panel-reveal" aria-label="实时风控速览">
             <div class="flex flex-wrap items-center gap-2">

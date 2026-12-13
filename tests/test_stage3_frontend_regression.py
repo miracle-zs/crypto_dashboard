@@ -54,8 +54,12 @@ def test_rendered_html_landmarks_a11y_and_csp_invariants(client, path, expected_
 
     if path == "/live-monitor":
         chart_script = soup.find(id="apexcharts-script")
-        assert chart_script.has_attr("defer") and not chart_script.has_attr("async")
-        assert not soup.select('link[rel="preload"][as="fetch"]')
+        assert chart_script.has_attr("async") and chart_script["fetchpriority"] == "low"
+        fetch_preloads = soup.select('link[rel="preload"][as="fetch"][crossorigin]')
+        assert {link["href"] for link in fetch_preloads} == {
+            "/api/balance-history?time_range=1d",
+            "/api/open-positions",
+        }
 
     theme_btn = soup.find(id="btn-theme-toggle")
     assert theme_btn is not None
@@ -127,9 +131,7 @@ def test_index_page_stage1_to_3_fixes(client):
     assert chart_script.has_attr("async")
     assert chart_script["fetchpriority"] == "low"
     fetch_preloads = soup.select('link[rel="preload"][as="fetch"][crossorigin]')
-    assert {link["href"] for link in fetch_preloads} == {
-        "/api/summary", "/api/trades-aggregates", "/api/daily-stats"
-    }
+    assert {link["href"] for link in fetch_preloads} == {"/api/dashboard/bootstrap"}
 
     dialog = soup.find("dialog", id="targetModal")
     assert dialog is not None
@@ -356,6 +358,19 @@ def test_trades_api_symbol_and_outcome_filtering(client):
     assert resp_all.headers.get("x-total-count") == "3"
     assert len(resp_all.json()) == 3
 
+    bootstrap_resp = client.get("/api/dashboard/bootstrap")
+    assert bootstrap_resp.status_code == 200
+    bootstrap_data = bootstrap_resp.json()
+    assert bootstrap_data["trades_total"] == 3
+    assert len(bootstrap_data["trades"]) == 3
+    assert bootstrap_data["summary"]["total_trades"] == 3
+    assert "etag" in bootstrap_resp.headers
+    bootstrap_304 = client.get(
+        "/api/dashboard/bootstrap",
+        headers={"If-None-Match": bootstrap_resp.headers["etag"]},
+    )
+    assert bootstrap_304.status_code == 304
+
     resp_btc = client.get("/api/trades?limit=10&offset=0&symbol=btc")
     assert resp_btc.status_code == 200
     assert resp_btc.headers.get("x-total-count") == "2"
@@ -500,11 +515,23 @@ assert.strictEqual(toastContainer.children[1].getAttribute('role'), 'alert');
 assert.strictEqual(toastContainer.children[0].children[1].textContent, 'hello world');
 assert.strictEqual(toastContainer.children[1].children[1].textContent, 'boom');
 
-process.stdout.write(JSON.stringify({
-    escaped,
-    toastCount: toastContainer.children.length,
-    scheduledTimeouts,
-}));
+// 4. A matching validator has no JSON body. An empty window is still a real update.
+sandbox.Headers = Headers;
+sandbox.fetch = async (url, options) => {
+    assert.strictEqual(options.headers.get('If-None-Match'), 'W/"balance"');
+    return { status: 304, ok: false };
+};
+(async () => {
+    const url = '/api/balance-history?time_range=1d';
+    const options = { ifNoneMatch: 'W/"balance"', timeoutMs: 0 };
+    assert.strictEqual(await sandbox.fetchJson(url, options), undefined);
+    sandbox.fetch = async () => ({ status: 200, ok: true, json: async () => [] });
+    assert.deepStrictEqual(await sandbox.fetchJson(url, options), []);
+    process.stdout.write(JSON.stringify({ escaped, toastCount: toastContainer.children.length, scheduledTimeouts }));
+})().catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+});
 """
     proc = subprocess.run(
         [node_bin, "-e", js_script],

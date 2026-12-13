@@ -454,7 +454,7 @@
     }
 
     async function fetchJson(url, options = {}) {
-        const { timeoutMs = 15000, signal: callerSignal, onResponse, ...restOptions } = options || {};
+        const { timeoutMs = 15000, signal: callerSignal, onResponse, ifNoneMatch, ...restOptions } = options || {};
         const controller = typeof AbortController === 'function' ? new AbortController() : null;
         let timedOut = false;
         let timeoutId = null;
@@ -479,7 +479,12 @@
         const fetchOptions = controller ? { ...restOptions, signal: controller.signal } : restOptions;
 
         try {
+            if (ifNoneMatch) {
+                fetchOptions.headers = new Headers(fetchOptions.headers);
+                fetchOptions.headers.set('If-None-Match', ifNoneMatch);
+            }
             const response = await fetch(url, fetchOptions);
+            if (ifNoneMatch && response.status === 304) return undefined;
             if (!response.ok) {
                 let detail = '';
                 const payload = await response.json().catch(() => null);

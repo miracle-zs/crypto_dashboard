@@ -2,6 +2,7 @@ import time
 from typing import Dict, List, Optional
 
 from app.logger import logger
+from app.models import TransferIncome
 
 
 def fetch_income_history(
@@ -380,7 +381,7 @@ def fetch_transfer_income_records(
     start_time: int,
     end_time: Optional[int] = None,
     sync_repo=None,
-) -> List[Dict]:
+) -> list[TransferIncome]:
     """Fetch TRANSFER income records from Binance Futures."""
     if start_time is None:
         return []
@@ -405,7 +406,7 @@ def fetch_transfer_income_records(
         except Exception as exc:
             logger.warning(f"Failed to persist transfer income facts: {exc}")
 
-    normalized = []
+    normalized: list[TransferIncome] = []
     seen = set()
 
     for record in records:

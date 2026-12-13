@@ -1,3 +1,4 @@
+from collections import deque
 from typing import Dict, List, Optional, Tuple, Union
 
 
@@ -20,7 +21,7 @@ def match_position_side(
 ) -> Union[List[Dict], Tuple[List[Dict], List[Dict]]]:
     """Match entry and exit orders for one position side."""
     positions = []
-    open_positions = []
+    open_positions = deque()
 
     if initial_open_lots:
         for lot in initial_open_lots:
@@ -96,7 +97,7 @@ def match_position_side(
                 entry["qty"] -= close_qty
                 exit_qty_remaining -= close_qty
                 if entry["qty"] <= 0.0001:
-                    open_positions.pop(0)
+                    open_positions.popleft()
 
     remaining_lots = [
         {
@@ -127,7 +128,7 @@ def match_one_way_orders(
 ) -> Union[List[Dict], Tuple[List[Dict], List[Dict]]]:
     """Match positionSide=BOTH orders by tracking the signed net position."""
     positions = []
-    open_entries = []
+    open_entries = deque()
 
     if initial_open_lots:
         for lot in initial_open_lots:
@@ -188,7 +189,7 @@ def match_one_way_orders(
             entry["qty"] -= close_qty
             remaining -= close_qty
             if entry["qty"] <= 0.0001:
-                open_entries.pop(0)
+                open_entries.popleft()
 
         if remaining > 0:
             # 单向持仓模式不变量：如果队列中已有相反方向的持仓未被全部平掉，

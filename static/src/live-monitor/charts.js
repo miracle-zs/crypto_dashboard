@@ -261,6 +261,7 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
                 chart: {
                     type: 'line',
                     height: 60,
+                    animations: { enabled: false },
                     sparkline: { enabled: true },
                     background: 'transparent',
                 },
@@ -320,8 +321,7 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
 
         const container = document.querySelector('#chart-container');
         if (!container) return;
-        if (!chart && typeof window.ApexCharts !== 'function') return;
-        if (chart && typeof window.ApexCharts !== 'function') return;
+        if (typeof window.ApexCharts !== 'function') return;
 
         let initialEquity = null;
         if (balanceData.length > 0) {
@@ -515,7 +515,7 @@ export function createMonitorCharts({ getDailyTargetValue, sharedFormatPct }) {
             const gridColor = isDark ? '#27272a' : '#d6d0c4';
 
             const options = {
-                chart: { type: 'area', height: '100%', background: 'transparent', toolbar: { show: false }, fontFamily: 'Space Mono' },
+                chart: { type: 'area', animations: { enabled: false }, height: '100%', background: 'transparent', toolbar: { show: false }, fontFamily: 'Space Mono' },
                 theme: { mode: themeMode },
                 series: chartSeries,
                 ...axisOptions,

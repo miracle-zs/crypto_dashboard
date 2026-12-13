@@ -293,6 +293,7 @@ export function createMonthlyTargetController({
 
     return {
         fetchMonthlyProgress,
+        applyMonthlyProgress: updateMonthlyProgress,
         bindEvents,
     };
 }

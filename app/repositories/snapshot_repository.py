@@ -15,17 +15,19 @@ class SnapshotRepository:
     def save_leaderboard_snapshot(self, snapshot):
         return self._leaderboard.save_leaderboard_snapshot(snapshot)
 
-    def get_latest_leaderboard_snapshot(self):
-        return self._leaderboard.get_latest_leaderboard_snapshot()
+    def get_latest_leaderboard_snapshot(self, *, include_all_rows: bool = True):
+        return self._leaderboard.get_latest_leaderboard_snapshot(include_all_rows=include_all_rows)
 
-    def get_leaderboard_snapshot_by_date(self, snapshot_date: str):
-        return self._leaderboard.get_leaderboard_snapshot_by_date(snapshot_date)
+    def get_leaderboard_snapshot_by_date(self, snapshot_date: str, *, include_all_rows: bool = True):
+        return self._leaderboard.get_leaderboard_snapshot_by_date(snapshot_date, include_all_rows=include_all_rows)
 
     def list_leaderboard_snapshot_dates(self, limit: int):
         return self._leaderboard.list_leaderboard_snapshot_dates(limit)
 
-    def get_leaderboard_snapshots_between(self, start_date: str, end_date: str):
-        return self._leaderboard.get_leaderboard_snapshots_between(start_date, end_date)
+    def get_leaderboard_snapshots_between(self, start_date: str, end_date: str, *, include_all_rows: bool = True):
+        return self._leaderboard.get_leaderboard_snapshots_between(
+            start_date, end_date, include_all_rows=include_all_rows
+        )
 
     def build_leaderboard_daily_metrics(self, snapshot_date: str, drop_threshold_pct: float = -10.0):
         return self._leaderboard.build_leaderboard_daily_metrics(snapshot_date, drop_threshold_pct)
@@ -66,29 +68,29 @@ class SnapshotRepository:
     def save_rebound_365d_snapshot(self, snapshot):
         return self._rebound.save_rebound_365d_snapshot(snapshot)
 
-    def get_latest_rebound_7d_snapshot(self):
-        return self._rebound.get_latest_rebound_7d_snapshot()
+    def get_latest_rebound_7d_snapshot(self, *, include_all_rows: bool = True):
+        return self._rebound.get_latest_rebound_7d_snapshot(include_all_rows=include_all_rows)
 
-    def get_latest_rebound_30d_snapshot(self):
-        return self._rebound.get_latest_rebound_30d_snapshot()
+    def get_latest_rebound_30d_snapshot(self, *, include_all_rows: bool = True):
+        return self._rebound.get_latest_rebound_30d_snapshot(include_all_rows=include_all_rows)
 
-    def get_latest_rebound_60d_snapshot(self):
-        return self._rebound.get_latest_rebound_60d_snapshot()
+    def get_latest_rebound_60d_snapshot(self, *, include_all_rows: bool = True):
+        return self._rebound.get_latest_rebound_60d_snapshot(include_all_rows=include_all_rows)
 
-    def get_latest_rebound_365d_snapshot(self):
-        return self._rebound.get_latest_rebound_365d_snapshot()
+    def get_latest_rebound_365d_snapshot(self, *, include_all_rows: bool = True):
+        return self._rebound.get_latest_rebound_365d_snapshot(include_all_rows=include_all_rows)
 
-    def get_rebound_7d_snapshot_by_date(self, snapshot_date: str):
-        return self._rebound.get_rebound_7d_snapshot_by_date(snapshot_date)
+    def get_rebound_7d_snapshot_by_date(self, snapshot_date: str, *, include_all_rows: bool = True):
+        return self._rebound.get_rebound_7d_snapshot_by_date(snapshot_date, include_all_rows=include_all_rows)
 
-    def get_rebound_30d_snapshot_by_date(self, snapshot_date: str):
-        return self._rebound.get_rebound_30d_snapshot_by_date(snapshot_date)
+    def get_rebound_30d_snapshot_by_date(self, snapshot_date: str, *, include_all_rows: bool = True):
+        return self._rebound.get_rebound_30d_snapshot_by_date(snapshot_date, include_all_rows=include_all_rows)
 
-    def get_rebound_60d_snapshot_by_date(self, snapshot_date: str):
-        return self._rebound.get_rebound_60d_snapshot_by_date(snapshot_date)
+    def get_rebound_60d_snapshot_by_date(self, snapshot_date: str, *, include_all_rows: bool = True):
+        return self._rebound.get_rebound_60d_snapshot_by_date(snapshot_date, include_all_rows=include_all_rows)
 
-    def get_rebound_365d_snapshot_by_date(self, snapshot_date: str):
-        return self._rebound.get_rebound_365d_snapshot_by_date(snapshot_date)
+    def get_rebound_365d_snapshot_by_date(self, snapshot_date: str, *, include_all_rows: bool = True):
+        return self._rebound.get_rebound_365d_snapshot_by_date(snapshot_date, include_all_rows=include_all_rows)
 
     def list_rebound_7d_snapshot_dates(self, limit: int):
         return self._rebound.list_rebound_7d_snapshot_dates(limit)

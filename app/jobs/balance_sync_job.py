@@ -48,18 +48,7 @@ def run_balance_sync_job(scheduler) -> str:
                         end_time=end_time_ms,
                     )
 
-                    inserted_count = 0
-                    for row in transfer_rows:
-                        inserted = scheduler.sync_repo.save_transfer_income(
-                            amount=row["amount"],
-                            event_time=row["event_time_ms"],
-                            asset=row.get("asset") or "USDT",
-                            income_type=row.get("income_type") or "TRANSFER",
-                            source_uid=row.get("source_uid"),
-                            description=row.get("description"),
-                        )
-                        if inserted:
-                            inserted_count += 1
+                    inserted_count = scheduler.sync_repo.save_transfer_income_batch(transfer_rows)
 
                     scheduler._last_transfer_sync_ts = now_ts
                     logger.info(

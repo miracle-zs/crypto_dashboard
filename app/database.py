@@ -27,6 +27,8 @@ class _Reader:
         weakref.finalize(self, self.connection.close)
         self.connection.row_factory = sqlite3.Row
         self.connection.execute("PRAGMA temp_store=MEMORY")
+        self.connection.execute("PRAGMA cache_size=-16000")
+        self.connection.execute("PRAGMA busy_timeout=5000")
 
 
 class Database:
@@ -71,6 +73,7 @@ class Database:
         conn.execute("PRAGMA busy_timeout=5000;")
         conn.execute("PRAGMA synchronous=NORMAL;")
         conn.execute("PRAGMA temp_store=MEMORY;")
+        conn.execute("PRAGMA cache_size=-16000;")
         return conn
 
     @contextmanager
@@ -209,7 +212,9 @@ class Database:
 
             if not upsert_rows:
                 conn.commit()
-                get_read_model().invalidate(prefix="trades:")
+                model = get_read_model()
+                model.invalidate(prefix="trades:")
+                model.invalidate(prefix="dashboard:bootstrap:")
                 return 0
 
             cursor.executemany(
@@ -244,7 +249,9 @@ class Database:
             )
 
             conn.commit()
-            get_read_model().invalidate(prefix="trades:")
+            model = get_read_model()
+            model.invalidate(prefix="trades:")
+            model.invalidate(prefix="dashboard:bootstrap:")
             logger.info(f"数据库操作完成: 批量写入 {len(upsert_rows)} 条")
             return len(upsert_rows)
         finally:
