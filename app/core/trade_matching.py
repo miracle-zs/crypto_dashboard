@@ -266,6 +266,24 @@ def match_orders_to_positions(
                 has_explicit_fees = True
                 break
 
+    # Pre-compute total qty per timestamp for orders falling back to fees_map[otime]
+    # so multiple orders executing in the same millisecond share that fee instead of duplicating it.
+    qty_by_time_fallback: Dict[int, float] = {}
+    for o in orders:
+        oqty = float(o.get("executedQty", 0.0) or 0.0)
+        if oqty <= 0:
+            continue
+        if o.get("commission") is not None or o.get("fee") is not None:
+            continue
+        oid = o.get("orderId") if o.get("orderId") is not None else o.get("order_id")
+        if oid is not None and oid in fees_map and oid != 0:
+            continue
+        otime = o.get("updateTime") if o.get("updateTime") is not None else o.get("time")
+        if otime is not None and otime in fees_map:
+            qty_by_time_fallback[otime] = qty_by_time_fallback.get(otime, 0.0) + oqty
+
+    used_fee_keys = set()
+
     def _get_order_fee_rate(o: Dict, executed_qty: float) -> float:
         if executed_qty <= 0:
             return 0.0
@@ -276,9 +294,12 @@ def match_orders_to_positions(
         oid = o.get("orderId") if o.get("orderId") is not None else o.get("order_id")
         otime = o.get("updateTime") if o.get("updateTime") is not None else o.get("time")
         if oid is not None and oid in fees_map and oid != 0:
+            used_fee_keys.add(oid)
             return float(fees_map[oid]) / executed_qty
         if otime is not None and otime in fees_map:
-            return float(fees_map[otime]) / executed_qty
+            used_fee_keys.add(otime)
+            shared_qty = qty_by_time_fallback.get(otime, executed_qty)
+            return float(fees_map[otime]) / shared_qty if shared_qty > 0 else 0.0
         return 0.0
 
     iterable_orders = orders if presorted else sorted(orders, key=lambda x: x["updateTime"])
@@ -384,8 +405,21 @@ def match_orders_to_positions(
     )
 
     if has_explicit_fees:
+        residual_fees = sum(v for k, v in fees_map.items() if k not in used_fee_keys)
+        positions_missing_explicit = [p for p in all_positions if p.get("explicit_fee", 0.0) == 0.0]
+        targets = positions_missing_explicit if positions_missing_explicit else all_positions
+        extra_by_idx: Dict[int, float] = {}
+        if residual_fees != 0 and targets:
+            total_weight = sum(pos["weight"] for pos in targets)
+            if total_weight > 0:
+                for pos in targets:
+                    extra_by_idx[id(pos)] = (pos["weight"] / total_weight) * residual_fees
+            else:
+                total_qty = sum(pos["qty"] for pos in targets)
+                for pos in targets:
+                    extra_by_idx[id(pos)] = (pos["qty"] / total_qty) * residual_fees if total_qty > 0 else 0.0
         for pos in all_positions:
-            pos["fees"] = pos.get("explicit_fee", 0.0)
+            pos["fees"] = pos.get("explicit_fee", 0.0) + extra_by_idx.get(id(pos), 0.0)
             pos["pnl"] = pos["pnl_before_fees"] + pos["fees"]
             pos.pop("explicit_fee", None)
     elif all_positions:

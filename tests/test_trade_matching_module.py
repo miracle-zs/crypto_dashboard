@@ -124,3 +124,28 @@ def test_maker_rebate_increases_net_pnl_in_both_conventions():
     res_comm = match_orders_to_positions(orders_comm, "BTCUSDT")
     assert res_comm[0]["fees"] == -0.3
     assert res_comm[0]["pnl"] == 9.7
+
+
+def test_same_ms_orders_share_timestamp_fee_without_duplication():
+    orders = [
+        {"orderId": 1, "side": "BUY", "positionSide": "LONG", "executedQty": "1", "avgPrice": "100", "updateTime": 1000},
+        {"orderId": 2, "side": "BUY", "positionSide": "LONG", "executedQty": "3", "avgPrice": "100", "updateTime": 1000},
+        {"orderId": 3, "side": "SELL", "positionSide": "LONG", "executedQty": "4", "avgPrice": "110", "updateTime": 2000},
+    ]
+    res = match_orders_to_positions(orders, "BTCUSDT", fees_map={1000: -4.0})
+    assert sum(p["fees"] for p in res) == -4.0
+    assert [p["fees"] for p in res] == [-1.0, -3.0]
+
+
+def test_mixed_explicit_and_residual_fees_allocate_without_dropping():
+    orders = [
+        {"orderId": 1, "side": "BUY", "positionSide": "LONG", "executedQty": "1", "avgPrice": "100", "updateTime": 1000},
+        {"orderId": 2, "side": "SELL", "positionSide": "LONG", "executedQty": "1", "avgPrice": "110", "updateTime": 2000},
+        {"orderId": 3, "side": "BUY", "positionSide": "LONG", "executedQty": "1", "avgPrice": "100", "updateTime": 3000},
+        {"orderId": 4, "side": "SELL", "positionSide": "LONG", "executedQty": "1", "avgPrice": "105", "updateTime": 4000},
+    ]
+    # Only order 1 has an explicit fee; key 0 holds the residual fee pool for the unmatched position.
+    res = match_orders_to_positions(orders, "BTCUSDT", fees_map={1: -0.5, 0: -1.5})
+    assert res[0]["fees"] == -0.5
+    assert res[1]["fees"] == -1.5
+    assert sum(p["fees"] for p in res) == -2.0

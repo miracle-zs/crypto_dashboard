@@ -353,7 +353,46 @@ def extract_symbol_closed_positions(
                 return False
 
             # Avoid double-consuming persisted open_lots with orders already processed up to cursor.
-            orders_for_matching = [o for o in filled_orders if _is_after_order_cursor(o)]
+            # Also deduct prior open-lot quantities when a partially filled order crosses the cursor
+            # with a higher cumulative executedQty.
+            prior_lot_qty_by_oid: Dict[int, float] = {}
+            for lot in initial_lots:
+                raw_lot_oid = lot.get("order_id")
+                if raw_lot_oid is None:
+                    continue
+                try:
+                    lot_oid = int(raw_lot_oid)
+                except (TypeError, ValueError):
+                    continue
+                lot_qty = float(lot.get("qty", lot.get("remaining_qty", 0.0)))
+                if lot_qty > 0:
+                    prior_lot_qty_by_oid[lot_oid] = prior_lot_qty_by_oid.get(lot_oid, 0.0) + lot_qty
+
+            adjusted_orders = []
+            for o in filled_orders:
+                if not _is_after_order_cursor(o):
+                    continue
+                raw_oid = o.get("orderId")
+                try:
+                    oid = int(raw_oid) if raw_oid is not None else None
+                except (TypeError, ValueError):
+                    oid = None
+                if oid is not None and oid in prior_lot_qty_by_oid:
+                    cum_qty = float(o["executedQty"])
+                    prev_qty = prior_lot_qty_by_oid[oid]
+                    delta_qty = cum_qty - prev_qty
+                    if delta_qty <= 1e-9:
+                        continue
+                    logger.info(
+                        f"[{symbol}] 部分成交订单跨游标去重: order_id={oid}, "
+                        f"cumulative={cum_qty}, prior_lot={prev_qty}, delta={delta_qty}"
+                    )
+                    if oid in fees_map and cum_qty > 0:
+                        fees_map[oid] = float(fees_map[oid]) * (delta_qty / cum_qty)
+                    adjusted_orders.append({**o, "executedQty": str(delta_qty)})
+                else:
+                    adjusted_orders.append(o)
+            orders_for_matching = adjusted_orders
         elif initial_lots and not return_cursor_update:
             # Validation/full run over a partial history window without cursor advance must not mutate open_lots.
             should_save_open_lots = False

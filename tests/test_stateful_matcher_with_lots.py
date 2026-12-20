@@ -336,3 +336,80 @@ def test_extract_symbol_closed_positions_both_mode_buy_close_triggers_prior_cont
     assert len(positions) == 1
     assert positions[0]["side"] == "SHORT"
     assert abs(positions[0]["pnl"] - 19.8) < 1e-6
+
+
+def test_partial_fill_crossing_cursor_deducts_prior_open_lot_qty(tmp_path):
+    from app.database import Database
+    from app.repositories.sync_repository import SyncRepository
+    from app.services.trade_etl_service import extract_symbol_closed_positions
+
+    db = Database(db_path=str(tmp_path / "partial_fill_cursor.db"))
+    sync_repo = SyncRepository(db)
+    sync_repo.save_open_lots(
+        "BTCUSDT",
+        [
+            {
+                "symbol": "BTCUSDT",
+                "position_side": "LONG",
+                "side": "LONG",
+                "order_id": 101,
+                "price": 100.0,
+                "qty": 2.0,
+                "remaining_qty": 2.0,
+                "time_ms": 1_000_000,
+                "fee_rate": 0.0,
+            }
+        ],
+    )
+
+    class _PartialFillProcessor:
+        sync_repo = None
+
+        def _create_worker_client(self):
+            return object()
+
+        def get_all_orders(self, symbol, **kwargs):
+            return [
+                {
+                    "orderId": 101,
+                    "side": "BUY",
+                    "positionSide": "LONG",
+                    "executedQty": "5.0",
+                    "avgPrice": "100.0",
+                    "updateTime": 2_000_000,
+                }
+            ]
+
+        def get_user_trades(self, symbol, **kwargs):
+            return []
+
+        def get_fees_for_symbol(self, symbol, since, until, client=None):
+            return {}
+
+        @staticmethod
+        def match_orders_to_positions(
+            orders, symbol, fees_map=None, presorted=False, initial_open_lots=None, return_open_lots=False
+        ):
+            return match_orders_to_positions(
+                orders,
+                symbol,
+                fees_map=fees_map,
+                presorted=presorted,
+                initial_open_lots=initial_open_lots,
+                return_open_lots=return_open_lots,
+            )
+
+    proc = _PartialFillProcessor()
+    proc.sync_repo = sync_repo
+    closed, _elapsed, _cursor = extract_symbol_closed_positions(
+        proc,
+        symbol="BTCUSDT",
+        since=1_200_000,
+        until=2_500_000,
+        order_cursor={"last_id": 101, "last_time_ms": 1_500_000},
+        cursor_overlap_minutes=0,
+        return_cursor_update=True,
+    )
+    assert closed == []
+    remaining = sync_repo.get_open_lots("BTCUSDT")
+    assert sum(float(lot["remaining_qty"]) for lot in remaining) == 5.0
