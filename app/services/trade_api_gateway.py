@@ -368,11 +368,93 @@ def fetch_all_symbols(*, client, exchange_info: Optional[dict] = None) -> List[s
 
     symbols = []
     for s in info.get("symbols", []):
-        if s.get("contractType") == "PERPETUAL" and s.get("quoteAsset") == "USDT":
+        if s.get("contractType") == "PERPETUAL" and s.get("quoteAsset") in ("USDT", "USDC"):
             symbol = s.get("symbol")
             if symbol:
                 symbols.append(symbol)
     return symbols
+
+
+def convert_asset_amount_to_usdt(
+    *,
+    client,
+    asset: str,
+    raw_amount: float,
+    event_time_ms: int,
+    apply_collateral_buffer: bool = False,
+    price_cache: Optional[Dict[tuple[str, int], float]] = None,
+    asset_index_map: Optional[Dict[str, Dict]] = None,
+) -> tuple[float, float, float, Dict[str, Dict]]:
+    """Convert a non-USDT asset amount to USDT using historical 1m klines (or assetIndex for stablecoins)."""
+    normalized_asset = str(asset or "USDT").upper()
+    index_map = asset_index_map
+    if normalized_asset == "USDT" or raw_amount == 0.0:
+        return raw_amount, 1.0, 1.0, index_map if index_map is not None else {}
+
+    minute_start = (int(event_time_ms) // 60_000) * 60_000
+    cache_key = (normalized_asset, minute_start)
+    price = price_cache.get(cache_key) if price_cache is not None else None
+
+    def _load_asset_index() -> Dict[str, Dict]:
+        nonlocal index_map
+        if index_map is None:
+            raw_indexes = client.public_get("/fapi/v1/assetIndex") or []
+            index_map = {
+                str(item["symbol"]).upper(): item
+                for item in raw_indexes
+                if isinstance(item, dict) and item.get("symbol")
+            }
+        return index_map
+
+    if price is None:
+        if normalized_asset in ("USDC", "FDUSD", "BUSD", "TUSD"):
+            idx_map = _load_asset_index()
+            idx_item = idx_map.get(f"{normalized_asset}USD")
+            if idx_item and idx_item.get("index"):
+                price = float(idx_item["index"])
+            else:
+                price = 1.0
+        else:
+            klines = fetch_klines(
+                client=client,
+                symbol=f"{normalized_asset}USDT",
+                interval="1m",
+                start_time=minute_start,
+                limit=1,
+            )
+            if klines and len(klines[0]) >= 5:
+                price = float(klines[0][4])
+            else:
+                ticker = client.public_get("/fapi/v1/ticker/price", {"symbol": f"{normalized_asset}USDT"})
+                if ticker and "price" in ticker:
+                    price = float(ticker["price"])
+                else:
+                    idx_map = _load_asset_index()
+                    idx_item = idx_map.get(f"{normalized_asset}USD")
+                    if idx_item and idx_item.get("index"):
+                        price = float(idx_item["index"])
+                    else:
+                        raise RuntimeError(
+                            f"Unable to fetch USDT price for transfer asset {normalized_asset} at {event_time_ms}"
+                        )
+        if price <= 0:
+            raise RuntimeError(
+                f"Invalid USDT price {price} for transfer asset {normalized_asset} at {event_time_ms}"
+            )
+        if price_cache is not None:
+            price_cache[cache_key] = price
+
+    collateral_factor = 1.0
+    if apply_collateral_buffer:
+        idx_map = _load_asset_index()
+        idx_item = idx_map.get(f"{normalized_asset}USD")
+        if idx_item is not None:
+            if raw_amount >= 0:
+                collateral_factor = 1.0 - float(idx_item["bidBuffer"])
+            else:
+                collateral_factor = 1.0 + float(idx_item["askBuffer"])
+
+    return raw_amount * price * collateral_factor, price, collateral_factor, index_map if index_map is not None else {}
 
 
 def fetch_transfer_income_records(
@@ -440,50 +522,16 @@ def fetch_transfer_income_records(
             amount = raw_amount
             description = base_desc
         else:
-            minute_start = (event_time_ms // 60_000) * 60_000
-            cache_key = (asset, minute_start)
-            price = price_cache.get(cache_key)
-            if price is None:
-                klines = fetch_klines(
-                    client=client,
-                    symbol=f"{asset}USDT",
-                    interval="1m",
-                    start_time=minute_start,
-                    limit=1,
-                )
-                if klines and len(klines[0]) >= 5:
-                    price = float(klines[0][4])
-                else:
-                    ticker = client.public_get("/fapi/v1/ticker/price", {"symbol": f"{asset}USDT"})
-                    if not ticker or "price" not in ticker:
-                        raise RuntimeError(
-                            f"Unable to fetch USDT price for transfer asset {asset} at {event_time_ms}"
-                        )
-                    price = float(ticker["price"])
-                if price <= 0:
-                    raise RuntimeError(
-                        f"Invalid USDT price {price} for transfer asset {asset} at {event_time_ms}"
-                    )
-                price_cache[cache_key] = price
-
-            if asset_index_map is None:
-                raw_indexes = client.public_get("/fapi/v1/assetIndex") or []
-                asset_index_map = {
-                    str(item["symbol"]).upper(): item
-                    for item in raw_indexes
-                    if isinstance(item, dict) and item.get("symbol")
-                }
-
-            idx_item = asset_index_map.get(f"{asset}USD")
-            if idx_item is not None:
-                if raw_amount >= 0:
-                    collateral_factor = 1.0 - float(idx_item["bidBuffer"])
-                else:
-                    collateral_factor = 1.0 + float(idx_item["askBuffer"])
-            else:
-                collateral_factor = 1.0
-
-            amount = raw_amount * price * collateral_factor
+            amount, price, collateral_factor, loaded_index_map = convert_asset_amount_to_usdt(
+                client=client,
+                asset=asset,
+                raw_amount=raw_amount,
+                event_time_ms=event_time_ms,
+                apply_collateral_buffer=True,
+                price_cache=price_cache,
+                asset_index_map=asset_index_map,
+            )
+            asset_index_map = loaded_index_map or asset_index_map
             description = (
                 f"{base_desc} [raw={raw_amount:g} {asset} @ {price:.4f} * {collateral_factor:.4f} = {amount:.4f} USDT]"
             )

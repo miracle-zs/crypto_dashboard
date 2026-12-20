@@ -74,7 +74,7 @@ def match_position_side(
                 time_held = order["time"] - entry["time"]
                 weight = close_qty * time_held
                 entry_fee_rate = entry.get("fee_rate", 0.0)
-                matched_fee = -(entry_fee_rate * close_qty + exit_fee_rate * close_qty)
+                matched_fee = entry_fee_rate * close_qty + exit_fee_rate * close_qty
 
                 positions.append(
                     {
@@ -167,7 +167,7 @@ def match_one_way_orders(
 
             time_held = order["time"] - entry["time"]
             entry_fee_rate = entry.get("fee_rate", 0.0)
-            matched_fee = -(entry_fee_rate * close_qty + order_fee_rate * close_qty)
+            matched_fee = entry_fee_rate * close_qty + order_fee_rate * close_qty
 
             positions.append(
                 {
@@ -270,15 +270,15 @@ def match_orders_to_positions(
         if executed_qty <= 0:
             return 0.0
         if o.get("commission") is not None:
-            return abs(float(o["commission"])) / executed_qty
+            return -float(o["commission"]) / executed_qty
         if o.get("fee") is not None:
-            return abs(float(o["fee"])) / executed_qty
+            return float(o["fee"]) / executed_qty
         oid = o.get("orderId") if o.get("orderId") is not None else o.get("order_id")
         otime = o.get("updateTime") if o.get("updateTime") is not None else o.get("time")
         if oid is not None and oid in fees_map and oid != 0:
-            return abs(float(fees_map[oid])) / executed_qty
+            return float(fees_map[oid]) / executed_qty
         if otime is not None and otime in fees_map:
-            return abs(float(fees_map[otime])) / executed_qty
+            return float(fees_map[otime]) / executed_qty
         return 0.0
 
     iterable_orders = orders if presorted else sorted(orders, key=lambda x: x["updateTime"])

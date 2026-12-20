@@ -4,4 +4,6 @@ def normalize_futures_symbol(symbol: str, *, preserve_busd: bool = False) -> str
         return ""
     if preserve_busd and value.endswith("BUSD"):
         return value
-    return value if value.endswith("USDT") else f"{value}USDT"
+    if value.endswith(("USDT", "USDC")):
+        return value
+    return f"{value}USDT"

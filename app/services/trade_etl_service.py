@@ -7,6 +7,7 @@ from typing import Dict, List, Optional
 import pandas as pd
 
 from app.logger import logger
+from app.services.trade_api_gateway import convert_asset_amount_to_usdt
 from app.services.trade_income_aggregation import summarize_income_records
 from app.core.trade_position_utils import (
     build_open_position_output,
@@ -239,15 +240,36 @@ def extract_symbol_closed_positions(
     filled_orders.sort(key=lambda item: item["updateTime"])
 
     order_fees = {}
+    fee_price_cache: Dict[tuple[str, int], float] = {}
+    fee_asset_index_map: Optional[Dict[str, Dict]] = None
+    fee_client = worker_client or getattr(processor, "client", None)
     if trades:
         for t in trades:
             oid = t.get("orderId")
             comm = t.get("commission")
             if oid is not None and comm is not None:
                 try:
-                    order_fees[int(oid)] = order_fees.get(int(oid), 0.0) + abs(float(comm))
-                except Exception:
-                    pass
+                    raw_comm = float(comm)
+                except (TypeError, ValueError):
+                    continue
+                comm_asset = str(t.get("commissionAsset") or "USDT").upper()
+                if comm_asset != "USDT" and raw_comm != 0.0:
+                    if fee_client is None:
+                        raise RuntimeError(f"Missing API client to convert {comm_asset} commission for {symbol}")
+                    converted_comm, _, _, loaded_map = convert_asset_amount_to_usdt(
+                        client=fee_client,
+                        asset=comm_asset,
+                        raw_amount=raw_comm,
+                        event_time_ms=int(t.get("time") or until),
+                        apply_collateral_buffer=False,
+                        price_cache=fee_price_cache,
+                        asset_index_map=fee_asset_index_map,
+                    )
+                    fee_asset_index_map = loaded_map or fee_asset_index_map
+                else:
+                    converted_comm = raw_comm
+                # Normalize Binance userTrades commission (+fee / -rebate) to signed income convention (-fee / +rebate)
+                order_fees[int(oid)] = order_fees.get(int(oid), 0.0) - converted_comm
     elif sync_repo is not None and hasattr(sync_repo, "get_execution_facts"):
         try:
             facts = sync_repo.get_execution_facts(symbol=symbol, since_ms=effective_since, until_ms=until)
@@ -256,9 +278,26 @@ def extract_symbol_closed_positions(
                 comm = f.get("commission")
                 if oid is not None and comm is not None:
                     try:
-                        order_fees[int(oid)] = order_fees.get(int(oid), 0.0) + abs(float(comm))
-                    except Exception:
-                        pass
+                        raw_comm = float(comm)
+                    except (TypeError, ValueError):
+                        continue
+                    comm_asset = str(f.get("commission_asset") or "USDT").upper()
+                    if comm_asset != "USDT" and raw_comm != 0.0:
+                        if fee_client is None:
+                            raise RuntimeError(f"Missing API client to convert {comm_asset} commission for {symbol}")
+                        converted_comm, _, _, loaded_map = convert_asset_amount_to_usdt(
+                            client=fee_client,
+                            asset=comm_asset,
+                            raw_amount=raw_comm,
+                            event_time_ms=int(f.get("time_ms") or until),
+                            apply_collateral_buffer=False,
+                            price_cache=fee_price_cache,
+                            asset_index_map=fee_asset_index_map,
+                        )
+                        fee_asset_index_map = loaded_map or fee_asset_index_map
+                    else:
+                        converted_comm = raw_comm
+                    order_fees[int(oid)] = order_fees.get(int(oid), 0.0) - converted_comm
         except Exception as exc:
             logger.debug(f"Failed to load execution facts for {symbol}: {exc}")
 

@@ -104,3 +104,23 @@ def test_fifo_partial_exit_retains_unmatched_quantity_in_both_modes():
         closed, remaining = match_orders_to_positions(orders, "BTCUSDT", return_open_lots=True)
         assert [(p["entry_order_id"], p["qty"]) for p in closed] == [(1, 1.0), (2, 0.5)]
         assert [(lot["order_id"], lot["remaining_qty"]) for lot in remaining] == [(2, 1.5)]
+
+
+def test_maker_rebate_increases_net_pnl_in_both_conventions():
+    # Income convention: fees_map negative=fee, positive=rebate
+    orders = [
+        {"orderId": 1, "side": "BUY", "positionSide": "LONG", "executedQty": "1", "avgPrice": "100", "updateTime": 1000},
+        {"orderId": 2, "side": "SELL", "positionSide": "LONG", "executedQty": "1", "avgPrice": "110", "updateTime": 2000},
+    ]
+    res_income = match_orders_to_positions(orders, "BTCUSDT", fees_map={1: -0.5, 2: 0.2})
+    assert res_income[0]["fees"] == -0.3
+    assert res_income[0]["pnl"] == 9.7
+
+    # Binance userTrades order-level commission convention: positive=fee, negative=rebate
+    orders_comm = [
+        {**orders[0], "commission": 0.5},
+        {**orders[1], "commission": -0.2},
+    ]
+    res_comm = match_orders_to_positions(orders_comm, "BTCUSDT")
+    assert res_comm[0]["fees"] == -0.3
+    assert res_comm[0]["pnl"] == 9.7

@@ -29,6 +29,7 @@ from app.core.trade_matching import (
 )
 from app.core.trade_dataframe_utils import merge_same_entry_positions
 from app.services.trade_api_gateway import (
+    convert_asset_amount_to_usdt,
     fetch_account_balance,
     fetch_all_orders,
     fetch_all_symbols,
@@ -287,13 +288,30 @@ class TradeDataProcessor:
         """Get commissions for a symbol; funding remains in the income ledger."""
         records = self._fetch_income_history(since=since, until=until, client=client)
         fees_map = {}
+        price_cache: Dict[tuple[str, int], float] = {}
+        asset_index_map: Optional[Dict[str, Dict]] = None
+        active_client = client or getattr(self, "client", None)
         if records:
             for record in records:
                 if record.get("symbol") != symbol:
                     continue
                 if record.get("incomeType") == "COMMISSION":
                     time_ts = int(record["time"])
-                    income = float(record["income"])
+                    raw_income = float(record["income"])
+                    asset = str(record.get("asset") or "USDT").upper()
+                    if asset != "USDT" and raw_income != 0.0 and active_client is not None:
+                        income, _, _, loaded_map = convert_asset_amount_to_usdt(
+                            client=active_client,
+                            asset=asset,
+                            raw_amount=raw_income,
+                            event_time_ms=time_ts,
+                            apply_collateral_buffer=False,
+                            price_cache=price_cache,
+                            asset_index_map=asset_index_map,
+                        )
+                        asset_index_map = loaded_map or asset_index_map
+                    else:
+                        income = raw_income
                     fees_map[time_ts] = fees_map.get(time_ts, 0.0) + income
                     oid = record.get("orderId")
                     if oid is not None:
@@ -312,7 +330,11 @@ class TradeDataProcessor:
         """Batch fetch income once and aggregate fees by symbol."""
         records = self._fetch_income_history(since=since, until=until, client=client)
         extra_types = getattr(self, "extra_loss_income_types", {"INSURANCE_CLEAR"})
-        return aggregate_fee_totals_by_symbol(records, extra_loss_income_types=extra_types)
+        return aggregate_fee_totals_by_symbol(
+            records,
+            extra_loss_income_types=extra_types,
+            client=client or getattr(self, "client", None),
+        )
 
     @staticmethod
     def _summarize_income_records(

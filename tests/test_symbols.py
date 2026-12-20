@@ -17,3 +17,8 @@ def test_normalize_futures_symbol_returns_empty_for_blank_input():
 def test_normalize_futures_symbol_optionally_preserves_busd():
     assert normalize_futures_symbol("bnbbusd", preserve_busd=True) == "BNBBUSD"
     assert normalize_futures_symbol("bnbbusd", preserve_busd=False) == "BNBBUSDUSDT"
+
+
+def test_normalize_futures_symbol_preserves_usdc():
+    assert normalize_futures_symbol("btcusdc") == "BTCUSDC"
+    assert normalize_futures_symbol("ethusdc", preserve_busd=True) == "ETHUSDC"

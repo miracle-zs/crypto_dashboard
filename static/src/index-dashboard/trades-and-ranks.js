@@ -527,7 +527,9 @@ export function createTradesAndRanksPanel({
         hasLoadedTrades = true;
         tradesLoadError = null;
         tradePageHasNext = safeRows.length > TRADE_PAGE_SIZE;
-        latestTrades = safeRows.slice(0, TRADE_PAGE_SIZE);
+        latestTrades = tradePageHasNext
+            ? safeRows.slice(-TRADE_PAGE_SIZE)
+            : safeRows;
         lastValidTradePageOffset = 0;
         const total = Math.max(0, toFiniteNumber(totalCount, latestTrades.length));
         unfilteredTotalTrades = total;

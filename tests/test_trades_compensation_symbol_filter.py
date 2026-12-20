@@ -80,7 +80,9 @@ def test_sync_trades_compensation_filters_unsupported_symbols():
     assert ok is True
     assert scheduler.processor.analyze_called is True
     assert scheduler.processor.analyze_kwargs["traded_symbols"] == ["BTCUSDT"]
-    assert scheduler.processor.analyze_kwargs["symbol_since_map"] == {"BTCUSDT": 1000}
+    # 1000ms is older than Binance's 90-day allOrders window and must be clamped forward.
+    clamped_since = scheduler.processor.analyze_kwargs["symbol_since_map"]["BTCUSDT"]
+    assert clamped_since > 1000
     assert scheduler.released is True
 
 

@@ -165,6 +165,8 @@ def sync_trades_compensation_job(
 
         watermarks = scheduler.sync_repo.get_symbol_sync_watermarks(filtered_symbols)
         overlap_ms = int(scheduler.symbol_sync_overlap_minutes) * 60 * 1000
+        # Binance /fapi/v1/allOrders rejects windows older than 90 days (code -4166).
+        min_allowed_since = max(0, until - 89 * 24 * 60 * 60 * 1000)
         symbol_since_map = {}
         for symbol in filtered_symbols:
             requested_since = (
@@ -176,6 +178,12 @@ def sync_trades_compensation_job(
             if symbol_watermark is not None:
                 watermark_since = int(symbol_watermark) - overlap_ms
                 requested_since = min(requested_since, watermark_since)
+            if requested_since < min_allowed_since:
+                logger.warning(
+                    f"补偿起始时间超出币安90天窗口，自动截断: symbol={symbol}, "
+                    f"requested={requested_since}, clamped={min_allowed_since}"
+                )
+                requested_since = min_allowed_since
             symbol_since_map[symbol] = max(0, requested_since)
 
         since = min(symbol_since_map.values()) if symbol_since_map else fallback_since

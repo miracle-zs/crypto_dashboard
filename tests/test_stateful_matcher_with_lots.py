@@ -302,8 +302,8 @@ def test_extract_symbol_closed_positions_both_mode_buy_close_triggers_prior_cont
         def get_user_trades(self, symbol, start_time=None, end_time=None, **kwargs):
             calls.append(("trades", start_time, end_time))
             if start_time == 1_000_000:
-                return [{"id": 10, "orderId": 1, "commission": "-0.1", "realizedPnl": "0"}]
-            return [{"id": 11, "orderId": 2, "commission": "-0.1", "realizedPnl": "20.0"}]
+                return [{"id": 10, "orderId": 1, "commission": "0.1", "realizedPnl": "0"}]
+            return [{"id": 11, "orderId": 2, "commission": "0.1", "realizedPnl": "20.0"}]
 
         def get_fees_for_symbol(self, symbol, since, until, client=None):
             return {}

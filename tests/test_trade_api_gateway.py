@@ -307,3 +307,52 @@ def test_fetch_transfer_income_records_falls_back_to_ticker_and_raises_when_miss
             start_time=1797734500000,
             end_time=1797734600000,
         )
+
+
+def test_fetch_transfer_income_records_converts_usdc_via_asset_index():
+    fetch_transfer_income_records = _MODULE.fetch_transfer_income_records
+
+    class UsdcClient:
+        def signed_get(self, endpoint, params=None):
+            return [
+                {
+                    "incomeType": "TRANSFER",
+                    "income": "100.0",
+                    "asset": "USDC",
+                    "time": 1797734514001,
+                    "tranId": 99,
+                    "info": "TRANSFER",
+                }
+            ]
+
+        def public_get(self, endpoint, params=None):
+            assert endpoint == "/fapi/v1/assetIndex"
+            return [
+                {
+                    "symbol": "USDCUSD",
+                    "index": "0.9999",
+                    "bidBuffer": "0.0001",
+                    "askBuffer": "0.0001",
+                }
+            ]
+
+    rows = fetch_transfer_income_records(
+        client=UsdcClient(),
+        start_time=1797734500000,
+        end_time=1797734600000,
+    )
+    assert rows[0]["asset"] == "USDC"
+    assert rows[0]["amount"] == pytest.approx(100.0 * 0.9999 * 0.9999)
+
+
+def test_fetch_all_symbols_includes_usdc_perpetuals():
+    fetch_all_symbols = _MODULE.fetch_all_symbols
+    info = {
+        "symbols": [
+            {"symbol": "BTCUSDT", "contractType": "PERPETUAL", "quoteAsset": "USDT"},
+            {"symbol": "BTCUSDC", "contractType": "PERPETUAL", "quoteAsset": "USDC"},
+            {"symbol": "BTCUSD_PERP", "contractType": "PERPETUAL", "quoteAsset": "USD"},
+            {"symbol": "BTCUSDT_261225", "contractType": "CURRENT_QUARTER", "quoteAsset": "USDT"},
+        ]
+    }
+    assert fetch_all_symbols(client=None, exchange_info=info) == ["BTCUSDT", "BTCUSDC"]
