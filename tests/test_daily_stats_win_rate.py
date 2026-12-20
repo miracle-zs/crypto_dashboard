@@ -102,3 +102,34 @@ def test_daily_win_rate_is_unknown_when_a_day_has_only_open_positions(client):
     updated = client.get("/api/daily-stats", headers={"If-None-Match": empty.headers["etag"]})
     assert updated.status_code == 200
     assert updated.json() == stats
+
+
+def test_daily_stats_groups_overnight_closed_trade_by_entry_date_and_excludes_breakeven_from_loss_filter(tmp_path):
+    db = Database(db_path=str(tmp_path / "daily_entry_date.db"))
+    repo = TradeRepository(db)
+    conn = db._get_connection()
+    # Closed on 20261028, opened on 20261027 23:50:00 with breakeven pnl=0.0
+    conn.execute(
+        """
+        INSERT INTO trades (
+            no, date, entry_time, exit_time, holding_time, symbol, side,
+            price_change_pct, entry_amount, entry_price, exit_price, qty,
+            fees, pnl_net, close_type, return_rate, open_price,
+            pnl_before_fees, entry_order_id, exit_order_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            1, "20261028", "2026-10-27 23:50:00", "2026-10-28 00:10:00", "20m",
+            "BTC", "LONG", 0.0, 100.0, 100.0, 100.0, 1.0,
+            0.0, 0.0, "even", "0%", 100.0, 0.0, 1, "1",
+        ),
+    )
+    conn.commit()
+    conn.close()
+
+    stats = {row["date"]: row for row in repo.get_daily_stats()}
+    assert "20261027" in stats
+    assert "20261028" not in stats
+    assert stats["20261027"]["loss_count"] == 0
+    assert repo.count_trades(outcome="loss") == 0
+    assert repo.count_trades(outcome="win") == 0

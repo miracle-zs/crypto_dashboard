@@ -135,19 +135,20 @@
     <div class="space-y-3">
         <div class="glass-panel panel-tier-subtle p-2 panel-reveal">
             <div class="metric-tabs" role="tablist" aria-label="反弹周期切换">
-                <button id="tab-rebound-7" type="button" role="tab" aria-selected="true" class="rebound-tab-btn" data-rebound-tab="7">7D Rebound</button>
+                <button id="tab-rebound-7" type="button" role="tab" aria-selected="true" class="rebound-tab-btn" data-rebound-tab="7">14D Rebound</button>
                 <button id="tab-rebound-30" type="button" role="tab" aria-selected="false" class="rebound-tab-btn" data-rebound-tab="30">30D Rebound</button>
                 <button id="tab-rebound-60" type="button" role="tab" aria-selected="false" class="rebound-tab-btn" data-rebound-tab="60">60D Rebound</button>
                 <button id="tab-rebound-365" type="button" role="tab" aria-selected="false" class="rebound-tab-btn" data-rebound-tab="365">365D Rebound</button>
             </div>
         </div>
 
-{% macro rebound_panel(days, is_default=false) %}
+{% macro rebound_panel(days, is_default=false, display_days=none) %}
+{% set label_days = display_days or days %}
         <div id="rebound-panel-{{ days }}" role="tabpanel" aria-labelledby="tab-rebound-{{ days }}" class="rebound-tab-panel" data-rebound-window="{{ days }}"{% if not is_default %} hidden="until-found"{% endif %}>
             <div class="glass-panel panel-tier-1 overflow-hidden panel-reveal rebound-panel">
                 <div class="px-4 py-3 border-b border-rule flex justify-between items-center gap-3">
                     <h2 class="text-sm font-bold text-ink flex items-center">
-                        <i data-lucide="rocket" class="mr-2 w-4 h-4 text-accent-tone" aria-hidden="true"></i> {{ days }}D REBOUND TOP 10
+                        <i data-lucide="rocket" class="mr-2 w-4 h-4 text-accent-tone" aria-hidden="true"></i> {{ label_days }}D REBOUND TOP 10
                     </h2>
                     <div class="text-right">
                         <div id="rebound-{{ days }}-summary" class="text-xs font-mono text-muted">Top -- · --</div>
@@ -157,14 +158,14 @@
                 <div id="rebound-{{ days }}-window" class="px-4 py-2 text-xs text-muted border-b border-rule">
                     Window -- UTC → snapshot
                 </div>
-                <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="{{ days }}D Rebound Table">
+                <div class="hidden md:block overflow-x-auto" tabindex="0" role="region" aria-label="{{ label_days }}D Rebound Table">
                     <table class="leader-table w-full text-left text-sm min-w-[840px]">
-                        <caption class="sr-only">{{ days }}D Rebound Top 10 Table</caption>
+                        <caption class="sr-only">{{ label_days }}D Rebound Top 10 Table</caption>
                         <thead>
                         <tr>
                             <th scope="col" class="px-4 py-3">排名</th>
                             <th scope="col" class="px-4 py-3">标的</th>
-                            <th scope="col" class="px-4 py-3 text-right">{{ days }}D 低点</th>
+                            <th scope="col" class="px-4 py-3 text-right">{{ label_days }}D 低点</th>
                             <th scope="col" class="px-4 py-3 text-right">现价</th>
                             <th scope="col" class="px-4 py-3 text-right">反弹幅度</th>
                             <th scope="col" class="px-4 py-3 text-right" title="Drawdown 7D High">7D 高点回撤</th>
@@ -180,7 +181,7 @@
         </div>
 {% endmacro %}
 
-        {{ rebound_panel(7, true) }}
+        {{ rebound_panel(7, true, 14) }}
         {{ rebound_panel(30) }}
         {{ rebound_panel(60) }}
         {{ rebound_panel(365) }}

@@ -325,9 +325,9 @@ export function createDashboardCharts({ escapeHtml, formatUsd, toFiniteNumber })
                 symbol: p.symbol || '--',
                 time: p.time || '--',
             };
-            if (yVal >= 0) {
+            if (yVal > 0) {
                 wins.push(payload);
-            } else {
+            } else if (yVal < 0) {
                 losses.push(payload);
             }
         });

@@ -118,7 +118,7 @@ class TradeReadRepository:
         if outcome == "win":
             clauses.append("pnl_net > 0")
         elif outcome == "loss":
-            clauses.append("pnl_net <= 0")
+            clauses.append("pnl_net < 0")
         where_sql = f" WHERE {' AND '.join(clauses)}" if clauses else ""
         return where_sql, params
 
@@ -270,7 +270,7 @@ class TradeReadRepository:
                     SUM(loss_count) as loss_count
                 FROM (
                     SELECT
-                        date,
+                        COALESCE(NULLIF(REPLACE(SUBSTR(entry_time, 1, 10), '-', ''), ''), date) as date,
                         COUNT(*) as trade_count,
                         COUNT(*) as closed_trade_count,
                         0 as open_position_count,
@@ -279,7 +279,7 @@ class TradeReadRepository:
                         SUM(CASE WHEN pnl_net > 0 THEN 1 ELSE 0 END) as win_count,
                         SUM(CASE WHEN pnl_net < 0 THEN 1 ELSE 0 END) as loss_count
                     FROM trades
-                    GROUP BY date
+                    GROUP BY COALESCE(NULLIF(REPLACE(SUBSTR(entry_time, 1, 10), '-', ''), ''), date)
                     UNION ALL
                     SELECT
                         date,

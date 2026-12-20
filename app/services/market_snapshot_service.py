@@ -382,7 +382,7 @@ def calculate_rebound_snapshots(
         snapshots[days] = {
             "snapshot_date": now_utc.astimezone(utc8).strftime("%Y-%m-%d"),
             "snapshot_time": now_utc.astimezone(utc8).strftime("%Y-%m-%d %H:%M:%S"),
-            "window_start_utc": (midnight_utc - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S"),
+            "window_start_utc": (midnight_utc - timedelta(days=max(0, days - 1))).strftime("%Y-%m-%d %H:%M:%S"),
             "candidates": len(prices),
             "effective": len(rebound_rows),
             "top": len(top_list),

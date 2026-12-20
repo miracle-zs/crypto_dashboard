@@ -219,8 +219,9 @@ export function createCoreBoardsRenderer({
         reboundBody.innerHTML = '';
         reboundCards.innerHTML = '';
 
+        const labelDays = Number(windowDays) === 7 ? 14 : windowDays;
         if (reboundRows.length === 0) {
-            renderEmptyMessage(reboundBody, reboundCards, 8, `暂无 ${windowDays}D 反弹榜数据`);
+            renderEmptyMessage(reboundBody, reboundCards, 8, `暂无 ${labelDays}D 反弹榜数据`);
             return reboundRows;
         }
 

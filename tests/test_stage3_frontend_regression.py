@@ -245,11 +245,11 @@ def test_leaderboard_page_stage1_to_3_fixes(client):
     html = resp.text
     soup = BeautifulSoup(html, "html.parser")
 
-    assert "7D REBOUND TOP 10" in html
+    assert "14D REBOUND TOP 10" in html
     assert "30D REBOUND TOP 10" in html
     assert "60D REBOUND TOP 10" in html
     assert "365D REBOUND TOP 10" in html
-    assert "14D REBOUND TOP 10" not in html
+    assert "7D REBOUND TOP 10" not in html
     assert soup.find(id="metrics-history-chart-wrap") is not None
     assert soup.find(id="metrics-history-chart") is not None
     assert len(soup.find_all(attrs={"role": "tablist"})) >= 1

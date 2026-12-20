@@ -154,7 +154,12 @@ export function createTradesAndRanksPanel({
             if (mobileContainer) mobileContainer.replaceChildren();
             if (tbody) {
                 const rows = reversedData.map((t) => {
-                    const isWin = toFiniteNumber(t?.pnl_net, 0) > 0;
+                    const pnlNetNum = toFiniteNumber(t?.pnl_net, 0);
+                    const isWin = pnlNetNum > 0;
+                    const isLoss = pnlNetNum < 0;
+                    const pnlToneClass = isWin ? 'text-pos' : (isLoss ? 'text-neg' : 'text-muted');
+                    const outcomeBadgeClass = isWin ? 'badge-pos' : (isLoss ? 'badge-neg' : 'badge-neutral');
+                    const outcomeLabel = isWin ? 'WIN' : (isLoss ? 'LOSS' : 'EVEN');
                     const rawTime = String(t?.entry_time || '');
                     const dateParts = rawTime.split(/[ T]/);
                     const dateStr = dateParts[0] ? dateParts[0].substring(5) : '';
@@ -183,15 +188,15 @@ export function createTradesAndRanksPanel({
                                 </span>
                             </td>
                             <td class="px-2.5 py-3 text-xs font-mono tabular-nums text-ink whitespace-nowrap">${safeEntryPrice} → ${safeExitPrice}</td>
-                            <td class="px-2.5 py-3 text-right text-xs font-mono font-bold tabular-nums whitespace-nowrap ${isWin ? 'text-pos' : 'text-neg'}">
+                            <td class="px-2.5 py-3 text-right text-xs font-mono font-bold tabular-nums whitespace-nowrap ${pnlToneClass}">
                                 ${isWin ? '+' : ''}${safePnlNet}
                             </td>
-                            <td class="px-2.5 py-3 text-right text-xs font-mono tabular-nums whitespace-nowrap ${isWin ? 'text-pos' : 'text-neg'}">
+                            <td class="px-2.5 py-3 text-right text-xs font-mono tabular-nums whitespace-nowrap ${pnlToneClass}">
                                 ${safeReturnRate}
                             </td>
                             <td class="px-2.5 py-3 text-center whitespace-nowrap">
-                                <span class="${isWin ? 'badge-pos' : 'badge-neg'}">
-                                    ${isWin ? 'WIN' : 'LOSS'}
+                                <span class="${outcomeBadgeClass}">
+                                    ${outcomeLabel}
                                 </span>
                             </td>
                         </tr>
@@ -209,7 +214,11 @@ export function createTradesAndRanksPanel({
                 ? reversedData.slice(0, TRADE_LOG_MOBILE_COLLAPSE_LIMIT)
                 : reversedData;
             const cards = mobileVisibleData.map((t) => {
-                const isWin = toFiniteNumber(t?.pnl_net, 0) > 0;
+                const pnlNetNum = toFiniteNumber(t?.pnl_net, 0);
+                const isWin = pnlNetNum > 0;
+                const isLoss = pnlNetNum < 0;
+                const pnlToneClass = isWin ? 'text-pos' : (isLoss ? 'text-neg' : 'text-muted');
+                const outcomeLabel = isWin ? 'WIN' : (isLoss ? 'LOSS' : 'EVEN');
                 const rawTime = String(t?.entry_time || '');
                 const dateParts = rawTime.split(/[ T]/);
                 const dateStr = dateParts[0] ? dateParts[0].substring(5) : '';
@@ -235,8 +244,8 @@ export function createTradesAndRanksPanel({
                                 <span class="${t?.side === 'LONG' ? 'badge-pos' : 'badge-neg'}">
                                     ${safeSide}
                                 </span>
-                                <span class="text-xs font-mono ${isWin ? 'text-pos' : 'text-neg'} font-bold">
-                                    ${isWin ? 'WIN' : 'LOSS'}
+                                <span class="text-xs font-mono ${pnlToneClass} font-bold">
+                                    ${outcomeLabel}
                                 </span>
                             </div>
                         </div>
@@ -244,13 +253,13 @@ export function createTradesAndRanksPanel({
                         <div class="space-y-2 text-sm">
                             <div class="flex justify-between items-center">
                                 <span class="text-muted text-xs">PnL (Net)</span>
-                                <span class="font-mono font-bold ${isWin ? 'text-pos' : 'text-neg'}">
+                                <span class="font-mono font-bold ${pnlToneClass}">
                                     ${isWin ? '+' : ''}${safePnlNet}
                                 </span>
                             </div>
                             <div class="flex justify-between items-center">
                                 <span class="text-muted text-xs">ROI</span>
-                                <span class="font-mono ${isWin ? 'text-pos' : 'text-neg'}">
+                                <span class="font-mono ${pnlToneClass}">
                                     ${safeReturnRate}
                                 </span>
                             </div>

@@ -72,7 +72,7 @@ def fetch_trade_aggregates(db, window: str = "all"):
                     ELSE '2h+'
                 END AS bucket,
                 COUNT(*) AS trade_count,
-                COALESCE(SUM(CASE WHEN pnl_net >= 0 THEN pnl_net ELSE 0 END), 0) AS win_pnl,
+                COALESCE(SUM(CASE WHEN pnl_net > 0 THEN pnl_net ELSE 0 END), 0) AS win_pnl,
                 COALESCE(SUM(CASE WHEN pnl_net < 0 THEN pnl_net ELSE 0 END), 0) AS loss_pnl
             FROM (
                 SELECT
