@@ -92,15 +92,17 @@ class CrashRiskRepository:
     def get_latest_crash_risk_snapshot(self) -> dict | None:
         import json
 
-        try:
-            with self.db.read_cursor() as cursor:
-                cursor.execute(
-                    "SELECT payload_json FROM crash_risk_snapshots ORDER BY id DESC LIMIT 1"
-                )
-                row = cursor.fetchone()
-            if row and row["payload_json"]:
-                return json.loads(row["payload_json"])
-            return None
-        except Exception:
-            return None
+        with self.db.read_cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT payload_json
+                FROM crash_risk_snapshots
+                ORDER BY snapshot_date DESC, created_at DESC, id DESC
+                LIMIT 1
+                """
+            )
+            row = cursor.fetchone()
+        if row and row["payload_json"]:
+            return json.loads(row["payload_json"])
+        return None
 

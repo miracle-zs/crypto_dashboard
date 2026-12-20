@@ -408,6 +408,25 @@ class TradeDataScheduler:
     def build_and_save_all_market_snapshots(self):
         return build_and_save_all_market_snapshots_job(self.job_context, UTC8)
 
+    def refresh_crash_risk_snapshot(self):
+        """定时刷新崩盘预警快照。"""
+        if not self.processor:
+            return None
+        from app.services.crash_risk_service import CrashRiskRefreshInProgress, CrashRiskService
+
+        service = CrashRiskService(client=self.processor.client)
+        try:
+            result = service.refresh_from_leaderboard_snapshot(self.db)
+            summary = result.get("summary") or {}
+            logger.info(
+                "崩盘预警定时刷新完成: "
+                f"status={result.get('status')}, total={summary.get('total', 0)}, "
+                f"unknown={summary.get('unknown', 0)}, as_of={result.get('as_of')}"
+            )
+            return result
+        except CrashRiskRefreshInProgress:
+            return None
+
     def send_morning_top_gainers(self):
         """每天早上发送币安合约涨跌幅榜（按UTC当日开盘到当前涨跌幅）"""
         return send_morning_top_gainers_job(

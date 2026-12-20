@@ -108,7 +108,16 @@ export function createCrashRiskRenderer({
         state.loading = loading;
         if (els.refreshBtn) {
             els.refreshBtn.disabled = loading;
-            els.refreshBtn.textContent = loading ? '刷新中...' : '手动刷新';
+            let label = els.refreshBtn.querySelector('.refresh-btn-label');
+            if (!label) {
+                const icon = els.refreshBtn.querySelector('svg, i[data-lucide]');
+                clearNode(els.refreshBtn);
+                if (icon) els.refreshBtn.appendChild(icon);
+                label = document.createElement('span');
+                label.className = 'refresh-btn-label';
+                els.refreshBtn.appendChild(label);
+            }
+            label.textContent = loading ? '刷新中...' : '手动刷新';
         }
     }
 

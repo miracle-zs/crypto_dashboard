@@ -106,7 +106,8 @@ def test_crash_risk_marks_missing_inputs_and_preserves_previous_snapshot():
     assert unknown["stage"] == "数据不足"
     assert result["status"] == "partial"
     assert result["summary"]["unknown"] == 1
-    assert saved == []
+    assert len(saved) == 1
+    assert saved[0]["summary"]["unknown"] == 1
     serialized = CrashRiskResponse(**result).model_dump()
     assert serialized["status"] == "partial"
     assert next(row for row in serialized["rows"] if row["symbol"] == "ETHUSDT")["risk_score"] is None

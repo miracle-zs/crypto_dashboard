@@ -190,6 +190,17 @@ def _register_market_jobs(scheduler, *, utc8):
             replace_existing=True,
         )
 
+    scheduler.scheduler.add_job(
+        func=scheduler.refresh_crash_risk_snapshot,
+        trigger=CronTrigger(hour="*/2", minute=15, timezone=utc8),
+        id="refresh_crash_risk_snapshot",
+        name="崩盘预警快照定时刷新",
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=600,
+        replace_existing=True,
+    )
+
 
 def _register_risk_jobs(scheduler, *, utc8):
     scheduler.scheduler.add_job(

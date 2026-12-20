@@ -149,7 +149,7 @@ import { createCrashRiskRenderer } from './crash-risk/renderer.js';
 
         const timeoutMs = Number.isFinite(options.timeoutMs)
             ? options.timeoutMs
-            : (isAdminRequest ? 45000 : 15000);
+            : (isAdminRequest ? 90000 : 15000);
         const controller = typeof AbortController === 'function' ? new AbortController() : null;
         const parentSignal = options.signal;
         let onParentAbort = null;
@@ -218,8 +218,9 @@ import { createCrashRiskRenderer } from './crash-risk/renderer.js';
                 window.updateLastUpdated(payload?.as_of || '--');
             }
             const rows = Array.isArray(payload?.rows) ? payload.rows : [];
+            const hasScoredRow = rows.some((row) => row && row.risk_score !== null && row.risk_score !== undefined);
             if (payload?.status === 'partial') {
-                renderer.setRefreshState('数据不足（未保存）', 'warn');
+                renderer.setRefreshState(hasScoredRow ? '部分数据不足（已保存）' : '数据不足（未保存）', 'warn');
             } else if (rows.length === 0) {
                 renderer.setRefreshState('无数据', 'neutral');
             } else {

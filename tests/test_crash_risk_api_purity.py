@@ -65,7 +65,8 @@ def test_post_refresh_updates_snapshot_and_get_reads_it(monkeypatch):
         post_res = client.post("/api/crash-risk/refresh", headers={"X-Admin-Token": "secret-token"})
         assert post_res.status_code == 200
         post_data = post_res.json()
-        assert post_data["as_of"] == "2026-09-26 10:00:00"
+        assert post_data["as_of"] != "2026-09-26 10:00:00"
+        assert post_data["source_snapshot"]["snapshot_time"] == "2026-09-26 10:00:00"
         assert len(post_data["rows"]) == 1
         assert post_data["rows"][0]["symbol"] == "BTCUSDT"
         assert len(fetch_calls) == 1
@@ -80,6 +81,18 @@ def test_post_refresh_updates_snapshot_and_get_reads_it(monkeypatch):
         get_res = client.get("/api/crash-risk")
     assert get_res.status_code == 200
     get_data = get_res.json()
-    assert get_data["as_of"] == "2026-09-26 10:00:00"
+    assert get_data["as_of"] == post_data["as_of"]
+    assert get_data["source_snapshot"]["snapshot_time"] == "2026-09-26 10:00:00"
     assert len(get_data["rows"]) == 1
     assert get_data["rows"][0]["symbol"] == "BTCUSDT"
+
+
+def test_post_refresh_returns_409_when_locked(monkeypatch):
+    monkeypatch.setenv("DASHBOARD_ADMIN_TOKEN", "secret-token")
+    assert CrashRiskService._refresh_lock.acquire(blocking=False)
+    try:
+        with TestClient(app) as client:
+            res = client.post("/api/crash-risk/refresh", headers={"X-Admin-Token": "secret-token"})
+        assert res.status_code == 409
+    finally:
+        CrashRiskService._refresh_lock.release()

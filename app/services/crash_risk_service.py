@@ -1,11 +1,20 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 import threading
 from typing import Any, Dict, Iterable, Optional
+from zoneinfo import ZoneInfo
 
 from app.binance_client import BinanceFuturesRestClient
 from app.logger import logger
 from app.repositories.crash_risk_repository import CrashRiskRepository
+
+UTC8 = ZoneInfo("Asia/Shanghai")
+
+
+class CrashRiskRefreshInProgress(RuntimeError):
+    """Raised when a crash-risk refresh is already running."""
 
 
 class CrashRiskService:
@@ -37,6 +46,8 @@ class CrashRiskService:
         24: 8.0,
     }
 
+    _refresh_lock = threading.Lock()
+
     def __init__(
         self,
         client: Optional[BinanceFuturesRestClient] = None,
@@ -44,7 +55,6 @@ class CrashRiskService:
     ):
         self.client = client or BinanceFuturesRestClient()
         self.repository_cls = repository_cls or CrashRiskRepository
-        self._refresh_lock = threading.Lock()
 
     def build_empty_response(self):
         return {
@@ -126,7 +136,7 @@ class CrashRiskService:
             values.append(value)
         return values
 
-    def fetch_symbol_inputs(self, symbol: str, *, limit: int = 24) -> Dict[str, list[float]]:
+    def fetch_symbol_inputs(self, symbol: str, *, limit: int = 25) -> Dict[str, list[float]]:
         klines = self.client.get_klines_1h(symbol, limit=limit) or []
         open_interest_rows = self.client.get_open_interest_history_1h(symbol, limit=limit) or []
 
@@ -193,16 +203,12 @@ class CrashRiskService:
             volumes = [kline_by_ts[ts][3] for ts in common_ts]
             open_interests = [oi_by_ts[ts] for ts in common_ts]
         else:
-            if oi_by_ts:
-                max_oi_ts = max(oi_by_ts)
-                trimmed_klines = [k for k in parsed_klines if k[0] is None or k[0] <= max_oi_ts]
-                if len(trimmed_klines) >= 2:
-                    parsed_klines = trimmed_klines
-            highs = [k[1] for k in parsed_klines]
-            lows = [k[2] for k in parsed_klines]
-            closes = [k[3] for k in parsed_klines]
-            volumes = [k[4] for k in parsed_klines]
-            open_interests = [val for _ts, val in parsed_oi]
+            # Do not score unaligned price/OI series from different timestamps.
+            closes = []
+            highs = []
+            lows = []
+            volumes = []
+            open_interests = []
 
         return {
             "closes": closes,
@@ -234,18 +240,25 @@ class CrashRiskService:
                 continue
             seen_symbols.add(symbol)
             deduped_symbols.append(symbol)
-        for symbol in deduped_symbols:
+        def _score_one(symbol: str) -> dict:
             market_series = self.fetch_symbol_inputs(symbol)
-            score = self.score_symbol(market_series)
-            row = {
+            return {
                 "symbol": symbol,
-                **score,
+                **self.score_symbol(market_series),
             }
-            rows.append(row)
+
+        if len(deduped_symbols) <= 1:
+            rows = [_score_one(symbol) for symbol in deduped_symbols]
+        else:
+            max_workers = min(4, len(deduped_symbols))
+            with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                rows = list(executor.map(_score_one, deduped_symbols))
+
+        for row in rows:
             stage_counts[row["stage"]] = stage_counts.get(row["stage"], 0) + 1
 
         rows.sort(key=lambda item: (item["risk_score"] is not None, item["risk_score"] or 0), reverse=True)
-        as_of = snapshot.get("snapshot_time") or snapshot.get("snapshot_date")
+        as_of = datetime.now(UTC8).strftime("%Y-%m-%d %H:%M:%S")
         return {
             "as_of": as_of,
             "status": "partial" if stage_counts["数据不足"] else "complete",
@@ -277,10 +290,12 @@ class CrashRiskService:
     def refresh_from_leaderboard_snapshot(self, db) -> dict:
         if not self._refresh_lock.acquire(blocking=False):
             logger.warning("崩盘风险刷新任务正在执行中，跳过重复请求")
-            return self.get_latest_crash_risk_snapshot(db)
+            raise CrashRiskRefreshInProgress("崩盘预警正在刷新中，请稍后再试")
         try:
             result = self.build_from_leaderboard_snapshot(db)
-            if result and result.get("rows") and result.get("status") != "partial":
+            rows = result.get("rows") if result else None
+            has_valid_score = bool(rows and any(row.get("risk_score") is not None for row in rows))
+            if has_valid_score:
                 repo = self.repository_cls(db)
                 saver = getattr(repo, "save_crash_risk_snapshot", None)
                 if callable(saver):

@@ -100,7 +100,8 @@ def test_crash_risk_uses_latest_leaderboard_snapshot_only(monkeypatch):
     service = CrashRiskService()
     payload = service.build_from_leaderboard_snapshot(object())
 
-    assert payload["as_of"] == "2026-04-09"
+    assert payload["as_of"] != "2026-04-09"
+    assert payload["source_snapshot"]["snapshot_date"] == "2026-04-09"
     assert payload["rows"]
     assert calls
 
