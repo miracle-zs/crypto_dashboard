@@ -48,6 +48,7 @@ class BinanceUserDataStream:
         self._last_event_time_ms: int = 0
         self._position_pnl_map: dict[tuple[str, str], float] = {}
         self._position_cache_ready = processor is None
+        self._multi_asset_account = False
         self._last_snapshot_retry_ts: float = 0.0
         self._ws_app: Optional[websocket.WebSocketApp] = None
         self._supervisor_thread: Optional[threading.Thread] = None
@@ -246,6 +247,8 @@ class BinanceUserDataStream:
                 qty = float(position["positionAmt"])
                 if abs(qty) < 1e-6:
                     continue
+                if not symbol.endswith("USDT"):
+                    self._multi_asset_account = True
                 side = str(position.get("positionSide") or "BOTH").upper()
                 if side not in ("BOTH", "LONG", "SHORT"):
                     raise ValueError(f"positionRisk 持仓方向无效: {symbol} {side}")
@@ -301,6 +304,39 @@ class BinanceUserDataStream:
                 return
         account_info = payload.get("a", {})
         balances = account_info.get("B", [])
+        positions = account_info.get("P", [])
+
+        has_non_usdt_balance = any(
+            str(b.get("a") or "").upper() not in ("", "USDT")
+            and (abs(float(b.get("wb", 0) or 0)) > 1e-9 or abs(float(b.get("cw", 0) or 0)) > 1e-9)
+            for b in balances
+        )
+        has_non_usdt_position = any(
+            (str(p.get("ma") or "").upper() not in ("", "USDT"))
+            or (bool(p.get("s")) and not str(p.get("s")).upper().endswith("USDT"))
+            for p in positions
+        )
+        if has_non_usdt_balance or has_non_usdt_position:
+            self._multi_asset_account = True
+
+        if getattr(self, "_multi_asset_account", False):
+            get_balance = getattr(self.processor, "get_account_balance", None)
+            if callable(get_balance):
+                balance_info = get_balance()
+                if balance_info:
+                    self.trade_repo.save_balance_history(
+                        balance=balance_info["margin_balance"],
+                        wallet_balance=balance_info["wallet_balance"],
+                    )
+                    logger.info(
+                        "User stream multi-asset balance synced via REST: "
+                        f"{balance_info['margin_balance']:.2f} USDT (Wallet: {balance_info['wallet_balance']:.2f})"
+                    )
+                else:
+                    logger.warning("Skipping multi-asset WS balance update: REST account balance returned None")
+            else:
+                logger.warning("Skipping multi-asset WS balance update: processor.get_account_balance unavailable")
+            return
 
         usdt = None
         for balance in balances:
@@ -317,7 +353,6 @@ class BinanceUserDataStream:
         except (TypeError, ValueError):
             return
 
-        positions = account_info.get("P", [])
         closed_known_position = False
         updated_positions = set()
         if positions:

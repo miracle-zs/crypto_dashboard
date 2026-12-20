@@ -17,7 +17,6 @@ def test_user_stream_account_update_parses_and_persists():
         "E": 1780000000000,
         "a": {
             "B": [
-                {"a": "BTC", "wb": "1.0", "cw": "1.0"},
                 {"a": "USDT", "wb": "15000.50", "cw": "14800.25"}
             ]
         }

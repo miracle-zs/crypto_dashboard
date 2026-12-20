@@ -408,6 +408,8 @@ def fetch_transfer_income_records(
 
     normalized: list[TransferIncome] = []
     seen = set()
+    asset_index_map: Optional[Dict[str, Dict]] = None
+    price_cache: Dict[tuple[str, int], float] = {}
 
     for record in records:
         income_type = str(record.get("incomeType") or "").upper()
@@ -416,7 +418,7 @@ def fetch_transfer_income_records(
 
         try:
             event_time_ms = int(record.get("time"))
-            amount = float(record.get("income", 0.0))
+            raw_amount = float(record.get("income", 0.0))
         except (TypeError, ValueError):
             continue
 
@@ -427,11 +429,64 @@ def fetch_transfer_income_records(
         source_uid = (
             f"TRANSFER:{tran_id}"
             if tran_id
-            else f"TRANSFER:{event_time_ms}:{asset}:{amount:.8f}:{symbol}:{info}"
+            else f"TRANSFER:{event_time_ms}:{asset}:{raw_amount:.8f}:{symbol}:{info}"
         )
         if source_uid in seen:
             continue
         seen.add(source_uid)
+
+        base_desc = f"Binance income {income_type}{f' ({info})' if info else ''}".strip()
+        if asset == "USDT" or raw_amount == 0.0:
+            amount = raw_amount
+            description = base_desc
+        else:
+            minute_start = (event_time_ms // 60_000) * 60_000
+            cache_key = (asset, minute_start)
+            price = price_cache.get(cache_key)
+            if price is None:
+                klines = fetch_klines(
+                    client=client,
+                    symbol=f"{asset}USDT",
+                    interval="1m",
+                    start_time=minute_start,
+                    limit=1,
+                )
+                if klines and len(klines[0]) >= 5:
+                    price = float(klines[0][4])
+                else:
+                    ticker = client.public_get("/fapi/v1/ticker/price", {"symbol": f"{asset}USDT"})
+                    if not ticker or "price" not in ticker:
+                        raise RuntimeError(
+                            f"Unable to fetch USDT price for transfer asset {asset} at {event_time_ms}"
+                        )
+                    price = float(ticker["price"])
+                if price <= 0:
+                    raise RuntimeError(
+                        f"Invalid USDT price {price} for transfer asset {asset} at {event_time_ms}"
+                    )
+                price_cache[cache_key] = price
+
+            if asset_index_map is None:
+                raw_indexes = client.public_get("/fapi/v1/assetIndex") or []
+                asset_index_map = {
+                    str(item["symbol"]).upper(): item
+                    for item in raw_indexes
+                    if isinstance(item, dict) and item.get("symbol")
+                }
+
+            idx_item = asset_index_map.get(f"{asset}USD")
+            if idx_item is not None:
+                if raw_amount >= 0:
+                    collateral_factor = 1.0 - float(idx_item["bidBuffer"])
+                else:
+                    collateral_factor = 1.0 + float(idx_item["askBuffer"])
+            else:
+                collateral_factor = 1.0
+
+            amount = raw_amount * price * collateral_factor
+            description = (
+                f"{base_desc} [raw={raw_amount:g} {asset} @ {price:.4f} * {collateral_factor:.4f} = {amount:.4f} USDT]"
+            )
 
         normalized.append({
             "amount": amount,
@@ -439,7 +494,7 @@ def fetch_transfer_income_records(
             "asset": asset,
             "income_type": income_type,
             "source_uid": source_uid,
-            "description": f"Binance income {income_type}{f' ({info})' if info else ''}".strip(),
+            "description": description,
         })
 
     normalized.sort(key=lambda x: x["event_time_ms"])

@@ -193,3 +193,117 @@ def test_fetch_income_history_uses_page_param_when_same_ms_exceeds_limit(monkeyp
     assert len(rows) == 1001
     assert "page" not in client.calls[0]
     assert client.calls[-1]["page"] == 2
+
+
+def test_fetch_transfer_income_records_converts_non_usdt_with_kline_and_asset_index():
+    fetch_transfer_income_records = _MODULE.fetch_transfer_income_records
+
+    class FakeClient:
+        def __init__(self):
+            self.public_calls = []
+
+        def signed_get(self, endpoint, params=None):
+            assert endpoint == "/fapi/v1/income"
+            return [
+                {
+                    "incomeType": "TRANSFER",
+                    "income": "0.11091675",
+                    "asset": "BNB",
+                    "time": 1797734514001,
+                    "tranId": 445215864897,
+                    "info": "TRANSFER",
+                },
+                {
+                    "incomeType": "TRANSFER",
+                    "income": "-0.10000000",
+                    "asset": "BNB",
+                    "time": 1797734519000,
+                    "tranId": 445215864898,
+                    "info": "TRANSFER",
+                },
+                {
+                    "incomeType": "TRANSFER",
+                    "income": "500.0",
+                    "asset": "USDT",
+                    "time": 1797734520000,
+                    "tranId": 445215864899,
+                    "info": "TRANSFER",
+                },
+            ]
+
+        def public_get(self, endpoint, params=None):
+            self.public_calls.append((endpoint, dict(params or {})))
+            if endpoint == "/fapi/v1/klines":
+                assert params["symbol"] == "BNBUSDT"
+                assert params["startTime"] == (1797734514001 // 60_000) * 60_000
+                return [[params["startTime"], "450.66", "450.70", "450.17", "450.18"]]
+            if endpoint == "/fapi/v1/assetIndex":
+                return [
+                    {
+                        "symbol": "BNBUSD",
+                        "bidBuffer": "0.05000000",
+                        "askBuffer": "0.05000000",
+                    }
+                ]
+            raise AssertionError(f"Unexpected public_get: {endpoint}")
+
+    client = FakeClient()
+    rows = fetch_transfer_income_records(
+        client=client,
+        start_time=1797734500000,
+        end_time=1797734600000,
+    )
+
+    assert len(rows) == 3
+    assert rows[0]["asset"] == "BNB"
+    assert rows[0]["amount"] == pytest.approx(0.11091675 * 450.18 * 0.95)
+    assert "raw=0.110917 BNB" in rows[0]["description"]
+    assert rows[1]["asset"] == "BNB"
+    assert rows[1]["amount"] == pytest.approx(-0.1 * 450.18 * 1.05)
+    assert rows[2]["asset"] == "USDT"
+    assert rows[2]["amount"] == 500.0
+    # Same minute BNB kline and assetIndex are cached across records in one batch
+    assert [c[0] for c in client.public_calls] == ["/fapi/v1/klines", "/fapi/v1/assetIndex"]
+
+
+def test_fetch_transfer_income_records_falls_back_to_ticker_and_raises_when_missing():
+    fetch_transfer_income_records = _MODULE.fetch_transfer_income_records
+
+    class TickerFallbackClient:
+        def signed_get(self, endpoint, params=None):
+            return [
+                {
+                    "incomeType": "TRANSFER",
+                    "income": "0.1",
+                    "asset": "BNB",
+                    "time": 1797734514001,
+                    "tranId": 1,
+                }
+            ]
+
+        def public_get(self, endpoint, params=None):
+            if endpoint == "/fapi/v1/klines":
+                return []
+            if endpoint == "/fapi/v1/ticker/price":
+                return {"symbol": "BNBUSDT", "price": "450.0"}
+            if endpoint == "/fapi/v1/assetIndex":
+                return []
+            raise AssertionError(endpoint)
+
+    rows = fetch_transfer_income_records(
+        client=TickerFallbackClient(),
+        start_time=1797734500000,
+        end_time=1797734600000,
+    )
+    assert rows[0]["amount"] == pytest.approx(45.0)
+
+    class MissingPriceClient(TickerFallbackClient):
+        def public_get(self, endpoint, params=None):
+            return [] if endpoint == "/fapi/v1/klines" else None
+
+    with pytest.raises(RuntimeError, match="Unable to fetch USDT price for transfer asset BNB"):
+        fetch_transfer_income_records(
+            client=MissingPriceClient(),
+            start_time=1797734500000,
+            end_time=1797734600000,
+        )
